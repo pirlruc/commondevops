@@ -14,7 +14,7 @@
 # service (DOCKER-RUN-002 / DOCKER-RUN-006).
 
 # grant v0.6.8 rebuilt on Go 1.27 with x/crypto and x/mod overrides.
-FROM dhi.io/golang:1.27-debian13-dev@sha256:d88889bc28c955e70a0c182dc1ade69dd238af272f429aedd1dd6570010e7634 AS grant-build
+FROM dhi.io/golang:1.27-debian13-dev@sha256:9a8a57d2e4e8b8539d502f819a8fd9d2827b2fe9da344b0d9a10ecff708165cf AS grant-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/anchore/grant.git \
@@ -25,7 +25,7 @@ RUN git init \
  && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/grant ./cmd/grant
 
 # syft 1.50.0 (16223e6d), grype 0.121.0 (afe27425), trivy 0.76.2 (3f6334d2).
-FROM dhi.io/golang:1.27-debian13-dev@sha256:d88889bc28c955e70a0c182dc1ade69dd238af272f429aedd1dd6570010e7634 AS syft-build
+FROM dhi.io/golang:1.27-debian13-dev@sha256:9a8a57d2e4e8b8539d502f819a8fd9d2827b2fe9da344b0d9a10ecff708165cf AS syft-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/anchore/syft.git \
@@ -35,7 +35,7 @@ RUN git init \
  && go get golang.org/x/net@v0.62.0 golang.org/x/text@v0.43.0 github.com/containerd/containerd/v2@v2.4.2 github.com/containerd/containerd/v2/pkg/tracing@v2.4.2 github.com/go-git/go-git/v5@v5.19.2 google.golang.org/grpc@v1.83.2 github.com/go-jose/go-jose/v4@v4.1.6 \
  && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/syft ./cmd/syft
 
-FROM dhi.io/golang:1.27-debian13-dev@sha256:d88889bc28c955e70a0c182dc1ade69dd238af272f429aedd1dd6570010e7634 AS grype-build
+FROM dhi.io/golang:1.27-debian13-dev@sha256:9a8a57d2e4e8b8539d502f819a8fd9d2827b2fe9da344b0d9a10ecff708165cf AS grype-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/anchore/grype.git \
@@ -45,7 +45,7 @@ RUN git init \
  && go get golang.org/x/net@v0.62.0 golang.org/x/text@v0.43.0 github.com/containerd/containerd/v2@v2.4.2 github.com/containerd/containerd/v2/pkg/tracing@v2.4.2 github.com/go-git/go-git/v5@v5.19.2 google.golang.org/grpc@v1.83.2 github.com/go-jose/go-jose/v4@v4.1.6 \
  && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/grype ./cmd/grype
 
-FROM dhi.io/golang:1.27-debian13-dev@sha256:d88889bc28c955e70a0c182dc1ade69dd238af272f429aedd1dd6570010e7634 AS trivy-build
+FROM dhi.io/golang:1.27-debian13-dev@sha256:9a8a57d2e4e8b8539d502f819a8fd9d2827b2fe9da344b0d9a10ecff708165cf AS trivy-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/aquasecurity/trivy.git \
@@ -56,7 +56,7 @@ RUN git init \
  && CGO_ENABLED=0 GOEXPERIMENT=jsonv2 go build -trimpath -ldflags="-s -w" -o /out/trivy ./cmd/trivy
 
 # dhi.io/python:3.13-debian13-dev — digest pinned (DOCKER-BUILD-003 / CI-026)
-FROM dhi.io/python:3.13-debian13-dev@sha256:754859ea021c41e7eca2e40401879e1cd4c6bcd90a9446e499585fc79f5b7d34
+FROM dhi.io/python:3.13-debian13-dev@sha256:4faac7ac990d828d0903e3045b8b4a76acc8823d8484f6c086ae6e4cb061ed77
 
 LABEL org.opencontainers.image.title="ci-supply-chain" \
       org.opencontainers.image.description="Short-lived CI toolchain image for SBOM generation and vulnerability/license gates: syft, grype, trivy, grant. Non-root 1000:1000, linux/amd64." \
