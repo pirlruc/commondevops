@@ -147,6 +147,8 @@ _ASSERTION = re.compile(
     r"\b(?:assert|ASSERT_|EXPECT_|XCTAssert|assertEquals|assertThat|shouldBe|require)\b"
 )
 _SKIP_PARTS = {".git", ".venv", "node_modules", "build", "build-host"}
+# The checker and its fixture corpus contain the marker text on purpose.
+_SELF_NAMES = {"check_suppressions.py", "test_check_suppressions.py"}
 
 
 def parse_deviations(text: str) -> list[dict[str, str]]:
@@ -300,6 +302,9 @@ def suppression_problems(
     problems: list[str] = []
     pending_except = False
     for path, line in added:
+        if path.rsplit("/", 1)[-1] in _SELF_NAMES:
+            pending_except = False
+            continue
         if pending_except and _PASS_LINE.match(line):
             problems.append(f"{path}: empty except/pass")
         pending_except = bool(_EXCEPT_ONLY.match(line))

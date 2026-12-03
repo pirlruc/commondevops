@@ -278,6 +278,12 @@ def test_module_entrypoint(tmp_path: Path) -> None:
     assert "passed" in result.stdout
 
 
+def test_checker_source_is_not_a_suppression() -> None:
+    """The marker table is not itself a silenced finding."""
+    line = [("scripts/check_suppressions.py", "x  # noqa")]
+    assert sup.suppression_problems(line, [], today=TODAY, max_days=14) == []
+
+
 def test_no_deviations_file(tmp_path: Path) -> None:
     """A marker still fails when the repo has no deviations file."""
     repo = _repo(tmp_path)
