@@ -2450,3 +2450,37 @@ milestones:
         - actionlint on the new workflow
         guardrail_refs:
         - CI-031
+
+    - id: CMN-LEAN-001
+      status: open
+      title: Decide where a Lean image and axiom audit live
+      decision: >-
+        In the context of a Lean proof, facing no image that runs lake build
+        and an axiom audit, we decided this epic chooses the repository,
+        to achieve one pinned toolchain, accepting that a new repository
+        needs a separate approval.
+      overview:
+        problem: >-
+          The Lean pack requires a build and an axiom audit. No reusable
+          workflow runs them.
+        goal: >-
+          The epic decides whether the image and the reusable live here or
+          in a new repository. A new repository is an admin action and needs
+          approval. The image pins elan, runs lake build, and audits axioms.
+      acceptance_criteria:
+        - The epic names elan, lake build, and the axiom audit
+        - The epic records where the workflow will live
+      guardrail_refs:
+        - LEAN-BUILD-001
+        - LEAN-PROOF-002
+      tasks:
+        - id: CMN-LEAN-001-T1
+          status: open
+          title: Record the repository decision
+          instructions:
+            files:
+              - docs/issues.yml
+          verification:
+            - The decision names the repository
+          guardrail_refs:
+            - LEAN-BUILD-001
