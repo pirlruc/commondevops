@@ -2391,6 +2391,39 @@ milestones:
         - actionlint .github/workflows/common-codeql.yml
         guardrail_refs:
         - CI-053
+    - id: CMN-SUPP-001
+      status: done
+      title: Share the suppression diff check
+      decision: >-
+        In the context of a pull request, facing a new suppression or a
+        lowered numeric gate, we decided one reusable diff check, to achieve
+        a failure before the change reaches the default branch, accepting
+        that each caller vendors the script.
+      overview:
+        problem: A suppression or a lowered gate can pass review when no job reads the diff.
+        goal: One reusable job that fails those diffs and allows a cited, dated deviation.
+      acceptance_criteria:
+      - common-suppression-diff.yml is workflow_call and requests contents read
+      - A marker without a deviation citation fails
+      - A numeric lowering in profile.thresholds.yml fails
+      - An assertion-only removal is an advisory
+      guardrail_refs:
+      - CI-035
+      - CI-022
+      tasks:
+      - id: CMN-SUPP-001-T1
+        status: done
+        title: Add the suppression diff reusable and script
+        instructions:
+          files:
+          - .github/workflows/common-suppression-diff.yml
+          - scripts/check_suppressions.py
+        verification:
+        - pytest scripts/test_check_suppressions.py --cov-fail-under=95
+        - actionlint .github/workflows/common-suppression-diff.yml
+        guardrail_refs:
+        - CI-035
+        - CI-022
     - id: CMN-AGG-001
       status: open
       title: Share the always-on required-jobs aggregate

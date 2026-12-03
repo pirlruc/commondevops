@@ -67,8 +67,10 @@ echo "==> doc hygiene tests"
 uv venv --allow-existing "${ROOT}/.venv"
 uv pip install --python "${ROOT}/.venv/bin/python" --require-hashes \
 	-r scripts/requirements-test.txt
-PYTHONPATH=scripts "${ROOT}/.venv/bin/pytest" scripts/test_check_doc_hygiene.py \
-	--cov=check_doc_hygiene --cov-branch --cov-fail-under=95
+PYTHONPATH=scripts "${ROOT}/.venv/bin/pytest" \
+	scripts/test_check_doc_hygiene.py scripts/test_check_suppressions.py \
+	--cov=check_doc_hygiene --cov=check_suppressions \
+	--cov-branch --cov-fail-under=95
 
 echo "==> license_gate dry-run (no SBOM → skip with exit 0)"
 python3 scripts/license_gate.py

@@ -1,0 +1,97 @@
+name: Common Suppression Diff (reusable)
+
+# Fail a diff that adds a suppression marker or lowers a numeric gate.
+# The caller vendors scripts/check_suppressions.py. scripts_ref is checked
+# and not checked out (CI-034).
+
+on:
+  workflow_call:
+    inputs:
+      base_ref:
+        description: >-
+          Git ref to diff against. Empty uses the pull request base, then
+          the default branch.
+        required: false
+        type: string
+        default: ""
+      blocking:
+        description: Fail the job when the check finds a problem.
+        required: false
+        type: boolean
+        default: true
+      scripts_ref:
+        description: Must equal the caller's uses pin (CI-034). Not checked out.
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+  workflow_dispatch:
+    inputs:
+      base_ref:
+        type: string
+        default: ""
+      blocking:
+        type: boolean
+        default: true
+      scripts_ref:
+        type: string
+        default: ""
+      runs_on:
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+concurrency:
+  group: suppression-diff-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suppressions:
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Require scripts_ref for cross-repo callers (CI-034)
+        env:
+          SCRIPTS_REF: ${{ inputs.scripts_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          if [ "${REPO}" != "pirlruc/commondevops" ] && [ -z "${SCRIPTS_REF}" ]; then
+            echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
+            exit 1
+          fi
+
+      - name: Suppression diff
+        continue-on-error: ${{ inputs.blocking == false }}
+        env:
+          BASE_REF: ${{ inputs.base_ref }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -eu
+          base="${BASE_REF}"
+          if [ -z "${base}" ]; then
+            base="${PR_BASE}"
+          fi
+          if [ -z "${base}" ]; then
+            base="origin/${DEFAULT_BRANCH}"
+          fi
+          if [ ! -f scripts/check_suppressions.py ]; then
+            echo "error: scripts/check_suppressions.py is not in this repository" >&2
+            exit 1
+          fi
+          python3 scripts/check_suppressions.py --base "${base}"

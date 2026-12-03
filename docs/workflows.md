@@ -38,6 +38,7 @@ or the reusable job fails at startup with no useful callee message.
 | `common-buf.yml` | `contents: read` |
 | `common-swift.yml` | `contents: read` |
 | `common-dco.yml` | `contents: read` |
+| `common-suppression-diff.yml` | `contents: read` |
 | `common-codeql.yml` | `contents: read`, `actions: read`, `security-events: write` |
 | `common-dependabot-metadata.yml` | `contents: read`, `pull-requests: read` |
 | `common-threshold-drift.yml` | `contents: read` |
@@ -422,6 +423,18 @@ Runs `swift test` in digest-pinned `swift:6.1` on `ubuntu-24.04`.
 `macos: true` adds a `macos-15` job. The default is false.
 A tree with no `Package.swift` succeeds. `blocking` defaults to true.
 Cross-repo callers pass `scripts_ref` equal to the `uses:` pin.
+
+## `common-suppression-diff.yml`
+
+Checks out the caller with full history and runs
+`scripts/check_suppressions.py`. An added suppression marker is allowed
+only when the line cites `deviation: <ID>` and that entry has `epic`,
+`approved_by`, and a `review` date inside `lint_exception_max_days`.
+Lowering a numeric gate in `profile.thresholds.yml`, or adding a deviation
+without `epic` and `approved_by`, fails the job. A test file that drops
+assertions prints an advisory and does not fail. `blocking: false` makes
+the finding advisory. Cross-repo callers pass `scripts_ref` equal to the
+`uses:` pin. The script stays in the caller.
 
 ## `common-pins-verify.yml`
 
