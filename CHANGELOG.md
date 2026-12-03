@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.13.0] - 2026-12-03
+
 ### Added
 
 - `common-suppression-diff.yml` fails a diff that adds a suppression marker or lowers a numeric gate (CMN-SUPP-001). Callers vendor `scripts/check_suppressions.py`.
