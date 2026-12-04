@@ -1,0 +1,72 @@
+name: Common Required Jobs (reusable)
+
+# Fail unless every job in the caller's needs map succeeded or was skipped.
+# The caller job sets if: always() and passes results: ${{ toJSON(needs) }}.
+# This workflow does not set if: always() (CMN-AGG-001, CI-031).
+
+on:
+  workflow_call:
+    inputs:
+      results:
+        description: JSON object from toJSON(needs) on the caller job.
+        required: true
+        type: string
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+  workflow_dispatch:
+    inputs:
+      results:
+        description: JSON object shaped like toJSON(needs).
+        type: string
+        default: '{"dispatch":{"result":"success"}}'
+      runs_on:
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+concurrency:
+  group: >-
+    ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Required Jobs (reusable)'
+        && format('dispatch-{0}-{1}', github.workflow, github.ref)
+        || format('call-required-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Required Jobs (reusable)' }}
+
+jobs:
+  aggregate:
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require success or skipped
+        env:
+          RESULTS: ${{ inputs.results }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          try:
+              data = json.loads(os.environ["RESULTS"])
+          except json.JSONDecodeError as exc:
+              print(f"results is not JSON: {exc}", file=sys.stderr)
+              sys.exit(1)
+          if not isinstance(data, dict) or not data:
+              print("results must be a non-empty object", file=sys.stderr)
+              sys.exit(1)
+          bad = []
+          for name, result in data.items():
+              status = result.get("result") if isinstance(result, dict) else None
+              if status not in ("success", "skipped"):
+                  bad.append(f"{name}={status}")
+          if bad:
+              print("required jobs failed: " + ", ".join(bad), file=sys.stderr)
+              sys.exit(1)
+          print("required jobs passed")
+          PY

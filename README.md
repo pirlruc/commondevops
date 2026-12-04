@@ -40,6 +40,8 @@ private `ghcr.io/pirlruc` image with `container.credentials`.
 | [`common-buf.yml`](.github/workflows/common-buf.yml) | `buf lint` and `buf breaking` |
 | [`common-swift.yml`](.github/workflows/common-swift.yml) | `swift test` in `swift:6.1`. macOS is opt-in |
 | [`common-threshold-drift.yml`](.github/workflows/common-threshold-drift.yml) | Vendored threshold keys against the guardrails pin |
+| [`common-suppression-diff.yml`](.github/workflows/common-suppression-diff.yml) | Fail a diff that adds a suppression or lowers a gate |
+| [`common-required-jobs.yml`](.github/workflows/common-required-jobs.yml) | Fail unless every needed job succeeded or was skipped |
 
 See [docs/workflows.md](docs/workflows.md) for inputs, secrets, the caller-permission
 matrix, and examples.

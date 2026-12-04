@@ -424,6 +424,13 @@ Runs `swift test` in digest-pinned `swift:6.1` on `ubuntu-24.04`.
 A tree with no `Package.swift` succeeds. `blocking` defaults to true.
 Cross-repo callers pass `scripts_ref` equal to the `uses:` pin.
 
+## `common-required-jobs.yml`
+
+The caller job sets `if: always()`, lists every blocking job in `needs`,
+and passes `results: ${{ toJSON(needs) }}`. The reusable fails when any
+result is not `success` or `skipped`. It does not set `if: always()`
+itself. `runs_on` defaults to `ubuntu-24.04`. No checkout and no token.
+
 ## `common-suppression-diff.yml`
 
 Checks out the caller with full history and runs
@@ -432,7 +439,11 @@ only when the line cites `deviation: <ID>` and that entry has `epic`,
 `approved_by`, and a `review` date inside `lint_exception_max_days`.
 Lowering a numeric gate in `profile.thresholds.yml`, or adding a deviation
 without `epic` and `approved_by`, fails the job. A test file that drops
-assertions prints an advisory and does not fail. `blocking: false` makes
+assertions prints an advisory and does not fail. The checker exempts
+`scripts/check_suppressions.py` and `scripts/test_check_suppressions.py`
+by exact path. A caller passes `--exempt` for a fixture file. A file
+with the same basename elsewhere is scanned. A deleted test file prints
+an advisory with its assertion count. `blocking: false` makes
 the finding advisory. Cross-repo callers pass `scripts_ref` equal to the
 `uses:` pin. The script stays in the caller.
 
