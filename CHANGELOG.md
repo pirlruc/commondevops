@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.14.0] - 2026-12-04
+
+### Added
+
+- `common-required-jobs.yml` fails unless every job in the caller's `needs` map succeeded or was skipped (CMN-AGG-001).
+
+### Fixed
+
+- `scripts/check_suppressions.py` exempts its own path, not every file with that name, and attributes lines removed from a deleted file to that file (CMN-SUPP-002).
+
 ## [6.13.0] - 2026-12-03
 
 ### Added

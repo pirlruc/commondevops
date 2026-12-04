@@ -2424,8 +2424,42 @@ milestones:
         guardrail_refs:
         - CI-035
         - CI-022
+    - id: CMN-SUPP-002
+      status: done
+      title: Close the suppression checker exemptions
+      decision: >-
+        In the context of the suppression diff, facing a basename exemption
+        and a deleted-file path that sticks, we decided exact paths and a
+        per-file removal path, to achieve a marker that cannot hide behind
+        the checker's name, accepting an advisory for a deleted test file.
+      overview:
+        problem: >-
+          Any file named check_suppressions.py skips the scan, and lines
+          removed from a deleted file are counted against the previous path.
+        goal: >-
+          Exempt only the checker's own path plus caller --exempt paths.
+          Attribute removals to the file they left. Report a deleted test
+          file as an advisory.
+      acceptance_criteria:
+      - A marker in pkg/check_suppressions.py fails
+      - A removal from a deleted file keeps that file's path
+      - A deleted test file prints an advisory and does not fail
+      guardrail_refs:
+      - CI-067
+      tasks:
+      - id: CMN-SUPP-002-T1
+        status: done
+        title: Fix the exemption and the deleted-file path
+        instructions:
+          files:
+          - scripts/check_suppressions.py
+          - scripts/test_check_suppressions.py
+        verification:
+        - pytest scripts/test_check_suppressions.py --cov-fail-under=95
+        guardrail_refs:
+        - CI-067
     - id: CMN-AGG-001
-      status: open
+      status: done
       title: Share the always-on required-jobs aggregate
       decision: >-
         In the context of a caller that lists every blocking job in one
@@ -2441,7 +2475,7 @@ milestones:
       - CI-031
       tasks:
       - id: CMN-AGG-001-T1
-        status: open
+        status: done
         title: Add the required-jobs aggregate
         instructions:
           files:

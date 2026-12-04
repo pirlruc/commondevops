@@ -146,9 +146,14 @@ _BASELINE_NAMES = {"detekt-baseline.xml", "lint-baseline.xml"}
 _ASSERTION = re.compile(
     r"\b(?:assert|ASSERT_|EXPECT_|XCTAssert|assertEquals|assertThat|shouldBe|require)\b"
 )
+# Used only while scanning profile.thresholds.yml on disk. A tracked path in
+# the diff is always scanned, including one under build/.
 _SKIP_PARTS = {".git", ".venv", "node_modules", "build", "build-host"}
-# The checker and its fixture corpus contain the marker text on purpose.
-_SELF_NAMES = {"check_suppressions.py", "test_check_suppressions.py"}
+# Exact repo-relative paths. A file with the same basename elsewhere is scanned.
+_DEFAULT_EXEMPT = {
+    "scripts/check_suppressions.py",
+    "scripts/test_check_suppressions.py",
+}
 
 
 def parse_deviations(text: str) -> list[dict[str, str]]:
@@ -192,20 +197,37 @@ def lint_window_days(root: Path) -> int:
 
 
 def added_and_removed(diff: str) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
-    """Return ``(added, removed)`` as ``(path, line)`` pairs."""
-    path = ""
+    """Return ``(added, removed)`` as ``(path, line)`` pairs.
+
+    Removals keep the ``--- a/`` path. A deleted file (``+++ /dev/null``)
+    does not attribute those lines to the previous file.
+    """
+    add_path = ""
+    del_path = ""
     added: list[tuple[str, str]] = []
     removed: list[tuple[str, str]] = []
     for line in diff.splitlines():
-        if line.startswith("+++ b/"):
-            path = line[6:]
-        elif line.startswith("+") and not line.startswith("+++"):
-            added.append((path, line[1:]))
-        elif line.startswith("--- a/"):
-            continue
-        elif line.startswith("-"):
-            removed.append((path, line[1:]))
+        if line.startswith("+++ "):
+            add_path = line[4:].removeprefix("b/")
+        elif line.startswith("--- "):
+            del_path = line[4:].removeprefix("a/")
+        elif line.startswith("+") and add_path and add_path != "/dev/null":
+            added.append((add_path, line[1:]))
+        elif line.startswith("-") and del_path and del_path != "/dev/null":
+            removed.append((del_path, line[1:]))
     return added, removed
+
+
+def deleted_paths(diff: str) -> list[str]:
+    """Paths removed from the tree (``+++ /dev/null``)."""
+    old = ""
+    found: list[str] = []
+    for line in diff.splitlines():
+        if line.startswith("--- a/"):
+            old = line[6:]
+        elif line.startswith("+++ /dev/null") and old and old not in found:
+            found.append(old)
+    return found
 
 
 def _suffix(path: str) -> str:
@@ -296,13 +318,15 @@ def suppression_problems(
     *,
     today: dt.date,
     max_days: int,
+    exempt: set[str] | None = None,
 ) -> list[str]:
     """Problems for markers that lack a valid deviation citation."""
+    skipped = _DEFAULT_EXEMPT if exempt is None else exempt
     by_id = {entry["id"]: entry for entry in deviations}
     problems: list[str] = []
     pending_except = False
     for path, line in added:
-        if path.rsplit("/", 1)[-1] in _SELF_NAMES:
+        if path.replace("\\", "/") in skipped:
             pending_except = False
             continue
         if pending_except and _PASS_LINE.match(line):
@@ -370,6 +394,19 @@ def assertion_advisories(
     return messages
 
 
+def deleted_test_advisories(diff: str, removed: list[tuple[str, str]]) -> list[str]:
+    """Advisory when a deleted test file carried assertions. Does not fail."""
+    messages: list[str] = []
+    for path in deleted_paths(diff):
+        if not is_test_path(path):
+            continue
+        count = sum(
+            1 for item, line in removed if item == path and _ASSERTION.search(line)
+        )
+        messages.append(f"advisory: deleted test file {path} had {count} assertions")
+    return messages
+
+
 def git_show(ref: str, path: str, root: Path) -> str:
     """File contents at ``ref``. A missing path is an empty file."""
     result = subprocess.run(
@@ -419,7 +456,11 @@ def _read(root: Path, path: str) -> str:
 
 
 def evaluate(
-    root: Path, base: str, *, today: dt.date | None = None
+    root: Path,
+    base: str,
+    *,
+    today: dt.date | None = None,
+    exempt: set[str] | None = None,
 ) -> tuple[list[str], list[str]]:
     """Return ``(problems, advisories)`` for ``base...HEAD``."""
     diff = git_diff(base, root)
@@ -433,6 +474,7 @@ def evaluate(
         parse_deviations(deviations_text),
         today=today or dt.date.today(),
         max_days=lint_window_days(root),
+        exempt=exempt,
     )
     for path in changed_paths(diff):
         if path.endswith("profile.thresholds.yml"):
@@ -443,7 +485,9 @@ def evaluate(
             problems.extend(
                 deviation_gap_problems(git_show(base, path, root), _read(root, path))
             )
-    return problems, assertion_advisories(added, removed)
+    advisories = assertion_advisories(added, removed)
+    advisories.extend(deleted_test_advisories(diff, removed))
+    return problems, advisories
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -451,9 +495,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", required=True, help="Git ref to diff against")
     parser.add_argument("--root", type=Path, default=Path("."))
+    parser.add_argument(
+        "--exempt",
+        action="append",
+        default=[],
+        help="Extra repo-relative path whose markers are not findings. Repeatable.",
+    )
     args = parser.parse_args(argv)
+    exempt = set(_DEFAULT_EXEMPT)
+    exempt.update(args.exempt)
     try:
-        problems, advisories = evaluate(args.root.resolve(), args.base)
+        problems, advisories = evaluate(args.root.resolve(), args.base, exempt=exempt)
     except (RuntimeError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

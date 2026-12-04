@@ -284,6 +284,42 @@ def test_checker_source_is_not_a_suppression() -> None:
     assert sup.suppression_problems(line, [], today=TODAY, max_days=14) == []
 
 
+def test_same_basename_outside_the_script_is_a_finding() -> None:
+    """A copy named check_suppressions.py is not exempt."""
+    line = [("pkg/check_suppressions.py", "x  # noqa")]
+    assert sup.suppression_problems(line, [], today=TODAY, max_days=14)
+
+
+def test_build_directory_in_the_diff_is_scanned() -> None:
+    """_SKIP_PARTS does not hide a tracked file under build/."""
+    line = [("build/gen.py", "x  # noqa")]
+    assert sup.suppression_problems(line, [], today=TODAY, max_days=14)
+
+
+def test_deleted_file_keeps_its_own_path() -> None:
+    """Removals from a deleted file are not attributed to the next file."""
+    diff = (
+        "diff --git a/tests/test_old.py b/tests/test_old.py\n"
+        "--- a/tests/test_old.py\n"
+        "+++ /dev/null\n"
+        "@@ -1 +0,0 @@\n"
+        "-assert kept\n"
+        "diff --git a/src/a.py b/src/b.py\n"
+        "--- a/src/a.py\n"
+        "+++ b/src/b.py\n"
+        "@@ -1 +1 @@\n"
+        "-old\n"
+        "+new"
+    )
+    added, removed = sup.added_and_removed(diff)
+    assert ("tests/test_old.py", "assert kept") in removed
+    assert ("src/a.py", "old") in removed
+    assert ("src/b.py", "new") in added
+    assert ("tests/test_old.py", "old") not in removed
+    notes = sup.deleted_test_advisories(diff, removed)
+    assert notes == ["advisory: deleted test file tests/test_old.py had 1 assertions"]
+
+
 def test_no_deviations_file(tmp_path: Path) -> None:
     """A marker still fails when the repo has no deviations file."""
     repo = _repo(tmp_path)
