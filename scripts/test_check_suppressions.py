@@ -298,20 +298,18 @@ def test_build_directory_in_the_diff_is_scanned() -> None:
 
 def test_deleted_file_keeps_its_own_path() -> None:
     """Removals from a deleted file are not attributed to the next file."""
-    diff = "\n".join(
-        [
-            "diff --git a/tests/test_old.py b/tests/test_old.py",
-            "--- a/tests/test_old.py",
-            "+++ /dev/null",
-            "@@ -1 +0,0 @@",
-            "-assert kept",
-            "diff --git a/src/a.py b/src/b.py",
-            "--- a/src/a.py",
-            "+++ b/src/b.py",
-            "@@ -1 +1 @@",
-            "-old",
-            "+new",
-        ]
+    diff = (
+        "diff --git a/tests/test_old.py b/tests/test_old.py\n"
+        "--- a/tests/test_old.py\n"
+        "+++ /dev/null\n"
+        "@@ -1 +0,0 @@\n"
+        "-assert kept\n"
+        "diff --git a/src/a.py b/src/b.py\n"
+        "--- a/src/a.py\n"
+        "+++ b/src/b.py\n"
+        "@@ -1 +1 @@\n"
+        "-old\n"
+        "+new"
     )
     added, removed = sup.added_and_removed(diff)
     assert ("tests/test_old.py", "assert kept") in removed

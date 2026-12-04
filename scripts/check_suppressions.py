@@ -208,19 +208,13 @@ def added_and_removed(diff: str) -> tuple[list[tuple[str, str]], list[tuple[str,
     removed: list[tuple[str, str]] = []
     for line in diff.splitlines():
         if line.startswith("+++ "):
-            add_path = line[4:]
-            if add_path.startswith("b/"):
-                add_path = add_path[2:]
+            add_path = line[4:].removeprefix("b/")
         elif line.startswith("--- "):
-            del_path = line[4:]
-            if del_path.startswith("a/"):
-                del_path = del_path[2:]
-        elif line.startswith("+"):
-            if add_path and add_path != "/dev/null":
-                added.append((add_path, line[1:]))
-        elif line.startswith("-"):
-            if del_path and del_path != "/dev/null":
-                removed.append((del_path, line[1:]))
+            del_path = line[4:].removeprefix("a/")
+        elif line.startswith("+") and add_path and add_path != "/dev/null":
+            added.append((add_path, line[1:]))
+        elif line.startswith("-") and del_path and del_path != "/dev/null":
+            removed.append((del_path, line[1:]))
     return added, removed
 
 
