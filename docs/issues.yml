@@ -2530,20 +2530,24 @@ milestones:
         accepting that the fallback still has to be a real version.
       overview:
         problem: >-
-          The orphan report runs gh api without GH_TOKEN, so it is skipped
-          on every run. The SCAFFOLD_REF check requires the fallback to
-          equal the newest tag, so a release commit cannot carry its own
-          version. The issues-sync step compares deviation ids before the
-          job checks out docs/guardrails.
+          The caller checkout has no submodules, so consumers skip
+          issues-sync --validate-only and the SCAFFOLD_REF check. Only
+          github-scaffold runs them, where the orphan report calls gh api
+          without GH_TOKEN (skipped on every github-scaffold run), the
+          SCAFFOLD_REF check rejects a release commit carrying its own
+          version, and issues-sync compares deviation ids before the job
+          checks out docs/guardrails.
         goal: >-
-          The orphan report has a token. The tag check also accepts a
-          fallback equal to the top changelog version when that version
-          is newer than the newest tag.
+          Consumers check out .github/scaffold and docs/guardrails before
+          the issues-sync and SCAFFOLD_REF steps run. The orphan report
+          has a token. The tag check also accepts a fallback equal to the
+          top changelog version when that version is newer than the newest
+          tag.
       acceptance_criteria:
         - The issues-sync step sets GH_TOKEN from github.token
         - A fallback that matches the top changelog heading and is newer than the newest tag passes
         - A fallback older than both the newest tag and the changelog heading fails
-        - The issues-sync step runs after docs/guardrails is checked out
+        - The issues-sync and SCAFFOLD_REF steps run after .github/scaffold and docs/guardrails are checked out
       tasks:
         - id: CMN-VERIFY-001-T1
           status: open
@@ -2563,9 +2567,10 @@ milestones:
             - The check reads the top changelog heading
         - id: CMN-VERIFY-001-T3
           status: open
-          title: Compare deviation ids after the guardrails checkout
+          title: Run the issues and SCAFFOLD_REF steps after .github/scaffold and docs/guardrails are checked out
           instructions:
             files:
               - .github/workflows/common-scaffold-verify.yml
           verification:
-            - The issues-sync step is after the guardrails checkout
+            - The issues-sync and SCAFFOLD_REF steps run after .github/scaffold and docs/guardrails are checked out
+            - A consumer log prints manifest ok, not skipping --validate-only
