@@ -6,7 +6,7 @@
 |-------|-------|
 | **Folder** | `ops/commondevops/` |
 | **Remote** | <https://github.com/pirlruc/commondevops> (public). Image publishes are finished. The owner can set the repo private. Do not change visibility from an agent session. |
-| **Branch** | `feature-docs-wave-4`, release **v6.14.0** once merged and tagged. Fixes the suppression checker exemptions (CMN-SUPP-002) and adds `common-required-jobs.yml` (CMN-AGG-001). Images stay **6.8.0**. Guardrails 1.17.1 and scaffold 1.14.2 stay for the next ops wave. |
+| **Branch** | `main` at **v6.14.0** (`85642000933044afaec717d6b58a741dfe62b226`). Images stay **6.8.0**. Guardrails 1.17.1 and scaffold 1.14.2 stay for the next ops wave. CMN-VERIFY-001 is open: the orphan report has no `GH_TOKEN`, and `SCAFFOLD_REF` rejects a release commit's own version. |
 | **Role** | Reusable GitHub Actions for infra lint, secrets/SAST, supply-chain, Scorecard, OpenTofu, SOPS, release + `ci-lint` / `ci-supply-chain` / `ci-iac` images |
 | **Type** | CI infrastructure |
 
@@ -279,7 +279,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-04 — v6.14.0. Suppression checker uses exact paths (CMN-SUPP-002). `common-required-jobs.yml` (CMN-AGG-001). Guardrails 1.17.1 and scaffold 1.14.2 stay for the next ops wave.*
+*Last updated: 2026-12-04 — v6.14.0. CMN-VERIFY-001 is open for the orphan-report token and the scaffold fallback. Guardrails 1.17.1 and scaffold 1.14.2 stay for the next ops wave.*
 
 *Last updated: 2026-11-24 — common-codeql.yml takes the languages from the caller. CMN-AGG-001 stays open. Published tip is v6.11.0.*
 

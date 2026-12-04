@@ -2518,3 +2518,44 @@ milestones:
             - The decision names the repository
           guardrail_refs:
             - LEAN-BUILD-001
+
+    - id: CMN-VERIFY-001
+      status: open
+      title: Let a release commit pass scaffold verification
+      decision: >-
+        In the context of common-scaffold-verify, facing an orphan report
+        that cannot call gh and a tag check that rejects the release
+        version, we decided to pass a token to the report and to accept
+        the changelog version, to achieve a green release commit,
+        accepting that the fallback still has to be a real version.
+      overview:
+        problem: >-
+          The orphan report runs gh api without GH_TOKEN, so it is skipped
+          on every run. The SCAFFOLD_REF check requires the fallback to
+          equal the newest tag, so a release commit cannot carry its own
+          version.
+        goal: >-
+          The orphan report has a token. The tag check also accepts a
+          fallback equal to the top changelog version when that version
+          is newer than the newest tag.
+      acceptance_criteria:
+        - The issues-sync step sets GH_TOKEN from github.token
+        - A fallback that matches the top changelog heading and is newer than the newest tag passes
+        - A fallback older than both the newest tag and the changelog heading fails
+      tasks:
+        - id: CMN-VERIFY-001-T1
+          status: open
+          title: Pass a token to the orphan report
+          instructions:
+            files:
+              - .github/workflows/common-scaffold-verify.yml
+          verification:
+            - The issues-sync validate-only step sets GH_TOKEN
+        - id: CMN-VERIFY-001-T2
+          status: open
+          title: Accept the changelog version as the scaffold fallback
+          instructions:
+            files:
+              - .github/workflows/common-scaffold-verify.yml
+          verification:
+            - The check reads the top changelog heading
