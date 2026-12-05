@@ -2,7 +2,7 @@ name: DevOps Security (scheduled)
 
 on:
   schedule:
-    # Monday 06:17 UTC — staggered off the hour (CI-002 / OpenSSF weekly Scorecard cadence).
+    # Monday 06:18 UTC — staggered off the hour (CI-002 / OpenSSF weekly Scorecard cadence).
     - cron: "18 6 * * 1"
   workflow_dispatch:
 
@@ -10,250 +10,36 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# CI-025 — caller grants the max scopes callees may request.
-permissions: {}
+permissions:
+  contents: read
+  packages: read
+  actions: read
+  security-events: write
+  id-token: write
 
 jobs:
-  secrets-sast:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
-    permissions:
-      contents: read
-      packages: read
-    uses: ./.github/workflows/common-secrets-sast.yml
+  security:
+    uses: ./.github/workflows/devops-security-orchestrator.yml
     with:
-      blocking: true
-      working_directory: .
-      scripts_ref: ${{ github.sha }}
-
-  supply-chain:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
-    permissions:
-      contents: read
-      actions: read
-      packages: read
-      security-events: write
-    uses: ./.github/workflows/common-supply-chain.yml
-    with:
-      blocking: true
-      working_directory: .
-      license_deny_list: "[]"
-      scripts_ref: ${{ github.sha }}
-
-  scorecard:
-    if: >-
-      github.event.pull_request.user.login != 'dependabot[bot]' &&
-      github.event.repository.fork == false
-    permissions:
-      contents: read
-      actions: read
-      security-events: write
-      id-token: write
-    uses: ./.github/workflows/common-scorecard.yml
-    with:
-      # Private repos need SCORECARD_TOKEN (classic PAT, repo scope) for blocking Scorecard
-      blocking: ${{ github.event.repository.private == false }}
-      publish_results: false
+      container_scripts_ref: 9740642deda90fce5658ba4fec9d5fe38666d34e
+      rescans: |
+        [
+          {"image":"ghcr.io/pirlruc/ci-lint:6.16.0@sha256:adb9419a5d43a57c6d58d47de5354e771166aee846d5bc5085a5ec9e1c9d9d69","pkg_types":"library","ignorefile":"docker/ci-lint/.trivyignore.yaml","results_artifact":"published-ci-lint-scan","sarif_category":"trivy-ci-lint-debian","blocking":true},
+          {"image":"ghcr.io/pirlruc/ci-lint:6.16.0-alpine@sha256:c72f737392cc5b4e8598bfb4f13b041e44d4daf794f9f9d980926fe1cfe83410","pkg_types":"library","ignorefile":"docker/ci-lint/.trivyignore.yaml","results_artifact":"published-ci-lint-scan-alpine","sarif_category":"trivy-ci-lint-alpine","blocking":true},
+          {"image":"ghcr.io/pirlruc/ci-supply-chain:6.16.0@sha256:f5702c18fbaf81d5f3aa365b2f91fce631797f3a43ea74f35b5aea1419e1fe83","pkg_types":"library","ignorefile":"docker/ci-supply-chain/.trivyignore.yaml","results_artifact":"published-ci-supply-chain-scan","sarif_category":"trivy-ci-supply-chain-alpine","blocking":true},
+          {"image":"ghcr.io/pirlruc/ci-supply-chain:6.16.0-debian@sha256:e728b785db706c9973ad8c9da5a8b52877bada556565bf76f63ad49c52a72bf4","pkg_types":"library","ignorefile":"docker/ci-supply-chain/.trivyignore.yaml","results_artifact":"published-ci-supply-chain-scan-debian","sarif_category":"trivy-ci-supply-chain-debian","blocking":true},
+          {"image":"ghcr.io/pirlruc/ci-iac:6.16.0@sha256:85c382237ade3d547224f52053d7fc1175ee9482b656417da7193181c626d2e8","pkg_types":"library","ignorefile":"docker/ci-iac/.trivyignore.yaml","results_artifact":"published-ci-iac-scan","sarif_category":"trivy-ci-iac","blocking":true}
+        ]
+      posture_rescans: |
+        [
+          {"image":"ghcr.io/pirlruc/ci-lint:6.16.0@sha256:adb9419a5d43a57c6d58d47de5354e771166aee846d5bc5085a5ec9e1c9d9d69","pkg_types":"os,library","ignorefile":"none","results_artifact":"published-ci-lint-posture-debian","sarif_category":"trivy-ci-lint-posture-debian"},
+          {"image":"ghcr.io/pirlruc/ci-lint:6.16.0-alpine@sha256:c72f737392cc5b4e8598bfb4f13b041e44d4daf794f9f9d980926fe1cfe83410","pkg_types":"os,library","ignorefile":"none","results_artifact":"published-ci-lint-posture-alpine","sarif_category":"trivy-ci-lint-posture-alpine"},
+          {"image":"ghcr.io/pirlruc/ci-supply-chain:6.16.0@sha256:f5702c18fbaf81d5f3aa365b2f91fce631797f3a43ea74f35b5aea1419e1fe83","pkg_types":"os,library","ignorefile":"none","results_artifact":"published-ci-supply-chain-posture-alpine","sarif_category":"trivy-ci-supply-chain-posture-alpine"},
+          {"image":"ghcr.io/pirlruc/ci-supply-chain:6.16.0-debian@sha256:e728b785db706c9973ad8c9da5a8b52877bada556565bf76f63ad49c52a72bf4","pkg_types":"os,library","ignorefile":"none","results_artifact":"published-ci-supply-chain-posture-debian","sarif_category":"trivy-ci-supply-chain-posture-debian"},
+          {"image":"ghcr.io/pirlruc/ci-iac:6.16.0@sha256:85c382237ade3d547224f52053d7fc1175ee9482b656417da7193181c626d2e8","pkg_types":"os,library","ignorefile":"none","results_artifact":"published-ci-iac-posture","sarif_category":"trivy-posture-ci-iac"}
+        ]
     secrets:
+      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
       repo_token: ${{ secrets.SCORECARD_TOKEN }}
-
-  token-audit:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
-    permissions: {}
-    uses: ./.github/workflows/common-token-audit.yml
-    with:
-      scripts_ref: ${{ github.sha }}
-    secrets:
       guardrails_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
       checkout_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  published-ci-lint-rescan:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
-    permissions:
-      contents: read
-      actions: read
-      security-events: write
-      packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400
-    with:
-      image: ghcr.io/pirlruc/ci-lint:6.16.0@sha256:adb9419a5d43a57c6d58d47de5354e771166aee846d5bc5085a5ec9e1c9d9d69
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      pkg_types: library
-      ignorefile: docker/ci-lint/.trivyignore.yaml
-      results_artifact: published-ci-lint-scan
-      sarif_category: trivy-ci-lint-debian
-      blocking: true
-    secrets:
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  published-ci-lint-rescan-alpine:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
-    permissions:
-      contents: read
-      actions: read
-      security-events: write
-      packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400 # 6.11.0
-    with:
-      image: ghcr.io/pirlruc/ci-lint:6.16.0-alpine@sha256:c72f737392cc5b4e8598bfb4f13b041e44d4daf794f9f9d980926fe1cfe83410
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      pkg_types: library
-      ignorefile: docker/ci-lint/.trivyignore.yaml
-      results_artifact: published-ci-lint-scan-alpine
-      sarif_category: trivy-ci-lint-alpine
-      blocking: true
-    secrets:
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  published-ci-supply-chain-rescan:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
-    permissions:
-      contents: read
-      actions: read
-      security-events: write
-      packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400
-    with:
-      image: ghcr.io/pirlruc/ci-supply-chain:6.16.0@sha256:f5702c18fbaf81d5f3aa365b2f91fce631797f3a43ea74f35b5aea1419e1fe83
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      pkg_types: library
-      ignorefile: docker/ci-supply-chain/.trivyignore.yaml
-      results_artifact: published-ci-supply-chain-scan
-      sarif_category: trivy-ci-supply-chain-alpine
-      blocking: true
-    secrets:
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  published-ci-supply-chain-rescan-debian:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
-    permissions:
-      contents: read
-      actions: read
-      security-events: write
-      packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400 # 6.11.0
-    with:
-      image: ghcr.io/pirlruc/ci-supply-chain:6.16.0-debian@sha256:e728b785db706c9973ad8c9da5a8b52877bada556565bf76f63ad49c52a72bf4
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      pkg_types: library
-      ignorefile: docker/ci-supply-chain/.trivyignore.yaml
-      results_artifact: published-ci-supply-chain-scan-debian
-      sarif_category: trivy-ci-supply-chain-debian
-      blocking: true
-    secrets:
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  published-ci-iac-rescan:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
-    permissions:
-      contents: read
-      actions: read
-      security-events: write
-      packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400
-    with:
-      image: ghcr.io/pirlruc/ci-iac:6.16.0@sha256:85c382237ade3d547224f52053d7fc1175ee9482b656417da7193181c626d2e8
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      pkg_types: library
-      ignorefile: docker/ci-iac/.trivyignore.yaml
-      results_artifact: published-ci-iac-scan
-      sarif_category: trivy-ci-iac
-      blocking: true
-    secrets:
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  # Advisory OS scans. The category names match the image workflows, so a
-  # default-branch run closes alerts that a tag upload cannot.
-  published-ci-lint-posture-debian:
-    if: github.event_name != 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
-    permissions:
-      contents: read
-      actions: read
-      security-events: write
-      packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400 # 6.11.0
-    with:
-      image: ghcr.io/pirlruc/ci-lint:6.16.0@sha256:adb9419a5d43a57c6d58d47de5354e771166aee846d5bc5085a5ec9e1c9d9d69
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      pkg_types: os,library
-      ignorefile: none
-      results_artifact: published-ci-lint-posture-debian
-      sarif_category: trivy-ci-lint-posture-debian
-      blocking: false
-    secrets:
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  published-ci-lint-posture-alpine:
-    if: github.event_name != 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
-    permissions:
-      contents: read
-      actions: read
-      security-events: write
-      packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400 # 6.11.0
-    with:
-      image: ghcr.io/pirlruc/ci-lint:6.16.0-alpine@sha256:c72f737392cc5b4e8598bfb4f13b041e44d4daf794f9f9d980926fe1cfe83410
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      pkg_types: os,library
-      ignorefile: none
-      results_artifact: published-ci-lint-posture-alpine
-      sarif_category: trivy-ci-lint-posture-alpine
-      blocking: false
-    secrets:
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  published-ci-supply-chain-posture-alpine:
-    if: github.event_name != 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
-    permissions:
-      contents: read
-      actions: read
-      security-events: write
-      packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400 # 6.11.0
-    with:
-      image: ghcr.io/pirlruc/ci-supply-chain:6.16.0@sha256:f5702c18fbaf81d5f3aa365b2f91fce631797f3a43ea74f35b5aea1419e1fe83
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      pkg_types: os,library
-      ignorefile: none
-      results_artifact: published-ci-supply-chain-posture-alpine
-      sarif_category: trivy-ci-supply-chain-posture-alpine
-      blocking: false
-    secrets:
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  published-ci-supply-chain-posture-debian:
-    if: github.event_name != 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
-    permissions:
-      contents: read
-      actions: read
-      security-events: write
-      packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400 # 6.11.0
-    with:
-      image: ghcr.io/pirlruc/ci-supply-chain:6.16.0-debian@sha256:e728b785db706c9973ad8c9da5a8b52877bada556565bf76f63ad49c52a72bf4
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      pkg_types: os,library
-      ignorefile: none
-      results_artifact: published-ci-supply-chain-posture-debian
-      sarif_category: trivy-ci-supply-chain-posture-debian
-      blocking: false
-    secrets:
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  published-ci-iac-posture:
-    if: github.event_name != 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
-    permissions:
-      contents: read
-      actions: read
-      security-events: write
-      packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400 # 6.11.0
-    with:
-      image: ghcr.io/pirlruc/ci-iac:6.16.0@sha256:85c382237ade3d547224f52053d7fc1175ee9482b656417da7193181c626d2e8
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      pkg_types: os,library
-      ignorefile: none
-      results_artifact: published-ci-iac-posture
-      sarif_category: trivy-posture-ci-iac
-      blocking: false
-    secrets:
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}

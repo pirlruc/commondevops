@@ -9,6 +9,7 @@ rules:
       - devops-ci.yml
       - ops-repo-ci.yml
       - devops-security.yml
+      - devops-security-orchestrator.yml
       - ci-lint-image.yml
       - ci-supply-chain-image.yml
       - ci-iac-image.yml
