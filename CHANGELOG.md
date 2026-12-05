@@ -16,7 +16,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - ci-supply-chain builds syft 1.57.2, grype 0.122.1, and grant 0.8.0 from their tags and replaces `github.com/blakesmith/ar` with `github.com/sbomify/ar` `cac91ea00b05` (CMN-IMG-004, SC-TRIAGE-002). Go overrides use `-modfile`, so the binary records the tag.
 - Image workflows pin containerdevops 6.11.0. A release republishes an image only when that image's directory changed.
 - `common-supply-chain` defaults to the 6.10.1 Debian digest (CI-062). Its workflow permissions are empty.
-- Self-CI calls `ops-repo-ci` (CMN-SELFCI-001).
+- Self-CI calls `ops-repo-ci` (CMN-SELFCI-001). The pins job stays at the top level so the ruleset check stays `pins / pins`.
 - Tool downloads in `install-common-tools.sh` go through `fetch-verified.sh` (CI-054).
 - The semgrep ignore and its deviation review are 2026-12-19, inside the citation window. An unscoped entry cites DOCKER-SEC-001.
 

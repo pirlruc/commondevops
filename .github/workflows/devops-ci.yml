@@ -43,6 +43,14 @@ jobs:
     secrets:
       repo_token: ${{ secrets.SCORECARD_TOKEN }}
 
+  # The default-branch ruleset requires the check context "pins / pins".
+  pins:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/common-pins-verify.yml
+    with:
+      scripts_ref: ${{ github.sha }}
+
   suppressions:
     permissions:
       contents: read
