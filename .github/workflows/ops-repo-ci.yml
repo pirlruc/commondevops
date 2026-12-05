@@ -187,6 +187,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          submodules: true
+      - id: guardrails
+        run: echo "sha=$(git ls-tree HEAD docs/guardrails | awk '{print $3}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/guardrails
+          ref: ${{ steps.guardrails.outputs.sha }}
+          path: docs/guardrails
+          persist-credentials: false
       - name: Check scanner ignore dates
         run: python3 scripts/check_ignore_horizon.py .
