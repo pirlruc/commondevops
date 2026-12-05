@@ -1,0 +1,67 @@
+"""GraphQL issue fetch and sub-issue linking."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from issues_sync.process import gh_json, repo_parts, run
+
+
+def _require_graphql_issue(data: Any, repo: str, number: int) -> dict[str, Any]:
+    """Return the issue object from a GraphQL payload, or fail closed."""
+    if not isinstance(data, dict):
+        raise RuntimeError(f"empty GraphQL response for {repo}#{number}")
+    errors = data.get("errors")
+    if errors:
+        raise RuntimeError(f"GraphQL errors for {repo}#{number}: {errors}")
+    repo_data = (data.get("data") or {}).get("repository")
+    if not repo_data:
+        raise RuntimeError(f"repository missing in GraphQL response for {repo}#{number}")
+    issue = repo_data.get("issue")
+    if not issue:
+        raise RuntimeError(f"issue {repo}#{number} not found")
+    return issue
+
+
+def graphql_issue(repo: str, number: int, fields: str) -> dict[str, Any]:
+    """Fetch GraphQL issue fields; fail closed on a null payload."""
+    owner, name = repo_parts(repo)
+    query = (
+        f'query {{ repository(owner:"{owner}", name:"{name}") '
+        f"{{ issue(number:{number}) {{ {fields} }} }} }}"
+    )
+    data = gh_json(["api", "graphql", "-f", f"query={query}"])
+    return _require_graphql_issue(data, repo, number)
+
+
+def add_sub_issue(repo: str, parent: int, child: int) -> bool:
+    """Link child as a sub-issue of parent. Return True when a new link is made."""
+    child_issue = graphql_issue(repo, child, "id parent { number }")
+    current = (child_issue.get("parent") or {}).get("number")
+    if current == parent:
+        return False
+    if current is not None:
+        raise RuntimeError(
+            f"task #{child} already has parent #{current}; not re-parenting to #{parent}"
+        )
+    parent_issue = graphql_issue(repo, parent, "id")
+    mutation = (
+        "mutation($parentId: ID!, $childId: ID!) {"
+        " addSubIssue(input: {issueId: $parentId, subIssueId: $childId}) { clientMutationId }"
+        "}"
+    )
+    run(
+        [
+            "gh",
+            "api",
+            "graphql",
+            "-f",
+            f"query={mutation}",
+            "-f",
+            f"parentId={parent_issue['id']}",
+            "-f",
+            f"childId={child_issue['id']}",
+        ],
+        retry=False,
+    )
+    return True

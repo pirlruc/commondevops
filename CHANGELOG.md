@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- Scaffold verify reads the vendored issue-sync script and the committed gitlink pins. It does not clone github-scaffold.
 - ci-lint and ci-iac package docs pin the published 6.16.0 linux/amd64 digests (CI-062).
 - `ops-repo-ci` runs `check_ignore_horizon.py` from the commondevops pin against the caller tree, and reads the pinned pack with the existing guardrails token (DOCKER-SEC-001).
 
