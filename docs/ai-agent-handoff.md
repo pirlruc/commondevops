@@ -62,17 +62,18 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 
 | Component | Ref |
 |-----------|-----|
-| guardrails submodule | tag **1.17.0** → `9a17ebb269a5ab02899570dd3e40fb72e50ad762` |
-| github-scaffold submodule | tag **1.14.0** → `da8942edf17a0d2736d297c90338fd78b7ec31fb` |
-| methodologies (links only; not a submodule) | tag **1.12.2** |
-| containerdevops (image callers + security rescan) | tag **6.8.0** → `ae9dbee9e4537bd3a0b533de3bad011cb44b201e` |
+| guardrails submodule | tag **1.19.1** → `3d404035e428b60c5f1e942411cfd5058215aa2f` |
+| github-scaffold submodule | tag **1.18.0** → `a9a98af5448e5fafdb9965ab3c6677c86f3fdf39` |
+| methodologies (links only; not a submodule) | tag **1.15.0** |
+| containerdevops (security rescan and Hub description) | tag **6.11.0** → `b6626ab860c340d4cdce2ea365ef02d9ceb48400` |
+| containerdevops (image workflows) | tag **6.10.0** → `ae9dbee9e4537bd3a0b533de3bad011cb44b201e` |
 | actions/checkout | `3d3c42e…` (v7.0.1) |
 | `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.10.1` index `sha256:fe8451208cea28fc7cd2953d289a39620379e9e762ca8e50563de2c53a0ec9b5`. Actions amd64 `sha256:9e3fa55713747600a8088912d9fd92366eeaf63e01902c9de3d550a0edde58a6`. |
 | `ghcr.io/pirlruc/ci-lint` (alpine) | `6.8.0-alpine` index `sha256:c55ed2f274e1329e0feffe1a5055bdf5859e5c16fc033bde7b61d59e173582e9`. Actions amd64 `sha256:adaa142df825e1532a799f57004d969fb2899a41d6c2b768ed06c6ded1099007`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.10.1` index `sha256:5c828d2345c1d81d884edc060c7e67859793b0767a3cb20bbd47889c4fbad7ff`. Actions amd64 `sha256:3cd91af0e57827678edbe04d967eb515dde12f9dc532f990829b320f5db07261`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.10.1-debian` index `sha256:6e88a5697e8a9663910e22a63d873279947f388b0d968307570362e476bafe7e`. Actions amd64 `sha256:4201515dd229bba26a4b275370f47f4c6ae7df52778408b0277336ee38c810ef`. |
 | `ghcr.io/pirlruc/ci-iac` | `6.10.1` index `sha256:5f5bbed1cd03e6b8e219fe79d16f3571aebf3959157faefba46c6c0d4199535e`. Actions amd64 `sha256:828cbe098f1f90347a2702ad08dc21aa7d47e60e31084dcc290ece80e660f636`. |
-| Release (reusables) | **v6.9.1** moves image callers and the rescan onto containerdevops 6.8.0. **v6.9.0** is `5d8b83da2f8f0c0c1bd894ef920619fe127c033e`. **v6.8.0** is `4de58c7449029c2022301c1654d1aa2da9f7bcec`. |
+| Release (reusables) | **v6.15.0** is `13a470fa5ca015b97e5c2a12328d8e469fbc0642`. **v6.9.1** moved image callers onto containerdevops 6.8.0. |
 | Release (images) | **6.8.0** published the three images. v6.9.0 does not republish. |
 
 ## Local image sizes / posture (2026-08-12, `du -sxm /`)
@@ -175,12 +176,13 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Suggested next work
 
-1. CMN-MCP-001 stays open until semgrep allows mcp 1.30.0. Do not recompile the ci-lint lock past that pin.
-2. CMN-OPS-CI-001 shipped as `ops-repo-ci.yml`. CMN-IMG-004 stays open until trivy and OpenTofu move. CMN-MCP-001 stays open: semgrep 1.188.0 still pins mcp 1.29.0.
+1. CMN-MCP-001 stays open until semgrep allows mcp 1.30.0. Do not recompile the ci-lint lock past that pin. semgrep 1.188.0 still pins mcp 1.29.0, opentelemetry-api 1.45.2, and wcmatch 8.3.
+2. CMN-IMG-004 stays open. A rebuild of the current images fails the library scan on GHSA-8r27-mm5g-38ww, so the image workflows stay on containerdevops 6.10.0.
 3. Hub Overviews update on a push to `main` when `docs/docker-hub*.md` changes, and on `workflow_dispatch`. That calls containerdevops `container-hub-description` and does not republish images.
 
 ## Recent history
 
+- 2026-12-05: **v6.15.0** (`13a470fa`) pins guardrails 1.19.1 and scaffold 1.18.0. Security and Hub callers pin containerdevops 6.11.0 (`b6626ab`). Image workflows stay on 6.10.0 (`ae9dbee`).
 - 2026-11-24: **v6.9.1** points image workflows and the scheduled rescan at containerdevops 6.8.0. `scripts/fetch-verified.sh` is the download helper (CI-054).
 - 2026-11-23: **v6.8.0** pins guardrails 1.17.0, scaffold 1.14.0, and containerdevops 6.7.0. ci-supply-chain builds containerd 2.4.2. pytest is hash-locked. semgrep still requires mcp 1.29.0.
 - 2026-11-15: reusable workflows the homelab callers use accept `runs_on` (JSON, default `"ubuntu-24.04"`). Signing moved to `common-release-sign.yml` so `common-release.yml` requests `contents: write` only. Still not tagged. The 2026-11-14 tofu, sops, and ansible inputs are in the same unreleased 6.5.0.
@@ -278,6 +280,8 @@ python3 .github/scaffold/scripts/issues-sync.py \
 - 2026-08-12: CMN-012 — re-pin containerdevops, image metadata, Hub/GHCR docs;
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
+
+*Last updated: 2026-12-05 — v6.15.0 (`13a470fa`). Guardrails 1.19.1. Scaffold 1.18.0. Security and Hub pin containerdevops 6.11.0. Image workflows stay on 6.10.0. CMN-VERIFY-001 is closed. CMN-IMG-004 and CMN-MCP-001 stay open.*
 
 *Last updated: 2026-12-04 — v6.14.0. CMN-VERIFY-001 (#354) is open for the orphan-report token (T1), scaffold fallback (T2), and submodule checkout order (T3, #357). Guardrails 1.17.1 and scaffold 1.14.2 stay for the next ops wave.*
 
