@@ -10,7 +10,7 @@ if [ "${1:-}" = "--self-test" ]; then
 	dir="$(mktemp -d)"
 	trap 'rm -rf "$dir"' EXIT
 	mkdir -p "$dir/scripts"
-	printf '%s\n' 'SCAFFOLD_REF="${SCAFFOLD_REF:-1.2.0}"' >"$dir/scripts/setup-library-submodules.sh"
+	printf '%s\n' "SCAFFOLD_REF=\"\${SCAFFOLD_REF:-1.2.0}\"" >"$dir/scripts/setup-library-submodules.sh"
 	printf '%s\n' '## [Unreleased]' '## [1.2.0] - 2026-01-01' >"$dir/CHANGELOG.md"
 	git -C "$dir" init -q
 	git -C "$dir" config user.email test@example.com
@@ -22,7 +22,7 @@ if [ "${1:-}" = "--self-test" ]; then
 		echo "error: self-test: newer changelog version was rejected" >&2
 		exit 1
 	fi
-	printf '%s\n' 'SCAFFOLD_REF="${SCAFFOLD_REF:-1.0.0}"' >"$dir/scripts/setup-library-submodules.sh"
+	printf '%s\n' "SCAFFOLD_REF=\"\${SCAFFOLD_REF:-1.0.0}\"" >"$dir/scripts/setup-library-submodules.sh"
 	if sh "$0" "$dir/scripts/setup-library-submodules.sh" "$dir/CHANGELOG.md"; then
 		echo "error: self-test: an older fallback was accepted" >&2
 		exit 1

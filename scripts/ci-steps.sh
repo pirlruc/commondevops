@@ -26,7 +26,7 @@ run_shellcheck() {
 		return 0
 	fi
 	# shellcheck disable=SC2086
-	shellcheck ${files}
+	shellcheck -x ${files}
 }
 
 run_hadolint() {

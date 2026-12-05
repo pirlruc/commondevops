@@ -20,8 +20,9 @@ if [[ "${#models[@]}" -eq 0 ]]; then
 	exit 0
 fi
 
-# shellcheck source=fetch-verified.sh
-source "${ROOT}/scripts/fetch-verified.sh"
+cd "${ROOT}"
+# shellcheck source=scripts/fetch-verified.sh
+source scripts/fetch-verified.sh
 mkdir -p "$(dirname "${JAR}")"
 if [[ ! -f "${JAR}" ]]; then
 	fetch_verified "${URL}" "${JAR}" "${SUM}"

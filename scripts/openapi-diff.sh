@@ -26,8 +26,9 @@ fi
 
 if [[ -z "${BIN}" ]]; then
 	archive="${ROOT}/.oasdiff/oasdiff.tar.gz"
-	# shellcheck source=fetch-verified.sh
-	source "${ROOT}/scripts/fetch-verified.sh"
+	cd "${ROOT}"
+	# shellcheck source=scripts/fetch-verified.sh
+	source scripts/fetch-verified.sh
 	mkdir -p "${ROOT}/.oasdiff"
 	if [[ ! -x "${ROOT}/.oasdiff/oasdiff" ]]; then
 		fetch_verified "${URL}" "${archive}" "${SUM}"
