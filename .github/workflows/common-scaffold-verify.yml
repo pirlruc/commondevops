@@ -106,31 +106,26 @@ jobs:
           echo "guardrails=${guardrails}" >> "${GITHUB_OUTPUT}"
           echo "scaffold=${scaffold}" >> "${GITHUB_OUTPUT}"
 
-      - name: Fetch public pack checkouts at the gitlink
-        if: github.event.pull_request.user.login != 'dependabot[bot]'
-        env:
-          SCAFFOLD: ${{ steps.gitlinks.outputs.scaffold }}
-          GUARDRAILS: ${{ steps.gitlinks.outputs.guardrails }}
-        run: |
-          set -eu
-          fetch() {
-            repo="$1"
-            sha="$2"
-            dest="$3"
-            if [ -z "${sha}" ]; then
-              echo "note: no ${repo} gitlink"
-              return 0
-            fi
-            archive="$(mktemp)"
-            curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
-              "https://github.com/pirlruc/${repo}/archive/${sha}.tar.gz" \
-              -o "${archive}"
-            mkdir -p "${dest}"
-            tar -xzf "${archive}" -C "${dest}" --strip-components=1
-            rm -f "${archive}"
-          }
-          fetch github-scaffold "${SCAFFOLD}" .github/scaffold
-          fetch guardrails "${GUARDRAILS}" docs/guardrails
+      - name: Checkout docs/guardrails at the gitlink
+        if: github.event.pull_request.user.login != 'dependabot[bot]' && steps.gitlinks.outputs.guardrails != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/guardrails
+          ref: ${{ steps.gitlinks.outputs.guardrails }}
+          token: ${{ secrets.packs_token }}
+          persist-credentials: false
+          path: docs/guardrails
+
+      - name: Checkout .github/scaffold at the gitlink
+        if: github.event.pull_request.user.login != 'dependabot[bot]' && steps.gitlinks.outputs.scaffold != ''
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/github-scaffold
+          ref: ${{ steps.gitlinks.outputs.scaffold }}
+          token: ${{ secrets.packs_token || github.token }}
+          persist-credentials: false
+          path: .github/scaffold
 
       - name: issues-sync --validate-only
         id: issues
