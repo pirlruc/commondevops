@@ -65,16 +65,15 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | guardrails submodule | tag **1.19.1** → `3d404035e428b60c5f1e942411cfd5058215aa2f` |
 | github-scaffold submodule | tag **1.18.0** → `a9a98af5448e5fafdb9965ab3c6677c86f3fdf39` |
 | methodologies (links only; not a submodule) | tag **1.15.0** |
-| containerdevops (security rescan and Hub description) | tag **6.11.0** → `b6626ab860c340d4cdce2ea365ef02d9ceb48400` |
-| containerdevops (image workflows) | tag **6.10.0** → `ae9dbee9e4537bd3a0b533de3bad011cb44b201e` |
+| containerdevops (image pipeline) | `5ede3219c123da3cb3ac7ea2b4be60bb24bcdba6`, after tag 6.12.1 |
 | actions/checkout | `3d3c42e…` (v7.0.1) |
-| `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.10.1` index `sha256:fe8451208cea28fc7cd2953d289a39620379e9e762ca8e50563de2c53a0ec9b5`. Actions amd64 `sha256:9e3fa55713747600a8088912d9fd92366eeaf63e01902c9de3d550a0edde58a6`. |
-| `ghcr.io/pirlruc/ci-lint` (alpine) | `6.8.0-alpine` index `sha256:c55ed2f274e1329e0feffe1a5055bdf5859e5c16fc033bde7b61d59e173582e9`. Actions amd64 `sha256:adaa142df825e1532a799f57004d969fb2899a41d6c2b768ed06c6ded1099007`. |
-| `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.10.1` index `sha256:5c828d2345c1d81d884edc060c7e67859793b0767a3cb20bbd47889c4fbad7ff`. Actions amd64 `sha256:3cd91af0e57827678edbe04d967eb515dde12f9dc532f990829b320f5db07261`. |
-| `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.10.1-debian` index `sha256:6e88a5697e8a9663910e22a63d873279947f388b0d968307570362e476bafe7e`. Actions amd64 `sha256:4201515dd229bba26a4b275370f47f4c6ae7df52778408b0277336ee38c810ef`. |
-| `ghcr.io/pirlruc/ci-iac` | `6.10.1` index `sha256:5f5bbed1cd03e6b8e219fe79d16f3571aebf3959157faefba46c6c0d4199535e`. Actions amd64 `sha256:828cbe098f1f90347a2702ad08dc21aa7d47e60e31084dcc290ece80e660f636`. |
-| Release (reusables) | **v6.15.0** is `13a470fa5ca015b97e5c2a12328d8e469fbc0642`. **v6.9.1** moved image callers onto containerdevops 6.8.0. |
-| Release (images) | **6.8.0** published the three images. v6.9.0 does not republish. |
+| `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.16.0` index `sha256:0e8f65beb0823813d79c1c8e76fda8ffa4a8c331208b2cc03e26246aeb264b1b`. Actions amd64 `sha256:adb9419a5d43a57c6d58d47de5354e771166aee846d5bc5085a5ec9e1c9d9d69`. |
+| `ghcr.io/pirlruc/ci-lint` (alpine) | `6.16.0-alpine` index `sha256:98d9aa9056fd3358addf8dfb4942e065cfc9a4e1411ab8dc506459c3b0447fcf`. Actions amd64 `sha256:c72f737392cc5b4e8598bfb4f13b041e44d4daf794f9f9d980926fe1cfe83410`. |
+| `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.16.0` index `sha256:09adcc4fccfef95f34f70358d371f390b123d0cad75f1960264fbc15d2c88c54`. Actions amd64 `sha256:f5702c18fbaf81d5f3aa365b2f91fce631797f3a43ea74f35b5aea1419e1fe83`. |
+| `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.16.0-debian` index `sha256:b9e7c1c9792375dacba5a07a520d8ef20502a6a7e1df64fdcfda7ed12544ae86`. Actions amd64 `sha256:e728b785db706c9973ad8c9da5a8b52877bada556565bf76f63ad49c52a72bf4`. |
+| `ghcr.io/pirlruc/ci-iac` | `6.16.0` index `sha256:5494860b3f95dc337b7991b8e4d0c81f20536663250f2004a317396bab26d6ae`. Actions amd64 `sha256:85c382237ade3d547224f52053d7fc1175ee9482b656417da7193181c626d2e8`. |
+| Release (reusables) | **v6.17.1** is `765871512ca56f4a0e564249179d14ad9ad919a6`. Main is ahead at `03f0d03` for the horizon checkout. |
+| Release (images) | **6.16.0** published the three images. v6.16.1 wrote the digests back. v6.17.0 and v6.17.1 did not republish. |
 
 ## Local image sizes / posture (2026-08-12, `du -sxm /`)
 
@@ -180,10 +179,11 @@ python3 .github/scaffold/scripts/issues-sync.py \
 1. CMN-MCP-001 stays open until semgrep allows mcp 1.30.0. DOCKER-SEC-001 review is 2026-12-19. Do not extend it without a new scan.
 2. The 6.16.0 images were signed before cosign 3. `verify_signature` stays off for them until a publish signs them with cosign 3.1.6.
 3. Other ops repositories still pin older commondevops and containerdevops refs. Moving them onto the orchestrator, the image pipeline, and the aggregate is recorded here only.
-4. No `schedule` event has landed since 2026-10-30. Do not treat that as fixed until one lands. The next artifact window is 04:13 UTC.
+4. No `schedule` event has landed since 2026-10-30. Do not treat that as fixed until one lands. The next artifact window is 04:13 UTC on 2026-12-06. Wave 3 and wave 4 stay out of `.plans/done/` until then.
 
 ## Recent history
 
+- 2026-12-05: Package docs pin the 6.16.0 linux/amd64 digests. Self-CI runs the ignore-horizon check against the pinned pack with `GUARDRAILS_READ_TOKEN`.
 - 2026-12-05: **v6.17.1** passes `scripts_ref` and `verify_signature` through `devops-security-orchestrator`. **v6.17.0** adds that orchestrator and points the three image workflows at `container-image-pipeline`. The v6.17.0 tag skipped image publish. **v6.16.1** wrote the 6.16.0 digests back. **v6.16.0** replaced `github.com/blakesmith/ar` with the sbomify fork and cleared the expiring ignores.
 - 2026-12-05: **v6.15.0** (`13a470fa`) pins guardrails 1.19.1 and scaffold 1.18.0. Security and Hub callers pin containerdevops 6.11.0 (`b6626ab`). Image workflows stay on 6.10.0 (`ae9dbee`).
 - 2026-11-24: **v6.9.1** points image workflows and the scheduled rescan at containerdevops 6.8.0. `scripts/fetch-verified.sh` is the download helper (CI-054).
@@ -284,31 +284,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-05 — v6.17.1 (`7658715`). Image callers pin containerdevops `5ede321`. ci-lint Debian owns the unsuffixed tag. ci-iac is Debian-only. CMN-MCP-001 stays open. DOCKER-SEC-001 review 2026-12-19.*
-
-*Last updated: 2026-12-05 — v6.15.0 (`13a470fa`). Guardrails 1.19.1. Scaffold 1.18.0. Security and Hub pin containerdevops 6.11.0. Image workflows stay on 6.10.0. CMN-VERIFY-001 is closed. CMN-IMG-004 and CMN-MCP-001 stay open.*
-
-*Last updated: 2026-12-04 — v6.14.0. CMN-VERIFY-001 (#354) is open for the orphan-report token (T1), scaffold fallback (T2), and submodule checkout order (T3, #357). Guardrails 1.17.1 and scaffold 1.14.2 stay for the next ops wave.*
-
-*Last updated: 2026-11-24 — common-codeql.yml takes the languages from the caller. CMN-AGG-001 stays open. Published tip is v6.11.0.*
-
-*Last updated: 2026-11-24 — v6.9.0. Scorecard falls back to github.token. Rescans pin the 6.8.0 images. Posture categories refresh on the default branch.*
-
-*Last updated: 2026-11-23 — v6.8.0. Guardrails 1.17.0. Scaffold 1.14.0. DOCKER-SEC-001 records CVE-2026-115563 until semgrep allows mcp 1.30.0. Review 2027-02-23.*
-
-*Last updated: 2026-11-24 — v6.9.1. Image callers and the scheduled rescan pin containerdevops 6.8.0. Download helper is `scripts/fetch-verified.sh`.*
-
-*Last updated: 2026-11-23 — v6.8.0. Guardrails 1.17.0. Scaffold 1.14.0. containerdevops 6.7.0. containerd 2.4.2.*
-
-*Last updated: 2026-11-23 — 6.7.0 adds the doc hygiene check. CMN-PERM-001 and CMN-RUN-001 are recorded.*
-*Last updated: 2026-11-20 — digest job checks out commondevops at scripts_ref and strips a leading v from image tags.*
-*Last updated: 2026-11-15 — `runs_on` on the homelab-facing reusables. `common-release-sign.yml` holds id-token and attestations. Not tagged.*
-*Last updated: 2026-11-18 — 6.4.0 is `f7658926` and 6.4.1 is `8934d843`. 6.4.1 only splits the semgrep config list. The ci-lint image was not rebuilt. Do not move `5.4.4` through `6.5.0` or `v6.5.0`.*
-
-*Last updated: 2026-11-08 — 6.1.1. Image jobs accept container_token and container_username so another account's repository can pull a personal-account package.*
-
-*Last updated: 2026-11-07 — 6.0.1. The pack check uses the scripts_ref checkout. Guardrails 1.15.0. Scaffold 1.12.0.*
-
-*Last updated: 2026-11-07 — Scorecard Code-Review, Fuzzing, CII-Best-Practices, and Maintained stay open. See docs/scorecard-open-checks.md.*
-
-*Last updated: 2026-11-07 — REL-PUB-005 append logs in to GHCR. The 6.0.0 Release lists the published ci-lint digests.*
+*Last updated: 2026-12-05 — v6.17.1 (`7658715`). Main `03f0d03` reads the ignore horizon from the pinned pack. Image digests are 6.16.0. CMN-MCP-001 stays open. DOCKER-SEC-001 review 2026-12-19.*
