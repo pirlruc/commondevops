@@ -6,7 +6,7 @@
 |-------|-------|
 | **Folder** | `ops/commondevops/` |
 | **Remote** | <https://github.com/pirlruc/commondevops> (public). Image publishes are finished. The owner can set the repo private. Do not change visibility from an agent session. |
-| **Branch** | `feature-ops-wave-5`. Release target **v6.16.0**. Guardrails **1.19.1** (`3d404035e428b60c5f1e942411cfd5058215aa2f`). Scaffold **1.18.0** (`a9a98af5448e5fafdb9965ab3c6677c86f3fdf39`), infra archetype. |
+| **Branch** | `main`. Release **v6.17.1** (`765871512ca56f4a0e564249179d14ad9ad919a6`). Guardrails **1.19.1** (`3d404035e428b60c5f1e942411cfd5058215aa2f`). Scaffold **1.18.0** (`a9a98af5448e5fafdb9965ab3c6677c86f3fdf39`), infra archetype. |
 | **Role** | Reusable GitHub Actions for infra lint, secrets/SAST, supply-chain, Scorecard, OpenTofu, SOPS, release + `ci-lint` / `ci-supply-chain` / `ci-iac` images |
 | **Type** | CI infrastructure |
 
@@ -19,7 +19,7 @@ matching `scripts_ref` + `checkout_token`. `common-doc-verify.yml` /
 `common-scaffold-verify.yml` ship in 4.1.0; older pins do not have them.
 
 Companion: [containerdevops](https://github.com/pirlruc/containerdevops)
-**6.11.0** (`b6626ab860c340d4cdce2ea365ef02d9ceb48400`). Callers compose GHCR
+**6.12.1** plus the untagged pipeline inputs at `5ede3219c123da3cb3ac7ea2b4be60bb24bcdba6`. Callers compose GHCR
 refs from `handoff_package` + `digest`.
 `common-doc-verify.yml` / `common-scaffold-verify.yml` shipped in **4.1.0**
 (`dcd9ca1c4eb8faedba170fef5dbecc61d7b284b3`) and remain. Callers must re-pin
@@ -104,6 +104,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Known pitfalls
 
+- **Reusable `github.sha`:** inside a called workflow, `github.sha` is the caller commit. A cross-repo caller passes `scripts_ref` equal to the `uses` pin (CI-034). The cosign verify container does not see the host docker login. Pass `REGISTRY_TOKEN`. Verify the signature after sign, and the attestation only after the provenance push.
 - **Release digest append:** `scripts/append-release-digests.sh` logs in to GHCR when `GH_TOKEN` is set. Anonymous `imagetools inspect` of `ci-lint` returns 401. Do not pass the index digest to awk as `-v index=`; gawk reserves `index`. `common-release-digests` checks out `pirlruc/commondevops` at `scripts_ref` (CI-034). `github.workflow_sha` is the caller, so it is not a checkout ref. A tag `v6.7.0` is inspected as `6.7.0` because the publish tags drop the leading `v`. `.grype.yaml` ignores GHSA-qx49-fqc8-xw99, the same mcp 1.29.0 CVE already in `.trivyignore`. 6.0.1 did not republish, so the 6.0.0 Release carries the 6.0.0 `ci-lint` digests. `ci-supply-chain` and `ci-iac` 6.0.0 scans failed, so those tags were not published.
 - **Size class:** CI toolchain images pass `size_class: ci_toolchain` so
   container-build reads `ci_image_max_size_mb` (2000, DOCKER-PERF-002). Do not
@@ -176,12 +177,14 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Suggested next work
 
-1. CMN-MCP-001 stays open until semgrep allows mcp 1.30.0. Do not recompile the ci-lint lock past that pin. semgrep 1.188.0 still pins mcp 1.29.0, opentelemetry-api 1.45.2, and wcmatch 8.3.
-2. CMN-IMG-004 stays open. A rebuild of the current images fails the library scan on GHSA-8r27-mm5g-38ww, so the image workflows stay on containerdevops 6.10.0.
-3. Hub Overviews update on a push to `main` when `docs/docker-hub*.md` changes, and on `workflow_dispatch`. That calls containerdevops `container-hub-description` and does not republish images.
+1. CMN-MCP-001 stays open until semgrep allows mcp 1.30.0. DOCKER-SEC-001 review is 2026-12-19. Do not extend it without a new scan.
+2. The 6.16.0 images were signed before cosign 3. `verify_signature` stays off for them until a publish signs them with cosign 3.1.6.
+3. Other ops repositories still pin older commondevops and containerdevops refs. Moving them onto the orchestrator, the image pipeline, and the aggregate is recorded here only.
+4. No `schedule` event has landed since 2026-10-30. Do not treat that as fixed until one lands. The next artifact window is 04:13 UTC.
 
 ## Recent history
 
+- 2026-12-05: **v6.17.1** passes `scripts_ref` and `verify_signature` through `devops-security-orchestrator`. **v6.17.0** adds that orchestrator and points the three image workflows at `container-image-pipeline`. The v6.17.0 tag skipped image publish. **v6.16.1** wrote the 6.16.0 digests back. **v6.16.0** replaced `github.com/blakesmith/ar` with the sbomify fork and cleared the expiring ignores.
 - 2026-12-05: **v6.15.0** (`13a470fa`) pins guardrails 1.19.1 and scaffold 1.18.0. Security and Hub callers pin containerdevops 6.11.0 (`b6626ab`). Image workflows stay on 6.10.0 (`ae9dbee`).
 - 2026-11-24: **v6.9.1** points image workflows and the scheduled rescan at containerdevops 6.8.0. `scripts/fetch-verified.sh` is the download helper (CI-054).
 - 2026-11-23: **v6.8.0** pins guardrails 1.17.0, scaffold 1.14.0, and containerdevops 6.7.0. ci-supply-chain builds containerd 2.4.2. pytest is hash-locked. semgrep still requires mcp 1.29.0.
@@ -280,6 +283,8 @@ python3 .github/scaffold/scripts/issues-sync.py \
 - 2026-08-12: CMN-012 — re-pin containerdevops, image metadata, Hub/GHCR docs;
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
+
+*Last updated: 2026-12-05 — v6.17.1 (`7658715`). Image callers pin containerdevops `5ede321`. ci-lint Debian owns the unsuffixed tag. ci-iac is Debian-only. CMN-MCP-001 stays open. DOCKER-SEC-001 review 2026-12-19.*
 
 *Last updated: 2026-12-05 — v6.15.0 (`13a470fa`). Guardrails 1.19.1. Scaffold 1.18.0. Security and Hub pin containerdevops 6.11.0. Image workflows stay on 6.10.0. CMN-VERIFY-001 is closed. CMN-IMG-004 and CMN-MCP-001 stay open.*
 
