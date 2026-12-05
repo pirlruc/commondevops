@@ -190,18 +190,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          path: caller
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ inputs.scripts_ref }}
+          path: tool
+          persist-credentials: false
+          sparse-checkout: scripts/check_ignore_horizon.py
+          sparse-checkout-cone-mode: false
       - id: guardrails
+        working-directory: caller
         run: echo "sha=$(git rev-parse HEAD:docs/guardrails)" >> "$GITHUB_OUTPUT"
       - name: Clear the gitlink placeholder
-        run: rm -rf docs/guardrails
+        run: rm -rf caller/docs/guardrails
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pirlruc/guardrails
           ref: ${{ steps.guardrails.outputs.sha }}
           token: ${{ secrets.guardrails_token }}
-          path: docs/guardrails
+          path: caller/docs/guardrails
           persist-credentials: false
           sparse-checkout: docker/profile.thresholds.yml
           sparse-checkout-cone-mode: false
       - name: Check scanner ignore dates
-        run: python3 scripts/check_ignore_horizon.py .
+        run: python3 tool/scripts/check_ignore_horizon.py caller
