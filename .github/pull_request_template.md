@@ -25,7 +25,15 @@
 - [ ] Epic-Specific Constraints respected (if any), including Guardrail ID deviations
 - [ ] Rollback / mitigation noted for this Major change
 
+## Loop Breaker
+
+<!-- Include this section only when the Loop Breaker fired. A first-attempt pass leaves it out. -->
+
+- Failed attempts:
+- Diagnosis or parent model switched to:
+- New evidence:
+
 ## Methodology
 
 Epic issues are decision records — no ADR markdown files.  
-See [github-issue-adr](https://github.com/pirlruc/methodologies/tree/1.12.1/github-issue-adr) (methodologies @ `1.12.1`).
+See [github-issue-adr](https://github.com/pirlruc/methodologies/tree/1.15.0/github-issue-adr) (methodologies @ `1.15.0`).

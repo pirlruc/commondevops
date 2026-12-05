@@ -1,6 +1,6 @@
 ---
 description: Prove PY-* quality gates still hold before finishing Python edits
-globs: "**/*.py"
+globs: "**/*.py,!**/build/**,!**/.venv/**"
 alwaysApply: false
 ---
 

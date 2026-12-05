@@ -1,6 +1,6 @@
 ---
 description: Prove CPP-* quality gates still hold before finishing C++ edits
-globs: "**/*.{h,hh,hpp,hxx,c,cc,cpp,cxx},**/CMakeLists.txt,**/*.cmake,**/.clang-tidy"
+globs: "**/*.{h,hh,hpp,hxx,c,cc,cpp,cxx},**/CMakeLists.txt,**/*.cmake,**/.clang-tidy,!**/build/**,!**/third_party/**"
 alwaysApply: false
 ---
 

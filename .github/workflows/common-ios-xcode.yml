@@ -1,0 +1,218 @@
+name: Common iOS Xcode (reusable)
+
+# Opt-in macOS build for a repository that has no local Mac.
+# common-swift.yml stays the Linux Package.swift gate. This workflow runs
+# xcodebuild, and optionally SwiftLint, SwiftFormat, and Maestro.
+# The tool archives are checksum-pinned (CI-039). Nothing is installed with brew.
+
+on:
+  workflow_call:
+    inputs:
+      working_directory:
+        description: Directory that contains the project, workspace, or Package.swift
+        required: false
+        type: string
+        default: .
+      project:
+        description: .xcodeproj path. Empty uses a workspace or Package.swift.
+        required: false
+        type: string
+        default: ""
+      workspace:
+        description: .xcworkspace path
+        required: false
+        type: string
+        default: ""
+      scheme:
+        description: Scheme to build. Empty uses the directory name for a package.
+        required: false
+        type: string
+        default: ""
+      destination:
+        description: xcodebuild destination
+        required: false
+        type: string
+        default: generic/platform=iOS Simulator
+      xcode_version:
+        description: xcode-select version. Empty keeps the runner default.
+        required: false
+        type: string
+        default: ""
+      run_swiftlint:
+        description: Run SwiftLint when a config is present
+        required: false
+        type: boolean
+        default: false
+      run_swiftformat:
+        description: Check SwiftFormat
+        required: false
+        type: boolean
+        default: false
+      run_maestro:
+        description: Run Maestro flows
+        required: false
+        type: boolean
+        default: false
+      maestro_flows:
+        description: Maestro flow directory
+        required: false
+        type: string
+        default: .maestro
+      scripts_ref:
+        description: Must equal the caller's uses pin (CI-034). Not checked out.
+        required: false
+        type: string
+        default: ""
+      blocking:
+        description: Fail the job when the build fails
+        required: false
+        type: boolean
+        default: true
+  workflow_dispatch:
+    inputs:
+      working_directory:
+        type: string
+        default: fixtures/ios
+      project:
+        type: string
+        default: ""
+      workspace:
+        type: string
+        default: ""
+      scheme:
+        type: string
+        default: IosFixture
+      destination:
+        type: string
+        default: generic/platform=iOS Simulator
+      xcode_version:
+        type: string
+        default: ""
+      run_swiftlint:
+        type: boolean
+        default: false
+      run_swiftformat:
+        type: boolean
+        default: false
+      run_maestro:
+        type: boolean
+        default: false
+      maestro_flows:
+        type: string
+        default: .maestro
+      scripts_ref:
+        type: string
+        default: ""
+      blocking:
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: ios-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  xcode:
+    runs-on: macos-15
+    timeout-minutes: 40
+    continue-on-error: ${{ !inputs.blocking }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Require scripts_ref for cross-repo callers (CI-034)
+        env:
+          SCRIPTS_REF: ${{ inputs.scripts_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          if [ "${REPO}" != "pirlruc/commondevops" ] && [ -z "${SCRIPTS_REF}" ]; then
+            echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
+            exit 1
+          fi
+
+      - name: Select Xcode
+        if: inputs.xcode_version != ''
+        env:
+          XCODE_VERSION: ${{ inputs.xcode_version }}
+        run: sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+
+      - name: xcodebuild
+        env:
+          WORKDIR: ${{ inputs.working_directory }}
+          PROJECT: ${{ inputs.project }}
+          WORKSPACE: ${{ inputs.workspace }}
+          SCHEME: ${{ inputs.scheme }}
+          DESTINATION: ${{ inputs.destination }}
+        run: |
+          set -eu
+          cd "${WORKDIR}"
+          args=(-destination "${DESTINATION}" build CODE_SIGNING_ALLOWED=NO)
+          if [ -n "${WORKSPACE}" ]; then
+            args=(-workspace "${WORKSPACE}" -scheme "${SCHEME}" "${args[@]}")
+          elif [ -n "${PROJECT}" ]; then
+            args=(-project "${PROJECT}" -scheme "${SCHEME}" "${args[@]}")
+          elif [ -f Package.swift ]; then
+            scheme="${SCHEME}"
+            if [ -z "${scheme}" ]; then
+              scheme="$(basename "$(pwd)")"
+            fi
+            args=(-scheme "${scheme}" "${args[@]}")
+          else
+            echo "note: no project, workspace, or Package.swift in ${WORKDIR}"
+            exit 0
+          fi
+          xcodebuild "${args[@]}"
+
+      - name: SwiftLint
+        if: inputs.run_swiftlint
+        run: |
+          set -eu
+          source scripts/fetch-verified.sh
+          mkdir -p .ios-tools
+          fetch_verified \
+            https://github.com/realm/SwiftLint/releases/download/0.65.1/SwiftLint.arm64.zip \
+            .ios-tools/swiftlint.zip \
+            caeb95d6f066c1a81be1d002aa71e7104ac888d77d1b5119fa974b07439589ea
+          unzip -qo .ios-tools/swiftlint.zip -d .ios-tools/swiftlint
+          bin="$(find .ios-tools/swiftlint -type f -name swiftlint | head -n 1)"
+          "${bin}" lint --quiet
+
+      - name: SwiftFormat
+        if: inputs.run_swiftformat
+        run: |
+          set -eu
+          source scripts/fetch-verified.sh
+          mkdir -p .ios-tools
+          fetch_verified \
+            https://github.com/nicklockwood/SwiftFormat/releases/download/0.64.7/swiftformat.zip \
+            .ios-tools/swiftformat.zip \
+            e82e224325cbd3403fc7b68caf6c917926dc106de3af875fca4b87e3c4634038
+          unzip -qo .ios-tools/swiftformat.zip -d .ios-tools/swiftformat
+          bin="$(find .ios-tools/swiftformat -type f -name swiftformat | head -n 1)"
+          "${bin}" --lint .
+
+      - name: Maestro
+        if: inputs.run_maestro
+        env:
+          FLOWS: ${{ inputs.maestro_flows }}
+        run: |
+          set -eu
+          source scripts/fetch-verified.sh
+          mkdir -p .ios-tools
+          fetch_verified \
+            https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.13.0/maestro.zip \
+            .ios-tools/maestro.zip \
+            ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff
+          unzip -qo .ios-tools/maestro.zip -d .ios-tools
+          if [ ! -d "${FLOWS}" ]; then
+            echo "note: ${FLOWS} is missing"
+            exit 0
+          fi
+          bin="$(find .ios-tools -type f -name maestro | head -n 1)"
+          "${bin}" test "${FLOWS}"

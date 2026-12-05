@@ -141,6 +141,13 @@ _MARKERS: tuple[tuple[str, re.Pattern[str]], ...] = (
         ),
     ),
     ("", _EMPTY_CATCH),
+    ("", _re(r"hadolint\s+", "ignore", r"\b")),
+    ("", _re(r"kics-scan\s+", "disable", r"\b")),
+    ("", _re(r"\b", "nosemgrep", r"\b|\b", "nosec", r"\b")),
+    ("", _re(r"gitleaks\s*:\s*", "allow", r"\b")),
+    ("", _re(r"@", "SuppressLint", r"\b|@", "SuppressWarnings", r"\b")),
+    ("", _re(r"swiftformat\s*:\s*", "disable", r"\b")),
+    ("", _re(r"checkov\s*:\s*", "skip", r"\b|trivy\s*:\s*", "ignore", r"\b")),
 )
 _BASELINE_NAMES = {"detekt-baseline.xml", "lint-baseline.xml"}
 _ASSERTION = re.compile(
@@ -253,6 +260,20 @@ def is_test_path(path: str) -> bool:
     )
 
 
+_IGNORE_FILES = {".trivyignore", ".trivyignore.yaml", ".grype.yaml", ".hadolint.yaml"}
+
+
+def _ignore_file_line(name: str, stripped: str) -> bool:
+    """True when an added ignore-file line records a suppression."""
+    if name not in _IGNORE_FILES or not stripped or stripped.startswith(("#", "---")):
+        return False
+    if stripped.endswith(":") or stripped in {"ignore: []", "ignored: []"}:
+        return False
+    if name == ".hadolint.yaml":
+        return stripped.startswith("-")
+    return True
+
+
 def _extra_labels(path: str, line: str) -> list[str]:
     labels: list[str] = []
     if is_test_path(path) and _SLEEP.search(line):
@@ -261,6 +282,8 @@ def _extra_labels(path: str, line: str) -> list[str]:
     stripped = line.strip()
     if name in _BASELINE_NAMES and stripped and not stripped.startswith("<?"):
         labels.append("baseline")
+    if _ignore_file_line(name, stripped):
+        labels.append("ignore-file")
     return labels
 
 

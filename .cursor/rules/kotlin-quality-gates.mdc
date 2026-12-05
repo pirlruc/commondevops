@@ -1,6 +1,6 @@
 ---
 description: Prove KT-* quality gates still hold before finishing Kotlin edits
-globs: "**/*.{kt,kts}"
+globs: "**/*.{kt,kts},!**/build/**"
 alwaysApply: false
 ---
 

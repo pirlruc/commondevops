@@ -1,7 +1,7 @@
 ---
 name: cpp-quality-gates
-description: 'Prove CPP-* quality gates still hold before finishing C++ edits. Use when editing files that match: **/*.{h,hh,hpp,hxx,c,cc,cpp,cxx},**/CMakeLists.txt,**/*.cmake,**/.clang-tidy.'
-paths: '**/*.{h,hh,hpp,hxx,c,cc,cpp,cxx},**/CMakeLists.txt,**/*.cmake,**/.clang-tidy'
+description: 'Prove CPP-* quality gates still hold before finishing C++ edits. Use when editing files that match: **/*.{h,hh,hpp,hxx,c,cc,cpp,cxx},**/CMakeLists.txt,**/*.cmake,**/.clang-tidy,!**/build/**,!**/third_party/**.'
+paths: '**/*.{h,hh,hpp,hxx,c,cc,cpp,cxx},**/CMakeLists.txt,**/*.cmake,**/.clang-tidy,!**/build/**,!**/third_party/**'
 disable-model-invocation: true
 ---
 
