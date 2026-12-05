@@ -43,6 +43,7 @@ jobs:
       yaml_globs: .github/workflows/*.yml
     secrets:
       repo_token: ${{ secrets.SCORECARD_TOKEN }}
+      guardrails_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
 
   # The default-branch ruleset requires the check context "pins / pins".
   pins:

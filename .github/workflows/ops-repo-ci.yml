@@ -87,6 +87,9 @@ on:
     secrets:
       repo_token:
         required: false
+      guardrails_token:
+        description: Reads the private guardrails pin for the horizon check
+        required: false
 
 permissions: {}
 
@@ -187,9 +190,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - id: guardrails
+        run: echo "sha=$(git rev-parse HEAD:docs/guardrails)" >> "$GITHUB_OUTPUT"
+      - name: Clear the gitlink placeholder
+        run: rm -rf docs/guardrails
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/guardrails
+          ref: ${{ steps.guardrails.outputs.sha }}
+          token: ${{ secrets.guardrails_token }}
+          path: docs/guardrails
+          persist-credentials: false
+          sparse-checkout: docker/profile.thresholds.yml
+          sparse-checkout-cone-mode: false
       - name: Check scanner ignore dates
-        env:
-          # The job token cannot clone the private pack. 30 is
-          # vuln_ignore_max_days in that pack. Local CI reads the file.
-          VULN_IGNORE_MAX_DAYS: "30"
         run: python3 scripts/check_ignore_horizon.py .

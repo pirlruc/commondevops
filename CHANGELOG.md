@@ -8,7 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Changed
 
 - ci-lint and ci-iac package docs pin the published 6.16.0 linux/amd64 digests (CI-062).
-- `ops-repo-ci` can run `check_ignore_horizon.py`. Self-CI turns that on (DOCKER-SEC-001).
+- `ops-repo-ci` can run `check_ignore_horizon.py`. Self-CI turns that on and reads the pinned pack with the existing guardrails token (DOCKER-SEC-001).
 
 ## [6.17.1] - 2026-12-05
 
