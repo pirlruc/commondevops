@@ -2262,7 +2262,7 @@ milestones:
         guardrail_refs:
         - CI-031
     - id: CMN-IMG-004
-      status: open
+      status: done
       title: Republish ci-supply-chain and ci-iac when upstream clears the pinned tools
       decision: >-
         In the context of the published 6.8.0 images, facing library
@@ -2290,7 +2290,7 @@ milestones:
       - CI-047
       tasks:
       - id: CMN-IMG-004-T1
-        status: open
+        status: done
         title: Bump the tool commits and republish
         instructions:
           files:
