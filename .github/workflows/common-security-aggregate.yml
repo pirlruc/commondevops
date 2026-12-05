@@ -1,0 +1,71 @@
+name: Common Security Aggregate (reusable)
+
+# Fails when a needed job failed. Skipped jobs pass. Jobs named in
+# advisory_jobs are reported and do not fail the aggregate.
+
+on:
+  workflow_call:
+    inputs:
+      results:
+        description: JSON from toJSON(needs). Each value is an object with result.
+        required: true
+        type: string
+      advisory_jobs:
+        description: JSON array of job names that stay advisory
+        required: false
+        type: string
+        default: "[]"
+      scripts_ref:
+        description: Must equal the caller's uses pin (CI-034)
+        required: false
+        type: string
+        default: ""
+  workflow_dispatch:
+    inputs:
+      results:
+        type: string
+        default: "{}"
+      advisory_jobs:
+        type: string
+        default: "[]"
+
+permissions: {}
+
+concurrency:
+  group: security-aggregate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  aggregate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Fail when a required job failed
+        env:
+          RESULTS: ${{ inputs.results }}
+          ADVISORY_JOBS: ${{ inputs.advisory_jobs }}
+          SCRIPTS_REF: ${{ inputs.scripts_ref }}
+        run: |
+          if [ -n "${SCRIPTS_REF}" ]; then
+            echo "scripts_ref=${SCRIPTS_REF}"
+          fi
+          python3 - << 'PY'
+          import json
+          import os
+          import sys
+
+          results = json.loads(os.environ["RESULTS"])
+          advisory = set(json.loads(os.environ["ADVISORY_JOBS"]))
+          failed = []
+          for name, info in results.items():
+              result = info.get("result", "") if isinstance(info, dict) else str(info)
+              if name in advisory or result in ("success", "skipped"):
+                  continue
+              failed.append(f"{name}({result})")
+          if failed:
+              print("::error::Security jobs failed: " + " ".join(failed))
+              sys.exit(1)
+          print("Security aggregate passed.")
+          PY

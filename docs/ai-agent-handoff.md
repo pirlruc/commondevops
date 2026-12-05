@@ -6,7 +6,7 @@
 |-------|-------|
 | **Folder** | `ops/commondevops/` |
 | **Remote** | <https://github.com/pirlruc/commondevops> (public). Image publishes are finished. The owner can set the repo private. Do not change visibility from an agent session. |
-| **Branch** | `feature-ops-wave-4`. Release target **v6.15.0**. Images stay on the published digests until a scan shows fewer posture alerts. Guardrails **1.19.1** (`3d404035e428b60c5f1e942411cfd5058215aa2f`). Scaffold **1.18.0** (`a9a98af5448e5fafdb9965ab3c6677c86f3fdf39`), infra archetype. |
+| **Branch** | `feature-ops-wave-5`. Release target **v6.16.0**. Guardrails **1.19.1** (`3d404035e428b60c5f1e942411cfd5058215aa2f`). Scaffold **1.18.0** (`a9a98af5448e5fafdb9965ab3c6677c86f3fdf39`), infra archetype. |
 | **Role** | Reusable GitHub Actions for infra lint, secrets/SAST, supply-chain, Scorecard, OpenTofu, SOPS, release + `ci-lint` / `ci-supply-chain` / `ci-iac` images |
 | **Type** | CI infrastructure |
 
@@ -19,7 +19,7 @@ matching `scripts_ref` + `checkout_token`. `common-doc-verify.yml` /
 `common-scaffold-verify.yml` ship in 4.1.0; older pins do not have them.
 
 Companion: [containerdevops](https://github.com/pirlruc/containerdevops)
-**6.8.0** (`ae9dbee9e4537bd3a0b533de3bad011cb44b201e`). Callers compose GHCR
+**6.11.0** (`b6626ab860c340d4cdce2ea365ef02d9ceb48400`). Callers compose GHCR
 refs from `handoff_package` + `digest`.
 `common-doc-verify.yml` / `common-scaffold-verify.yml` shipped in **4.1.0**
 (`dcd9ca1c4eb8faedba170fef5dbecc61d7b284b3`) and remain. Callers must re-pin

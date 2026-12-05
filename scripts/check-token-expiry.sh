@@ -15,7 +15,7 @@ check_one() {
 	fi
 	checked=$((checked + 1))
 	header="$(
-		curl -sI -H "Authorization: Bearer ${token}" -H "User-Agent: commondevops-token-audit" \
+		curl --retry 3 --retry-delay 2 --retry-all-errors -sI -H "Authorization: Bearer ${token}" -H "User-Agent: commondevops-token-audit" \
 			https://api.github.com/user | tr -d '\r' | awk 'BEGIN{IGNORECASE=1} /^github-authentication-token-expiration:/ {print $2, $3, $4}'
 	)"
 	if [ -z "${header}" ]; then

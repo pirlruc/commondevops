@@ -9,7 +9,7 @@ Scorecard, OpenTofu, and SOPS.
 |---|---|
 | **Remote** | <https://github.com/pirlruc/commondevops> |
 | **Role** | Cross-language CI infrastructure (pairs with [containerdevops](https://github.com/pirlruc/containerdevops) and [pydevops](https://github.com/pirlruc/pydevops)) |
-| **Guardrails** | Pinned at `docs/guardrails/` ([pirlruc/guardrails](https://github.com/pirlruc/guardrails) tag `1.17.0`) |
+| **Guardrails** | Pinned at `docs/guardrails/` ([pirlruc/guardrails](https://github.com/pirlruc/guardrails) tag `1.19.1`) |
 | **Changelog** | [CHANGELOG.md](CHANGELOG.md) |
 
 ## Reusable workflows
@@ -92,8 +92,8 @@ unsuffixed `ci-supply-chain` tags. `ci-iac` is Debian only.
 
 | Path | Remote | Pin |
 |------|--------|-----|
-| `docs/guardrails` | <https://github.com/pirlruc/guardrails.git> | tag `1.15.0` |
-| `.github/scaffold` | <https://github.com/pirlruc/github-scaffold.git> | tag `1.12.0` |
+| `docs/guardrails` | <https://github.com/pirlruc/guardrails.git> | tag `1.19.1` |
+| `.github/scaffold` | <https://github.com/pirlruc/github-scaffold.git> | tag `1.18.0` |
 
 ```bash
 git submodule update --init --recursive

@@ -273,7 +273,7 @@ reusables against this repository (`scripts_ref: ${{ github.sha }}`).
 
 Weekly secrets/SAST, supply-chain, Scorecard, and registry rescans of the
 published linux/amd64 images through containerdevops
-`container-published-rescan.yml` at 6.8.0
+`container-published-rescan.yml` at 6.11.0
 (`b6626ab860c340d4cdce2ea365ef02d9ceb48400`). The rescan targets move
 with each image release. Image CI calls `container-scan.yml` at that
 same commit.
@@ -305,7 +305,7 @@ The same SHA is the sparse-checkout ref for this runner.
 
 ## Published-image rescan caller (CMN-RESCAN-001)
 
-Copy-ready job. Pin containerdevops **6.8.0**
+Copy-ready job. Pin containerdevops **6.11.0**
 (`b6626ab860c340d4cdce2ea365ef02d9ceb48400`) for both `uses:` and `scripts_ref`.
 Digest-pin the image (CI-026); do not float on `:latest`.
 

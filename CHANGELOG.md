@@ -5,9 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- `common-security-aggregate.yml` fails when a needed job's result is not success or skipped (CMN-SECAGG-001, CI-044).
+- `scripts/check_concurrency_groups.py` requires the caller workflow and the ref on a reusable group (CMN-CONC-001, CI-058).
+- `scripts/check_ignore_horizon.py` fails a scanner ignore outside `vuln_ignore_max_days` (CMN-IGNORE-002, DOCKER-SEC-001).
+
 ### Changed
 
-- Security and Hub callers pin containerdevops 6.11.0. The image workflows stay on the previous pin because editing them rebuilds images whose scan fails on GHSA-8r27-mm5g-38ww.
+- ci-supply-chain builds syft 1.57.2, grype 0.122.1, and grant 0.8.0 from their tags and replaces `github.com/blakesmith/ar` with `github.com/sbomify/ar` `cac91ea00b05` (CMN-IMG-004, SC-TRIAGE-002). Go overrides use `-modfile`, so the binary records the tag.
+- Image workflows pin containerdevops 6.11.0. A release republishes an image only when that image's directory changed.
+- `common-supply-chain` defaults to the 6.10.1 Debian digest (CI-062). Its workflow permissions are empty.
+- Self-CI calls `ops-repo-ci` (CMN-SELFCI-001).
+- Tool downloads in `install-common-tools.sh` go through `fetch-verified.sh` (CI-054).
+- The semgrep ignore dates are 2027-01-04. An unscoped entry cites DOCKER-SEC-001.
+
+### Fixed
+
+- A reusable concurrency group names the caller workflow, so a pull request no longer cancels the default-branch run (CI-058).
 
 ## [6.15.0] - 2026-12-05
 

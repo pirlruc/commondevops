@@ -45,8 +45,8 @@ permissions: {}
 concurrency:
   group: >-
     ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Token Audit (reusable)'
-        && format('dispatch-token-audit-{0}', github.ref)
-        || format('call-token-audit-{0}', github.ref) }}
+        && format('dispatch-token-audit-{0}-{1}', github.workflow, github.ref)
+        || format('call-token-audit-{0}-{1}', github.workflow, github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Token Audit (reusable)' }}
 
 jobs:

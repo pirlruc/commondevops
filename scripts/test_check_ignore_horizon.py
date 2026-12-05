@@ -1,0 +1,77 @@
+"""Tests for the scanner ignore horizon."""
+
+from __future__ import annotations
+
+import datetime as dt
+from pathlib import Path
+
+import check_ignore_horizon as horizon
+
+TODAY = dt.date(2026, 12, 5)
+LIMIT = 30
+
+
+def test_horizon_days_and_trivy_window() -> None:
+    """Past, far, and unscoped entries fail. A dated path entry passes."""
+    assert horizon.horizon_days("vuln_ignore_max_days: 30\n") == 30
+    past = """
+vulnerabilities:
+  - id: CVE-1
+    paths:
+      - "**/bin"
+    expired_at: 2026-12-01
+"""
+    assert any("expired" in item for item in horizon.check_trivy(Path("a"), past, TODAY, LIMIT))
+    far = past.replace("2026-12-01", "2027-02-23")
+    assert any("past 30" in item for item in horizon.check_trivy(Path("a"), far, TODAY, LIMIT))
+    bare = """
+vulnerabilities:
+  - id: CVE-2
+    expired_at: 2027-01-04
+    statement: metadata only
+"""
+    assert any("no path" in item for item in horizon.check_trivy(Path("a"), bare, TODAY, LIMIT))
+    cited = bare.replace("metadata only", "metadata only. deviation: DOCKER-SEC-001.")
+    assert horizon.check_trivy(Path("a"), cited, TODAY, LIMIT) == []
+    missing = """
+vulnerabilities:
+  - id: CVE-3
+    paths:
+      - "**/bin"
+"""
+    assert any("no expired_at" in item for item in horizon.check_trivy(Path("a"), missing, TODAY, LIMIT))
+
+
+def test_grype_review_and_tree(tmp_path: Path) -> None:
+    """A grype review outside the window fails, and the tree walk reports it."""
+    assert horizon.check_grype(Path("g"), "ignore:\n  - vulnerability: X\n", TODAY, LIMIT)
+    late = "# Review: 2027-06-01\nignore:\n"
+    assert any("past 30" in item for item in horizon.check_grype(Path("g"), late, TODAY, LIMIT))
+    past = "# Review: 2026-01-01\nignore:\n"
+    assert any("past" in item for item in horizon.check_grype(Path("g"), past, TODAY, LIMIT))
+    ok = tmp_path / ".grype.yaml"
+    ok.write_text("# Review: 2027-01-04\nignore:\n", encoding="utf-8")
+    trivy = tmp_path / "docker"
+    trivy.mkdir()
+    (trivy / ".trivyignore.yaml").write_text(
+        "vulnerabilities:\n  - id: CVE-9\n    paths:\n      - bin\n    expired_at: 2027-01-04\n",
+        encoding="utf-8",
+    )
+    assert horizon.check_tree(tmp_path, TODAY, LIMIT) == []
+    try:
+        horizon.horizon_days("other: 1\n")
+    except ValueError as exc:
+        assert "vuln_ignore_max_days" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
+
+
+def test_main_reports_the_repository_and_a_bad_tree(tmp_path: Path) -> None:
+    """main reads the pinned threshold and fails a tree that is past it."""
+    root = Path(__file__).resolve().parents[1]
+    assert horizon.main(["check", str(root)]) == 0
+    gate = tmp_path / "docs/guardrails/docker"
+    gate.mkdir(parents=True)
+    (gate / "profile.thresholds.yml").write_text("vuln_ignore_max_days: 30\n", encoding="utf-8")
+    (tmp_path / ".grype.yaml").write_text("# Review: 2020-01-01\nignore:\n", encoding="utf-8")
+    assert horizon.main(["check", str(tmp_path)]) == 1
