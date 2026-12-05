@@ -21,7 +21,7 @@ jobs:
   security:
     uses: ./.github/workflows/devops-security-orchestrator.yml
     with:
-      container_scripts_ref: 9740642deda90fce5658ba4fec9d5fe38666d34e
+      container_scripts_ref: 5ede3219c123da3cb3ac7ea2b4be60bb24bcdba6
       rescans: |
         [
           {"image":"ghcr.io/pirlruc/ci-lint:6.16.0@sha256:adb9419a5d43a57c6d58d47de5354e771166aee846d5bc5085a5ec9e1c9d9d69","pkg_types":"library","ignorefile":"docker/ci-lint/.trivyignore.yaml","results_artifact":"published-ci-lint-scan","sarif_category":"trivy-ci-lint-debian","blocking":true},
