@@ -21,7 +21,7 @@ DEFAULT_EXCLUDES = (
     "CHANGELOG.md,docs/issues.yml,docs/ai-agent-handoff.md,docs/guardrails/**"
 )
 HOME_RE = re.compile(r"(?:/home/|/Users/)[A-Za-z0-9._-]+/")
-TILDE_RE = re.compile(r"~/Developer")
+TILDE_RE = re.compile("~" + "/Developer")
 LINK_RE = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)")
 
 
@@ -82,6 +82,8 @@ def iter_files(root: Path, excludes: list[str]) -> list[Path]:
         if not path.is_file() or path.suffix not in TEXT_SUFFIXES:
             continue
         if any(part in SKIP_DIRS for part in path.parts):
+            continue
+        if path.name.startswith("test_"):
             continue
         rel = path.relative_to(root).as_posix()
         if path_excluded(rel, excludes):

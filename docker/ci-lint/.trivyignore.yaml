@@ -4,4 +4,4 @@
 vulnerabilities:
   - id: CVE-2026-115563 # deviation: DOCKER-SEC-001
     expired_at: 2026-12-19 # deviation: DOCKER-SEC-001
-    statement: semgrep still requires mcp==1.29.0. Trivy reports package metadata, so a path does not match. deviation: DOCKER-SEC-001.
+    statement: "semgrep still requires mcp==1.29.0. Trivy reports package metadata, so a path does not match." # deviation: DOCKER-SEC-001

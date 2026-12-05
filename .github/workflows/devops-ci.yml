@@ -35,6 +35,7 @@ jobs:
       shell_scripts: scripts/*.sh
       run_shfmt: true
       check_published_digests: true
+      mount_runner_git: true
       scorecard_blocking: ${{ github.event.repository.private == false && (github.event_name != 'workflow_dispatch' || inputs.blocking) }}
       ruff_paths: scripts/lint-doc-links.py scripts/validate-yaml.py scripts/license_gate.py scripts/generate_grant_config.py scripts/check-guardrails-packs.py scripts/check_doc_hygiene.py scripts/test_check_doc_hygiene.py scripts/check_suppressions.py scripts/test_check_suppressions.py scripts/check_ignore_horizon.py scripts/test_check_ignore_horizon.py scripts/check_concurrency_groups.py scripts/test_check_concurrency_groups.py
       yaml_files: docs/issues.yml docs/guardrail-deviations.yml .github/dependabot.yml

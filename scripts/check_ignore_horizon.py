@@ -38,9 +38,9 @@ def _yaml_entries(text: str) -> list[dict[str, str]]:
             continue
         if raw.strip().startswith("expired_at:"):
             current["expired_at"] = raw.split(":", 1)[1].strip()
-        elif raw.strip().startswith("paths:"):
-            current["paths"] = "yes"
-        elif raw.strip().startswith("- ") and "paths" in current:
+        elif raw.strip().startswith("paths:") or (
+            raw.strip().startswith("- ") and "paths" in current
+        ):
             current["paths"] = "yes"
         elif "deviation:" in raw:
             current["deviation"] = "yes"
