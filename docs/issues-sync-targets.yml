@@ -17,3 +17,5 @@ milestones:
     description: Follow-up epics from reviews and ops findings
   - name: Wave 5
     description: Concurrency, ignore horizon, security aggregate, and self-CI composition
+  - name: Wave 5 security
+    description: Scheduled security orchestrator

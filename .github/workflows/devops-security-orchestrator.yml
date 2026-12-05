@@ -1,0 +1,144 @@
+name: DevOps Security Orchestrator (reusable)
+
+# Scheduled security for one repository. The caller supplies the image
+# list. Posture scans are advisory.
+
+on:
+  workflow_call:
+    inputs:
+      rescans:
+        description: JSON array of library scans. Each object has image, pkg_types, ignorefile, results_artifact, sarif_category, and blocking.
+        required: true
+        type: string
+      posture_rescans:
+        description: JSON array of advisory os,library scans. Same object shape.
+        required: true
+        type: string
+      container_scripts_ref:
+        description: containerdevops SHA. Must equal the uses pin below (CI-034).
+        required: true
+        type: string
+    secrets:
+      scripts_token:
+        required: false
+      repo_token:
+        required: false
+      guardrails_token:
+        required: false
+      checkout_token:
+        required: false
+
+permissions: {}
+
+concurrency:
+  group: security-orchestrator-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  secrets-sast:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/common-secrets-sast.yml
+    with:
+      blocking: true
+      working_directory: .
+      scripts_ref: ${{ github.sha }}
+
+  supply-chain:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+      security-events: write
+    uses: ./.github/workflows/common-supply-chain.yml
+    with:
+      blocking: true
+      working_directory: .
+      license_deny_list: "[]"
+      scripts_ref: ${{ github.sha }}
+
+  scorecard:
+    if: >-
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      github.event.repository.fork == false
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+      id-token: write
+    uses: ./.github/workflows/common-scorecard.yml
+    with:
+      blocking: ${{ github.event.repository.private == false }}
+      publish_results: false
+    secrets:
+      repo_token: ${{ secrets.repo_token }}
+
+  token-audit:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    permissions: {}
+    uses: ./.github/workflows/common-token-audit.yml
+    with:
+      scripts_ref: ${{ github.sha }}
+    secrets:
+      guardrails_token: ${{ secrets.guardrails_token }}
+      checkout_token: ${{ secrets.checkout_token }}
+
+  rescan:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    strategy:
+      fail-fast: false
+      matrix:
+        scan: ${{ fromJson(inputs.rescans) }}
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+      packages: read
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@9740642deda90fce5658ba4fec9d5fe38666d34e # 6.12.0
+    with:
+      image: ${{ matrix.scan.image }}
+      scripts_ref: ${{ inputs.container_scripts_ref }}
+      pkg_types: ${{ matrix.scan.pkg_types }}
+      ignorefile: ${{ matrix.scan.ignorefile }}
+      results_artifact: ${{ matrix.scan.results_artifact }}
+      sarif_category: ${{ matrix.scan.sarif_category }}
+      blocking: ${{ matrix.scan.blocking }}
+    secrets:
+      scripts_token: ${{ secrets.scripts_token }}
+
+  posture:
+    if: github.event_name != 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+    strategy:
+      fail-fast: false
+      matrix:
+        scan: ${{ fromJson(inputs.posture_rescans) }}
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+      packages: read
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@9740642deda90fce5658ba4fec9d5fe38666d34e # 6.12.0
+    with:
+      image: ${{ matrix.scan.image }}
+      scripts_ref: ${{ inputs.container_scripts_ref }}
+      pkg_types: ${{ matrix.scan.pkg_types }}
+      ignorefile: ${{ matrix.scan.ignorefile }}
+      results_artifact: ${{ matrix.scan.results_artifact }}
+      sarif_category: ${{ matrix.scan.sarif_category }}
+      blocking: false
+    secrets:
+      scripts_token: ${{ secrets.scripts_token }}
+
+  aggregate:
+    if: always()
+    needs: [secrets-sast, supply-chain, scorecard, token-audit, rescan, posture]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/common-security-aggregate.yml
+    with:
+      results: ${{ toJSON(needs) }}
+      advisory_jobs: '["posture"]'
+      scripts_ref: ${{ github.sha }}

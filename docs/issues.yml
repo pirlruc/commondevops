@@ -2794,3 +2794,36 @@ milestones:
               - actionlint .github/workflows/devops-ci.yml
             guardrail_refs:
               - CI-008
+
+  - name: Wave 5 security
+    status: done
+    epics:
+    - id: CMN-SECORCH-001
+      status: done
+      title: One scheduled security orchestrator
+      decision: >-
+        In the context of a scheduled security workflow that lists every
+        image rescan, facing a second repository that would copy that list
+        of jobs, we decided one reusable orchestrator whose caller passes
+        the image list, to achieve one aggregate, accepting a JSON input.
+      overview:
+        problem: Each repository copies secrets, supply-chain, scorecard, and rescan jobs.
+        goal: devops-security is a caller of devops-security-orchestrator.
+      acceptance_criteria:
+      - The orchestrator calls the aggregate and treats posture as advisory
+      - devops-security passes the published image list
+      guardrail_refs:
+      - CI-044
+      - CI-058
+      tasks:
+      - id: CMN-SECORCH-001-T1
+        status: done
+        title: Add the orchestrator and switch the scheduled caller
+        instructions:
+          files:
+          - .github/workflows/devops-security-orchestrator.yml
+          - .github/workflows/devops-security.yml
+        verification:
+        - actionlint .github/workflows/devops-security-orchestrator.yml
+        guardrail_refs:
+        - CI-044
