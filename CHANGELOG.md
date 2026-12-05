@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- Reusable defaults and the scheduled rescan read the published 6.16.0 digests (CI-062).
+
+## [6.16.0] - 2026-12-05
+
 ### Added
 
 - `common-security-aggregate.yml` fails when a needed job's result is not success or skipped (CMN-SECAGG-001, CI-044).
