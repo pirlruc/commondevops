@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 
 - `devops-security-orchestrator` runs the scheduled security jobs. The caller passes the image list. Posture scans stay advisory (CMN-SECORCH-001).
+- `ci-lint`, `ci-supply-chain`, and `ci-iac` call `container-image-pipeline`. Debian owns the unsuffixed ci-lint tag. ci-iac stays Debian-only. A workflow-only release does not republish (CMN-PIPE-ADOPT-001).
 
 ## [6.16.1] - 2026-12-05
 
