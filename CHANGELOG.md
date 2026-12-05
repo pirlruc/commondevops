@@ -18,7 +18,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - `common-supply-chain` defaults to the 6.10.1 Debian digest (CI-062). Its workflow permissions are empty.
 - Self-CI calls `ops-repo-ci` (CMN-SELFCI-001).
 - Tool downloads in `install-common-tools.sh` go through `fetch-verified.sh` (CI-054).
-- The semgrep ignore dates are 2027-01-04. An unscoped entry cites DOCKER-SEC-001.
+- The semgrep ignore and its deviation review are 2026-12-19, inside the citation window. An unscoped entry cites DOCKER-SEC-001.
 
 ### Fixed
 

@@ -53,8 +53,8 @@ def check_trivy(path: Path, text: str, today: dt.date, limit: int) -> list[str]:
     """Return horizon and scope problems for one Trivy ignore file."""
     found: list[str] = []
     for entry in _yaml_entries(text):
-        ident = entry.get("id", path.name)
-        raw = entry.get("expired_at", "")
+        ident = entry.get("id", path.name).split("#", 1)[0].strip()
+        raw = entry.get("expired_at", "").split("#", 1)[0].strip()
         if not DATE_RE.match(raw):
             found.append(f"{path}: {ident} has no expired_at")
             continue

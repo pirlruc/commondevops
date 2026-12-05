@@ -1,5 +1,3 @@
 # ci-iac library scan, 2026-12-05.
 # age v1.3.2, sops v3.13.3, OpenTofu v1.13.2, and tflint v0.65.0 record
-# their tags. Overrides use -modfile. A local library scan at
-# HIGH,CRITICAL reported no findings, including GHSA-q7j3-v8qv-22vq.
-vulnerabilities: []
+# their tags. A local library scan at HIGH,CRITICAL reported no findings.

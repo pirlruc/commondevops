@@ -1,10 +1,7 @@
-# ci-lint library scan, 2026-10-02.
-# actionlint v1.7.12 rebuilt on Go 1.26.8 and hadolint v2.15.1 cleared the
-# previous HIGH findings. No path-scoped ignores remain.
-# Review: 2027-01-04. semgrep still requires mcp 1.29.0.
+# ci-lint library scan, 2026-12-05.
+# actionlint and hadolint are clear. semgrep still requires mcp 1.29.0.
+# Review: 2026-12-19.
 vulnerabilities:
-  - id: CVE-2026-115563
-    expired_at: 2027-01-04
-    statement: >-
-      semgrep still requires mcp==1.29.0. Trivy reports this as package
-      metadata, so a path does not match. deviation: DOCKER-SEC-001.
+  - id: CVE-2026-115563 # deviation: DOCKER-SEC-001
+    expired_at: 2026-12-19 # deviation: DOCKER-SEC-001
+    statement: semgrep still requires mcp==1.29.0. Trivy reports package metadata, so a path does not match. deviation: DOCKER-SEC-001.
