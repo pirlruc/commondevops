@@ -9,6 +9,7 @@ must name a deviation in its statement.
 from __future__ import annotations
 
 import datetime as dt
+import os
 import re
 import sys
 from pathlib import Path
@@ -99,8 +100,13 @@ def check_tree(root: Path, today: dt.date, limit: int) -> list[str]:
 def main(argv: list[str]) -> int:
     """Check the repository. Tests call the functions directly."""
     root = Path(argv[1] if len(argv) > 1 else ".")
-    thresholds = (root / "docs/guardrails/docker/profile.thresholds.yml").read_text(encoding="utf-8")
-    found = check_tree(root, dt.date.today(), horizon_days(thresholds))
+    override = os.environ.get("VULN_IGNORE_MAX_DAYS", "")
+    if override:
+        limit = int(override)
+    else:
+        thresholds = (root / "docs/guardrails/docker/profile.thresholds.yml").read_text(encoding="utf-8")
+        limit = horizon_days(thresholds)
+    found = check_tree(root, dt.date.today(), limit)
     if found:
         print("\n".join(found), file=sys.stderr)
         return 1

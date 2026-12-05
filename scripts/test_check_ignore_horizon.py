@@ -66,6 +66,14 @@ def test_grype_review_and_tree(tmp_path: Path) -> None:
         raise AssertionError("expected ValueError")
 
 
+def test_main_uses_an_explicit_horizon_without_the_pack(tmp_path: Path, monkeypatch) -> None:
+    """CI can pass the pinned day count when the pack checkout is private."""
+    review = dt.date.today() + dt.timedelta(days=7)
+    (tmp_path / ".grype.yaml").write_text(f"# Review: {review.isoformat()}\nignore:\n", encoding="utf-8")
+    monkeypatch.setenv("VULN_IGNORE_MAX_DAYS", "30")
+    assert horizon.main(["check", str(tmp_path)]) == 0
+
+
 def test_main_reports_the_repository_and_a_bad_tree(tmp_path: Path) -> None:
     """main reads the pinned threshold and fails a tree that is past it."""
     root = Path(__file__).resolve().parents[1]

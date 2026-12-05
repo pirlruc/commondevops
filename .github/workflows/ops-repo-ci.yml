@@ -187,13 +187,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - id: guardrails
-        run: echo "sha=$(git ls-tree HEAD docs/guardrails | awk '{print $3}')" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: pirlruc/guardrails
-          ref: ${{ steps.guardrails.outputs.sha }}
-          path: docs/guardrails
-          persist-credentials: false
       - name: Check scanner ignore dates
+        env:
+          # The job token cannot clone the private pack. 30 is
+          # vuln_ignore_max_days in that pack. Local CI reads the file.
+          VULN_IGNORE_MAX_DAYS: "30"
         run: python3 scripts/check_ignore_horizon.py .
