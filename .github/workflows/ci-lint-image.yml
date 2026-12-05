@@ -1,7 +1,7 @@
 ---
 # Thin caller — publishes ghcr.io/pirlruc/ci-lint (+ Docker Hub when secrets set).
-# Debian and Alpine variants. Debian owns unsuffixed tags: semgrep 1.179 has no musl wheel.
-# containerdevops pin: tag 6.11.0 (handoff_package + digest; image_ref is secret-masked).
+# Debian owns unsuffixed tags. The job graph is container-image-pipeline.
+# containerdevops pin 5ede321 includes the variant inputs. 6.12.1 does not.
 name: CI Lint Image
 
 on:
@@ -62,347 +62,58 @@ jobs:
             echo "run=true" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
-          if git diff --name-only "${prev}" "${TAG}" | grep -Eq '^(docker/ci-lint/|\.github/workflows/ci-lint-image\.yml)'; then
+          # A workflow-only tag does not republish.
+          if git diff --name-only "${prev}" "${TAG}" | grep -Eq '^docker/ci-lint/'; then
             echo "run=true" >> "${GITHUB_OUTPUT}"
           else
-            echo "docker/ unchanged since ${prev}; skip image jobs"
+            echo "docker/ci-lint unchanged since ${prev}; skip image jobs"
             echo "run=false" >> "${GITHUB_OUTPUT}"
           fi
 
-  lint:
-    needs: [release-scope]
+  pipeline:
+    needs: release-scope
     if: >-
       needs.release-scope.outputs.run == 'true' &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
       (github.event_name != 'pull_request' ||
        github.event.pull_request.head.repo.full_name == github.repository)
     permissions:
-      contents: read
-      packages: read
-      security-events: write
-    uses: pirlruc/containerdevops/.github/workflows/container-lint.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400
-    with:
-      dockerfile: docker/ci-lint/Dockerfile
-      working_directory: .
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      runner_image: ""
-      run_infra_lint: false
-      run_secrets_scan: true
-      blocking: ${{ github.event_name == 'workflow_dispatch' && inputs.blocking || github.event_name != 'workflow_dispatch' }}
-    secrets:
-      checkout_token: ${{ github.token }}
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  lint-alpine:
-    needs: [release-scope]
-    if: >-
-      needs.release-scope.outputs.run == 'true' &&
-      github.event.pull_request.user.login != 'dependabot[bot]' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
-    permissions:
-      contents: read
-      packages: read
-      security-events: write
-    uses: pirlruc/containerdevops/.github/workflows/container-lint.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400
-    with:
-      dockerfile: docker/ci-lint/Dockerfile.alpine
-      working_directory: .
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      runner_image: ""
-      run_infra_lint: false
-      run_secrets_scan: true
-      blocking: ${{ github.event_name == 'workflow_dispatch' && inputs.blocking || github.event_name != 'workflow_dispatch' }}
-    secrets:
-      checkout_token: ${{ github.token }}
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  build:
-    needs: [release-scope, lint, lint-alpine]
-    if: >-
-      needs.release-scope.outputs.run == 'true' &&
-      github.event.pull_request.user.login != 'dependabot[bot]' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
-    permissions:
-      contents: read
+      contents: write
       packages: write
-    uses: pirlruc/containerdevops/.github/workflows/container-build.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400
+      actions: read
+      security-events: write
+      id-token: write
+      attestations: write
+    uses: pirlruc/containerdevops/.github/workflows/container-image-pipeline.yml@5ede3219c123da3cb3ac7ea2b4be60bb24bcdba6
     with:
+      image_name: ci-lint
       context: docker/ci-lint
       dockerfile: docker/ci-lint/Dockerfile
-      image_name: ci-lint:ci-debian
-      artifact_name: container-image-debian
-      handoff_package: ci-lint
+      dockerfile_alpine: docker/ci-lint/Dockerfile.alpine
       structure_test_config: docker/ci-lint/container-structure-test.yml
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      blocking: ${{ github.event_name == 'workflow_dispatch' && inputs.blocking || github.event_name != 'workflow_dispatch' }}
-      size_class: ci_toolchain
-      image_title: ci-lint
-      image_description: >-
+      structure_test_config_alpine: docker/ci-lint/container-structure-test.alpine.yml
+      ignorefile: docker/ci-lint/.trivyignore.yaml
+      description: >-
         Short-lived CI toolchain image for lint and secrets/SAST: actionlint,
         hadolint, shellcheck, zizmor, yamllint, gitleaks, semgrep. Debian 13
         variant. Non-root 1000:1000, linux/amd64.
-      dhi_login: true
-    secrets:
-      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  build-alpine:
-    needs: [release-scope, lint, lint-alpine]
-    if: >-
-      needs.release-scope.outputs.run == 'true' &&
-      github.event.pull_request.user.login != 'dependabot[bot]' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
-    permissions:
-      contents: read
-      packages: write
-    uses: pirlruc/containerdevops/.github/workflows/container-build.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400
-    with:
-      context: docker/ci-lint
-      dockerfile: docker/ci-lint/Dockerfile.alpine
-      image_name: ci-lint:ci-alpine
-      artifact_name: container-image-alpine
-      handoff_package: ci-lint
-      structure_test_config: docker/ci-lint/container-structure-test.alpine.yml
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      blocking: ${{ github.event_name == 'workflow_dispatch' && inputs.blocking || github.event_name != 'workflow_dispatch' }}
-      size_class: ci_toolchain
-      image_title: ci-lint
-      image_description: >-
-        Short-lived CI toolchain image for lint and secrets/SAST: actionlint,
-        hadolint, shellcheck, zizmor, yamllint, gitleaks, semgrep. Alpine 3.24
-        variant. Non-root 1000:1000, linux/amd64.
-      dhi_login: true
-    secrets:
-      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  scan:
-    needs: [release-scope, build]
-    if: >-
-      needs.release-scope.outputs.run == 'true' &&
-      github.event.pull_request.user.login != 'dependabot[bot]' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
-    permissions:
-      contents: read
-      actions: read
-      packages: read
-      security-events: write
-    uses: pirlruc/containerdevops/.github/workflows/container-scan.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400
-    with:
-      image: ${{ format('ghcr.io/{0}/{1}@{2}', github.repository_owner, needs.build.outputs.handoff_package, needs.build.outputs.digest) }}
-      results_artifact: container-scan-results-debian
-      sarif_category: trivy-ci-lint-debian
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      pkg_types: library
-      ignorefile: docker/ci-lint/.trivyignore.yaml
-      blocking: ${{ github.event_name == 'workflow_dispatch' && inputs.blocking || github.event_name != 'workflow_dispatch' }}
-    secrets:
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  scan-alpine:
-    needs: [release-scope, build-alpine]
-    if: >-
-      needs.release-scope.outputs.run == 'true' &&
-      github.event.pull_request.user.login != 'dependabot[bot]' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
-    permissions:
-      contents: read
-      actions: read
-      packages: read
-      security-events: write
-    uses: pirlruc/containerdevops/.github/workflows/container-scan.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400
-    with:
-      image: ${{ format('ghcr.io/{0}/{1}@{2}', github.repository_owner, needs.build-alpine.outputs.handoff_package, needs.build-alpine.outputs.digest) }}
-      results_artifact: container-scan-results-alpine
-      sarif_category: trivy-ci-lint-alpine
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      pkg_types: library
-      ignorefile: docker/ci-lint/.trivyignore.yaml
-      blocking: ${{ github.event_name == 'workflow_dispatch' && inputs.blocking || github.event_name != 'workflow_dispatch' }}
-    secrets:
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  # Advisory posture scan (os+library, ignorefile=none) — does not block publish.
-  scan-posture:
-    needs: [release-scope, build]
-    if: >-
-      needs.release-scope.outputs.run == 'true' &&
-      github.event.pull_request.user.login != 'dependabot[bot]' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
-    permissions:
-      contents: read
-      actions: read
-      packages: read
-      security-events: write
-    uses: pirlruc/containerdevops/.github/workflows/container-scan.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400
-    with:
-      image: ${{ format('ghcr.io/{0}/{1}@{2}', github.repository_owner, needs.build.outputs.handoff_package, needs.build.outputs.digest) }}
-      results_artifact: container-scan-posture-debian
-      sarif_category: trivy-ci-lint-posture-debian
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      pkg_types: os,library
-      ignorefile: none
-      blocking: false
-    secrets:
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  scan-posture-alpine:
-    needs: [release-scope, build-alpine]
-    if: >-
-      needs.release-scope.outputs.run == 'true' &&
-      github.event.pull_request.user.login != 'dependabot[bot]' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
-    permissions:
-      contents: read
-      actions: read
-      packages: read
-      security-events: write
-    uses: pirlruc/containerdevops/.github/workflows/container-scan.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400
-    with:
-      image: ${{ format('ghcr.io/{0}/{1}@{2}', github.repository_owner, needs.build-alpine.outputs.handoff_package, needs.build-alpine.outputs.digest) }}
-      results_artifact: container-scan-posture-alpine
-      sarif_category: trivy-ci-lint-posture-alpine
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      pkg_types: os,library
-      ignorefile: none
-      blocking: false
-    secrets:
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  publish:
-    needs: [release-scope, build, scan]
-    if: >-
-      needs.release-scope.outputs.run == 'true' &&
-      github.event.pull_request.user.login != 'dependabot[bot]' &&
-      (github.event_name == 'release' ||
-       github.event_name == 'schedule' ||
-       (github.event_name == 'workflow_dispatch' && inputs.publish))
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-      attestations: write
-    uses: pirlruc/containerdevops/.github/workflows/container-publish.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400
-    with:
-      context: docker/ci-lint
-      dockerfile: docker/ci-lint/Dockerfile
-      image_name: ci-lint
-      dockerhub_image: pirlruc/ci-lint
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      platforms: linux/amd64
-      tag_suffix: -debian
-      tag_alias_unsuffixed: true
-      image_title: ci-lint
-      image_description: >-
-        Short-lived CI toolchain image for lint and secrets/SAST: actionlint,
-        hadolint, shellcheck, zizmor, yamllint, gitleaks, semgrep. Debian 13
-        variant. Non-root 1000:1000, linux/amd64.
-      image_documentation: https://hub.docker.com/r/pirlruc/ci-lint
-      image_url: https://hub.docker.com/r/pirlruc/ci-lint
-      image_vendor: pirlruc
-      dockerhub_readme: docs/docker-hub-ci-lint.md
-      dockerhub_short_description: >-
-        CI toolchain: actionlint, hadolint, shellcheck, zizmor, yamllint, gitleaks, semgrep
-      sign: ${{ github.event.repository.visibility == 'public' }}
-      blocking: true
-      dhi_login: true
-      tag_latest: ${{ github.event_name != 'release' || github.event.release.prerelease == false }}
-      environment: ${{ github.event_name == 'release' && 'release' || '' }}
-      verify_command: /bin/true
-      source_image: ${{ format('ghcr.io/{0}/{1}@{2}', github.repository_owner, needs.build.outputs.handoff_package, needs.build.outputs.digest) }}
-    secrets:
-      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  publish-alpine:
-    needs: [release-scope, build-alpine, scan-alpine]
-    if: >-
-      needs.release-scope.outputs.run == 'true' &&
-      github.event.pull_request.user.login != 'dependabot[bot]' &&
-      (github.event_name == 'release' ||
-       github.event_name == 'schedule' ||
-       (github.event_name == 'workflow_dispatch' && inputs.publish))
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-      attestations: write
-    uses: pirlruc/containerdevops/.github/workflows/container-publish.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400
-    with:
-      context: docker/ci-lint
-      dockerfile: docker/ci-lint/Dockerfile.alpine
-      image_name: ci-lint
-      dockerhub_image: pirlruc/ci-lint
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
-      platforms: linux/amd64
-      tag_suffix: -alpine
-      tag_alias_unsuffixed: false
-      image_title: ci-lint
-      image_description: >-
+      description_alpine: >-
         Short-lived CI toolchain image for lint and secrets/SAST: actionlint,
         hadolint, shellcheck, zizmor, yamllint, gitleaks. Alpine 3.24 variant.
         semgrep is Debian-only. Non-root 1000:1000, linux/amd64.
-      image_documentation: https://hub.docker.com/r/pirlruc/ci-lint
-      image_url: https://hub.docker.com/r/pirlruc/ci-lint
-      image_vendor: pirlruc
+      dockerhub_image: pirlruc/ci-lint
       dockerhub_readme: docs/docker-hub-ci-lint.md
-      dockerhub_short_description: >-
-        CI toolchain (Alpine): actionlint, hadolint, shellcheck, zizmor, yamllint, gitleaks
-      sign: ${{ github.event.repository.visibility == 'public' }}
-      blocking: true
+      dockerhub_short_description: "CI toolchain: actionlint, hadolint, shellcheck, zizmor, yamllint, gitleaks, semgrep"
+      documentation_url: https://hub.docker.com/r/pirlruc/ci-lint
+      verify_command: /bin/true
+      unsuffixed_owner: debian
       dhi_login: true
       tag_latest: ${{ github.event_name != 'release' || github.event.release.prerelease == false }}
-      environment: ${{ github.event_name == 'release' && 'release' || '' }}
-      verify_command: /bin/true
-      source_image: ${{ format('ghcr.io/{0}/{1}@{2}', github.repository_owner, needs.build-alpine.outputs.handoff_package, needs.build-alpine.outputs.digest) }}
+      scripts_ref: 5ede3219c123da3cb3ac7ea2b4be60bb24bcdba6
+      commondevops_ref: 9207fd4bf18f112fc2b9cc2e8abf1688d416c647
+      blocking: ${{ github.event_name == 'workflow_dispatch' && inputs.blocking || github.event_name != 'workflow_dispatch' }}
+      publish: ${{ github.event_name == 'release' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
     secrets:
+      checkout_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
-
-  # PR-only: ci-run-* is not also a release tag. After publish retag, never delete.
-  cleanup:
-    needs: [release-scope, build, scan]
-    if: always() && needs.release-scope.outputs.run == 'true' && github.event_name == 'pull_request' && needs.build.outputs.handoff_tag != ''
-    permissions:
-      packages: write
-    uses: pirlruc/containerdevops/.github/workflows/container-handoff-cleanup.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400
-    with:
-      package: ${{ needs.build.outputs.handoff_package }}
-      tag: ${{ needs.build.outputs.handoff_tag }}
-
-  cleanup-alpine:
-    needs: [release-scope, build-alpine, scan-alpine]
-    if: always() && needs.release-scope.outputs.run == 'true' && github.event_name == 'pull_request' && needs.build-alpine.outputs.handoff_tag != ''
-    permissions:
-      packages: write
-    uses: pirlruc/containerdevops/.github/workflows/container-handoff-cleanup.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400
-    with:
-      package: ${{ needs.build-alpine.outputs.handoff_package }}
-      tag: ${{ needs.build-alpine.outputs.handoff_tag }}
-
-  release-digests:
-    needs: [release-scope, publish, publish-alpine]
-    if: >-
-      github.event_name == 'release' &&
-      needs.release-scope.outputs.run == 'true' &&
-      needs.publish.result == 'success' &&
-      needs.publish-alpine.result == 'success'
-    permissions:
-      contents: write
-      packages: read
-    uses: ./.github/workflows/common-release-digests.yml
-    with:
-      images: >-
-        ghcr.io/${{ github.repository_owner }}/ci-lint:${{ github.event.release.tag_name }}
-        ghcr.io/${{ github.repository_owner }}/ci-lint:${{ github.event.release.tag_name }}-alpine

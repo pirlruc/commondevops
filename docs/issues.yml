@@ -2827,3 +2827,35 @@ milestones:
         - actionlint .github/workflows/devops-security-orchestrator.yml
         guardrail_refs:
         - CI-044
+    - id: CMN-PIPE-ADOPT-001
+      status: done
+      title: Image workflows call the container pipeline
+      decision: >-
+        In the context of three image workflows that copy the same job
+        graph, facing a reusable that assumed Alpine owned every unsuffixed
+        tag, we decided callers pass the variant layout and the release
+        scope stays on the image directory, to achieve one pipeline without
+        republishing on a workflow-only tag, accepting a cross-repo pin.
+      overview:
+        problem: Each image workflow repeats lint, build, scan, and publish.
+        goal: ci-lint, ci-supply-chain, and ci-iac call container-image-pipeline.
+      acceptance_criteria:
+      - ci-lint keeps Debian as the unsuffixed tag
+      - ci-iac does not build Alpine
+      - A tag that does not change docker/ skips the image jobs
+      guardrail_refs:
+      - CI-034
+      - DOCKER-SEC-001
+      tasks:
+      - id: CMN-PIPE-ADOPT-001-T1
+        status: done
+        title: Replace the three image workflows with pipeline callers
+        instructions:
+          files:
+          - .github/workflows/ci-lint-image.yml
+          - .github/workflows/ci-supply-chain-image.yml
+          - .github/workflows/ci-iac-image.yml
+        verification:
+        - actionlint .github/workflows/ci-lint-image.yml
+        guardrail_refs:
+        - CI-034
