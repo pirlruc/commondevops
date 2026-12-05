@@ -44,6 +44,10 @@ build-host/       # host-native
 
 A consumer runs host PATH plus a project-local virtualenv first and fills the remaining gaps in Docker via `scripts/check-ci-docker.sh`, with a per-tool host-versus-Docker table. Mirror that structure when adding container runners to a repo.
 
+## Local CI before push
+
+GitHub Actions is the merge gate, not the first place a change is tested. Run the repository local parity script (`scripts/check-ci-local.sh` or `common/scripts/check-ci-local.sh`) and fix failures before `git push`. Docker runs only the tools that script queues. Push one pull request when the local run is green.
+
 ## Related
 
 - Approval gates for system installs: [agent-workflow.mdc](agent-workflow.mdc)

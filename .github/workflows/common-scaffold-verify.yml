@@ -52,7 +52,7 @@ concurrency:
   group: >-
     ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Scaffold Verify (reusable)'
         && format('dispatch-{0}-{1}', github.workflow, github.ref)
-        || format('call-scaffold-{0}', github.run_id) }}
+        || format('call-scaffold-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Scaffold Verify (reusable)' }}
 
 
@@ -90,13 +90,49 @@ jobs:
             scripts/scaffold-requirements.txt
             scripts/check-done-open.py
             scripts/check-guardrails-packs.py
+            scripts/check-scaffold-ref.sh
           sparse-checkout-cone-mode: false
+
+      - name: Clear submodule directories
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        run: rm -rf docs/guardrails .github/scaffold
+
+      - name: Submodule gitlinks
+        id: gitlinks
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        run: |
+          guardrails="$(git rev-parse 'HEAD:docs/guardrails' 2>/dev/null || true)"
+          scaffold="$(git rev-parse 'HEAD:.github/scaffold' 2>/dev/null || true)"
+          echo "guardrails=${guardrails}" >> "${GITHUB_OUTPUT}"
+          echo "scaffold=${scaffold}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout docs/guardrails at the gitlink
+        if: github.event.pull_request.user.login != 'dependabot[bot]' && steps.gitlinks.outputs.guardrails != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/guardrails
+          ref: ${{ steps.gitlinks.outputs.guardrails }}
+          token: ${{ secrets.packs_token }}
+          persist-credentials: false
+          path: docs/guardrails
+
+      - name: Checkout .github/scaffold at the gitlink
+        if: github.event.pull_request.user.login != 'dependabot[bot]' && steps.gitlinks.outputs.scaffold != ''
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/github-scaffold
+          ref: ${{ steps.gitlinks.outputs.scaffold }}
+          token: ${{ secrets.packs_token || github.token }}
+          persist-credentials: false
+          path: .github/scaffold
 
       - name: issues-sync --validate-only
         id: issues
         continue-on-error: true
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -n "${SCRIPTS_REF}" ]; then
             echo "scripts_ref=${SCRIPTS_REF} (must match caller uses: pin)"
@@ -129,14 +165,11 @@ jobs:
             echo "note: setup-library-submodules.sh not in scripts/ or .github/scaffold/scripts/; skipping SCAFFOLD_REF check"
             exit 0
           fi
-          newest="$(git describe --tags --abbrev=0)"
-          default="$(grep -E '^SCAFFOLD_REF=' "${setup}" | sed 's/.*:-\([^}]*\)}.*/\1/')"
-          if [ -z "${default}" ]; then
-            echo "error: could not parse SCAFFOLD_REF default from setup-library-submodules.sh" >&2
-            exit 1
+          checker=scripts/check-scaffold-ref.sh
+          if [ ! -f "${checker}" ]; then
+            checker=_commondevops/scripts/check-scaffold-ref.sh
           fi
-          echo "SCAFFOLD_REF default=${default} newest tag=${newest}"
-          test "${default}" = "${newest}"
+          sh "${checker}" "${setup}" CHANGELOG.md
 
       - name: Checkout done-vs-open script
         if: github.event.pull_request.user.login != 'dependabot[bot]'
@@ -167,25 +200,6 @@ jobs:
             .ci-venv/bin/pip install -q --require-hashes -r _commondevops/scripts/scaffold-requirements.txt
           fi
           .ci-venv/bin/python _commondevops/scripts/check-done-open.py docs/issues.yml
-
-      - name: Guardrails gitlink
-        id: packs_refs
-        if: github.event.pull_request.user.login != 'dependabot[bot]'
-        run: echo "guardrails=$(git rev-parse 'HEAD:docs/guardrails')" >> "${GITHUB_OUTPUT}"
-
-      - name: Clear the guardrails gitlink directory
-        if: github.event.pull_request.user.login != 'dependabot[bot]'
-        run: rm -rf docs/guardrails
-
-      - name: Checkout guardrails at the gitlink
-        if: github.event.pull_request.user.login != 'dependabot[bot]'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: pirlruc/guardrails
-          ref: ${{ steps.packs_refs.outputs.guardrails }}
-          token: ${{ secrets.packs_token }}
-          persist-credentials: false
-          path: docs/guardrails
 
       - name: Language in use has a guardrails pack
         id: packs

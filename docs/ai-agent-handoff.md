@@ -6,7 +6,7 @@
 |-------|-------|
 | **Folder** | `ops/commondevops/` |
 | **Remote** | <https://github.com/pirlruc/commondevops> (public). Image publishes are finished. The owner can set the repo private. Do not change visibility from an agent session. |
-| **Branch** | `main` at **v6.14.0** (`85642000933044afaec717d6b58a741dfe62b226`). Images stay **6.8.0**. Guardrails 1.17.1 and scaffold 1.14.2 stay for the next ops wave. CMN-VERIFY-001 (#354) is open: orphan-report `GH_TOKEN` (T1), `SCAFFOLD_REF` changelog fallback (T2), and `.github/scaffold` + `docs/guardrails` checkout before the issues and `SCAFFOLD_REF` steps (T3, #357). |
+| **Branch** | `feature-ops-wave-4`. Release target **v6.15.0**. Images stay on the published digests until a scan shows fewer posture alerts. Guardrails **1.19.1** (`3d404035e428b60c5f1e942411cfd5058215aa2f`). Scaffold **1.18.0** (`a9a98af5448e5fafdb9965ab3c6677c86f3fdf39`), infra archetype. |
 | **Role** | Reusable GitHub Actions for infra lint, secrets/SAST, supply-chain, Scorecard, OpenTofu, SOPS, release + `ci-lint` / `ci-supply-chain` / `ci-iac` images |
 | **Type** | CI infrastructure |
 
@@ -176,7 +176,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 ## Suggested next work
 
 1. CMN-MCP-001 stays open until semgrep allows mcp 1.30.0. Do not recompile the ci-lint lock past that pin.
-2. CMN-OPS-CI-001 is a reusable for the self-CI stack that nodedevops and rustdevops copy. It is not built yet.
+2. CMN-OPS-CI-001 shipped as `ops-repo-ci.yml`. CMN-IMG-004 stays open until trivy and OpenTofu move. CMN-MCP-001 stays open: semgrep 1.188.0 still pins mcp 1.29.0.
 3. Hub Overviews update on a push to `main` when `docs/docker-hub*.md` changes, and on `workflow_dispatch`. That calls containerdevops `container-hub-description` and does not republish images.
 
 ## Recent history

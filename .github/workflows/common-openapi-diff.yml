@@ -1,0 +1,99 @@
+name: Common OpenAPI Diff (reusable)
+
+# Breaking-change check for an OpenAPI document. Complements common-buf.yml.
+# oasdiff 1.42.0 is a checksum-pinned release archive (CI-039).
+
+on:
+  workflow_call:
+    inputs:
+      spec:
+        description: OpenAPI document path
+        required: false
+        type: string
+        default: fixtures/openapi/petstore.yaml
+      base_ref:
+        description: Git ref of the previous document. Empty uses the pull request base.
+        required: false
+        type: string
+        default: ""
+      scripts_ref:
+        description: Must equal the caller's uses pin (CI-034). Not checked out.
+        required: false
+        type: string
+        default: ""
+      blocking:
+        description: Fail the job on a breaking change
+        required: false
+        type: boolean
+        default: true
+  workflow_dispatch:
+    inputs:
+      spec:
+        type: string
+        default: fixtures/openapi/petstore.yaml
+      base_ref:
+        type: string
+        default: ""
+      scripts_ref:
+        type: string
+        default: ""
+      blocking:
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: openapi-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  breaking:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: ${{ !inputs.blocking }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Require scripts_ref for cross-repo callers (CI-034)
+        env:
+          SCRIPTS_REF: ${{ inputs.scripts_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          if [ "${REPO}" != "pirlruc/commondevops" ] && [ -z "${SCRIPTS_REF}" ]; then
+            echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
+            exit 1
+          fi
+
+      - name: oasdiff breaking
+        env:
+          SPEC: ${{ inputs.spec }}
+          BASE_REF: ${{ inputs.base_ref }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -eu
+          if [ ! -f "${SPEC}" ]; then
+            echo "note: ${SPEC} is missing; nothing to check"
+            exit 0
+          fi
+          base="${BASE_REF}"
+          if [ -z "${base}" ]; then
+            base="${PR_BASE}"
+          fi
+          if [ -z "${base}" ]; then
+            echo "note: no base ref; treating the document as new"
+            exit 0
+          fi
+          mkdir -p .openapi-base
+          if git cat-file -e "${base}:${SPEC}" 2>/dev/null; then
+            git show "${base}:${SPEC}" > .openapi-base/previous.yaml
+            bash scripts/openapi-diff.sh .openapi-base/previous.yaml "${SPEC}"
+          else
+            echo "note: ${SPEC} is new at ${base}"
+          fi

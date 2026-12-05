@@ -1,7 +1,7 @@
 ---
 name: python-quality-gates
-description: 'Prove PY-* quality gates still hold before finishing Python edits. Use when editing files that match: **/*.py.'
-paths: '**/*.py'
+description: 'Prove PY-* quality gates still hold before finishing Python edits. Use when editing files that match: **/*.py,!**/build/**,!**/.venv/**.'
+paths: '**/*.py,!**/build/**,!**/.venv/**'
 disable-model-invocation: true
 ---
 

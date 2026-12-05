@@ -2486,13 +2486,13 @@ milestones:
         - CI-031
 
     - id: CMN-LEAN-001
-      status: open
+      status: done
       title: Decide where a Lean image and axiom audit live
       decision: >-
         In the context of a Lean proof, facing no image that runs lake build
-        and an axiom audit, we decided this epic chooses the repository,
-        to achieve one pinned toolchain, accepting that a new repository
-        needs a separate approval.
+        and an axiom audit, we decided the image does not live in
+        commondevops, to achieve a language-neutral reusable set, accepting
+        that a dedicated repository needs a separate approval.
       overview:
         problem: >-
           The Lean pack requires a build and an axiom audit. No reusable
@@ -2509,7 +2509,7 @@ milestones:
         - LEAN-PROOF-002
       tasks:
         - id: CMN-LEAN-001-T1
-          status: open
+          status: done
           title: Record the repository decision
           instructions:
             files:
@@ -2520,7 +2520,7 @@ milestones:
             - LEAN-BUILD-001
 
     - id: CMN-VERIFY-001
-      status: open
+      status: done
       title: Let a release commit pass scaffold verification
       decision: >-
         In the context of common-scaffold-verify, facing an orphan report
@@ -2550,7 +2550,7 @@ milestones:
         - The issues-sync and SCAFFOLD_REF steps run after .github/scaffold and docs/guardrails are checked out
       tasks:
         - id: CMN-VERIFY-001-T1
-          status: open
+          status: done
           title: Pass a token to the orphan report
           instructions:
             files:
@@ -2558,7 +2558,7 @@ milestones:
           verification:
             - The issues-sync validate-only step sets GH_TOKEN
         - id: CMN-VERIFY-001-T2
-          status: open
+          status: done
           title: Accept the changelog version as the scaffold fallback
           instructions:
             files:
@@ -2566,7 +2566,7 @@ milestones:
           verification:
             - The check reads the top changelog heading
         - id: CMN-VERIFY-001-T3
-          status: open
+          status: done
           title: Run the issues and SCAFFOLD_REF steps after .github/scaffold and docs/guardrails are checked out
           instructions:
             files:
@@ -2574,3 +2574,108 @@ milestones:
           verification:
             - The issues-sync and SCAFFOLD_REF steps run after .github/scaffold and docs/guardrails are checked out
             - A consumer log prints manifest ok, not skipping --validate-only
+
+    - id: CMN-GATE-001
+      status: done
+      title: Extend the suppression diff to scanner ignores
+      decision: >-
+        In the context of a pull request, facing ignore-file lines and
+        tool-specific inline ignores the diff check did not see, we decided
+        to extend the existing checker, to achieve one gate, accepting that
+        a cited deviation still allows the line.
+      overview:
+        problem: hadolint, trivy, grype, kics, and similar ignores were invisible to the diff check.
+        goal: An added ignore without a deviation citation fails.
+      acceptance_criteria:
+        - An added .trivyignore line without a citation fails
+        - The reusable workflow name stays common-suppression-diff.yml
+      guardrail_refs:
+        - CI-067
+      tasks:
+        - id: CMN-GATE-001-T1
+          status: done
+          title: Add the markers and ignore-file lines
+          instructions:
+            files:
+              - scripts/check_suppressions.py
+          verification:
+            - pytest scripts/test_check_suppressions.py --cov-fail-under=95
+
+    - id: CMN-IOS-001
+      status: done
+      title: Add an opt-in macOS Xcode workflow
+      decision: >-
+        In the context of a repository with no local Mac, facing a Swift
+        workflow that only runs Package.swift on Linux, we decided an opt-in
+        macos-15 xcodebuild workflow with checksum-pinned tools, to achieve
+        a simulator build, accepting that it runs only when the caller asks.
+      overview:
+        problem: common-swift.yml does not build an Xcode project.
+        goal: common-ios-xcode.yml builds with xcodebuild and can run SwiftLint, SwiftFormat, and Maestro.
+      acceptance_criteria:
+        - The job runs on macos-15
+        - Tool archives are fetched with a checksum
+        - The self-test fixture is a Swift package for iOS
+      tasks:
+        - id: CMN-IOS-001-T1
+          status: done
+          title: Add the workflow and the fixture
+          instructions:
+            files:
+              - .github/workflows/common-ios-xcode.yml
+              - fixtures/ios
+          verification:
+            - actionlint .github/workflows/common-ios-xcode.yml
+
+    - id: CMN-SPEC-001
+      status: done
+      title: Check committed TLA+ models and OpenAPI diffs
+      decision: >-
+        In the context of a committed state machine or an HTTP contract,
+        facing no TLC run and no breaking-change check, we decided reusable
+        workflows with pinned tools, to achieve a failing model and a failing
+        contract change, accepting that an empty tree succeeds.
+      overview:
+        problem: A committed TLA+ model and an OpenAPI document had no CI check.
+        goal: TLC runs on specs with a config, and oasdiff fails a breaking change.
+      acceptance_criteria:
+        - TLC uses tla2tools 1.7.4 and a digest-pinned JRE
+        - oasdiff 1.42.0 is checksum-pinned
+        - A removed API path fails the fixture
+      guardrail_refs:
+        - CI-068
+      tasks:
+        - id: CMN-SPEC-001-T1
+          status: done
+          title: Add the TLA and OpenAPI workflows
+          instructions:
+            files:
+              - .github/workflows/common-tla-verify.yml
+              - .github/workflows/common-openapi-diff.yml
+          verification:
+            - bash scripts/run-tlc.sh fixtures/tla
+            - bash scripts/openapi-diff.sh fixtures/openapi/petstore.yaml fixtures/openapi/petstore-breaking.yaml
+
+    - id: CMN-SCOPE-001
+      status: done
+      title: Advise when a diff leaves the linked task
+      decision: >-
+        In the context of a pull request, facing a diff that can leave the
+        linked task, we decided an advisory job that never fails, to achieve
+        a visible list, accepting that the job does not block the merge.
+      overview:
+        problem: Nothing compared the diff with the task text.
+        goal: The job summary lists paths the task text does not name.
+      acceptance_criteria:
+        - The job requests contents read and does not call the issues API
+        - The process exits 0 when a path is outside the scope
+      tasks:
+        - id: CMN-SCOPE-001-T1
+          status: done
+          title: Add the advisory script and workflow
+          instructions:
+            files:
+              - scripts/scope-audit.py
+              - .github/workflows/common-scope-audit.yml
+          verification:
+            - python3 scripts/scope-audit.py --self-test

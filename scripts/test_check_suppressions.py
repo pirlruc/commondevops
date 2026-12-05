@@ -107,6 +107,19 @@ def test_markers_by_language() -> None:
         "x.js": j("it.", "skip()"),
         "y.cpp": j("cat", "ch (const std::exception&) {}"),
         "z.py": j("cat", "ch () {}"),
+        "aa.Dockerfile": j("# hadolint ", "ignore=DL3008"),
+        "ab.Dockerfile": j("# kics-scan ", "disable=healthcheck"),
+        "ac.py": j("# ", "no", "sec"),
+        "ad.py": j("# ", "no", "semgrep"),
+        "ae.toml": j("# gitleaks: ", "allow"),
+        "af.kt": j("@", "SuppressLint", '("SdCardPath")'),
+        "ag.java": j("@", "SuppressWarnings", '("unchecked")'),
+        "ah.swift": j("// swiftformat: ", "disable wrap"),
+        "ai.tf": j("# checkov: ", "skip=CKV_AWS_1"),
+        "aj.Dockerfile": j("# trivy: ", "ignore CVE-1"),
+        ".trivyignore": "CVE-2026-1",
+        ".hadolint.yaml": "  - DL3008",
+        ".grype.yaml": "  - vulnerability: CVE-1",
     }
     for path, line in samples.items():
         assert sup.marker_labels(path, line), path

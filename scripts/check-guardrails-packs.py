@@ -2,7 +2,7 @@
 """Fail when a language in the tree has no docs/guardrails pack (GS-PACK-001).
 
 Vendored from github-scaffold scripts/check-guardrails-packs.py at scaffold
-1.12.0. The scaffold pin is private and GUARDRAILS_READ_TOKEN cannot read it.
+1.18.0. The workflow also checks out that pin before it runs the copy there.
 """
 
 from __future__ import annotations
@@ -35,17 +35,28 @@ _RULES: tuple[tuple[str, str], ...] = (
     ("*.kt", "kotlin"),
     ("build.gradle", "kotlin"),
     ("build.gradle.kts", "kotlin"),
+    ("AndroidManifest.xml", "android"),
     ("*.java", "java"),
     ("*.swift", "swift"),
     ("Package.swift", "swift"),
     ("Dockerfile", "docker"),
     ("Dockerfile.*", "docker"),
     ("*.tf", "opentofu"),
+    ("*.tofu", "opentofu"),
     ("*.proto", "protobuf"),
     ("ansible.cfg", "ansible"),
     ("go.mod", "go"),
     ("Cargo.toml", "rust"),
     ("package.json", "node"),
+    ("*.lean", "lean"),
+    ("lakefile.lean", "lean"),
+    ("lakefile.toml", "lean"),
+    ("lean-toolchain", "lean"),
+    ("*.mlx", "matlab"),
+    ("*.mlapp", "matlab"),
+    ("*.slx", "matlab"),
+    # *.m is not a MATLAB signal. Objective-C uses the same suffix.
+    # *.tla has no pack. A committed model is CI-068 (GR-SPEC-001).
 )
 
 
@@ -95,7 +106,10 @@ def main(argv: list[str] | None = None) -> int:
     missing = missing_packs(args.root.resolve())
     if missing:
         joined = ", ".join(missing)
-        print(f"error: language in use has no docs/guardrails pack: {joined}", file=sys.stderr)
+        print(
+            f"error: language in use has no docs/guardrails pack: {joined}",
+            file=sys.stderr,
+        )
         return 1
     print("guardrails packs ok")
     return 0
@@ -106,22 +120,49 @@ def _write(path: Path, text: str = "x\n") -> None:
     path.write_text(text, encoding="utf-8")
 
 
+def _expect(root: Path, names: list[str], detail: str) -> bool:
+    """True when missing_packs(root) equals names."""
+    found = missing_packs(root)
+    if found == names:
+        return True
+    print(f"error: {detail}: got {found}, want {names}", file=sys.stderr)
+    return False
+
+
 def _self_test() -> int:
     """A language with no pack fails. A covered language and an empty tree pass."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         _write(root / "src" / "a.cpp")
-        if missing_packs(root) != ["cpp"]:
-            print("error: missing cpp pack was not reported", file=sys.stderr)
+        if not _expect(root, ["cpp"], "missing cpp pack"):
             return 1
         _write(root / "docs" / "guardrails" / "cpp" / "guardrails.md", "# C++\n")
-        if missing_packs(root):
-            print("error: present cpp pack was reported missing", file=sys.stderr)
+        if not _expect(root, [], "present cpp pack"):
+            return 1
+        _write(root / "Proof.lean")
+        _write(root / "lakefile.toml")
+        _write(root / "lean-toolchain", "leanprover/lean4:v4.16.0\n")
+        if not _expect(root, ["lean"], "missing lean pack"):
+            return 1
+        _write(root / "docs" / "guardrails" / "lean" / "guardrails.md", "# Lean\n")
+        _write(root / "model.mlx")
+        _write(root / "app.mlapp")
+        _write(root / "plant.slx")
+        if not _expect(root, ["matlab"], "missing matlab pack"):
+            return 1
+        _write(root / "docs" / "guardrails" / "matlab" / "guardrails.md", "# MATLAB\n")
+        _write(root / "stack.tofu")
+        if not _expect(root, ["opentofu"], "missing opentofu pack"):
+            return 1
+        _write(
+            root / "docs" / "guardrails" / "opentofu" / "guardrails.md", "# OpenTofu\n"
+        )
+        _write(root / "specs" / "Clock.tla")
+        if not _expect(root, [], "a TLA+ model must not require a pack"):
             return 1
         empty = root / "empty"
         empty.mkdir()
-        if missing_packs(empty):
-            print("error: a tree with no language failed", file=sys.stderr)
+        if not _expect(empty, [], "a tree with no language"):
             return 1
     print("guardrails pack self-test ok")
     return 0

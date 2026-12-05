@@ -1,7 +1,7 @@
 ---
 name: opentofu-iac
-description: 'OpenTofu and HCL changes. Use when editing files that match: **/*.tf,**/*.tfvars,**/*.hcl.'
-paths: '**/*.tf,**/*.tfvars,**/*.hcl'
+description: 'OpenTofu and HCL changes. Use when editing files that match: **/*.tf,**/*.tfvars,**/*.hcl,**/*.tofu,**/*.tftest.hcl.'
+paths: '**/*.tf,**/*.tfvars,**/*.hcl,**/*.tofu,**/*.tftest.hcl'
 disable-model-invocation: true
 ---
 
@@ -19,4 +19,5 @@ DOCKER-LINT-002.
 3. Commit `.terraform.lock.hcl` (TOFU-BUILD-001).
 4. State is encrypted. No secret literals in HCL (TOFU-SEC-001, TOFU-SEC-002).
 5. Stateful resources set `prevent_destroy` (TOFU-SEC-003).
-6. A pull request carries a plan. CI does not apply (TOFU-TEST-001).
+6. A pull request carries a saved plan (`tofu plan -out`). CI does not apply (TOFU-TEST-001).
+7. A rename uses a `moved` block (TOFU-TEST-004).

@@ -1,7 +1,7 @@
 ---
 name: kotlin-quality-gates
-description: 'Prove KT-* quality gates still hold before finishing Kotlin edits. Use when editing files that match: **/*.{kt,kts}.'
-paths: '**/*.{kt,kts}'
+description: 'Prove KT-* quality gates still hold before finishing Kotlin edits. Use when editing files that match: **/*.{kt,kts},!**/build/**.'
+paths: '**/*.{kt,kts},!**/build/**'
 disable-model-invocation: true
 ---
 

@@ -56,7 +56,7 @@ concurrency:
   group: >-
     ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Swift (reusable)'
         && format('dispatch-{0}-{1}', github.workflow, github.ref)
-        || format('call-swift-{0}', github.run_id) }}
+        || format('call-swift-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Swift (reusable)' }}
 
 jobs:

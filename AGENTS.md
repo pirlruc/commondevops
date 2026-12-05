@@ -22,14 +22,49 @@ the same text. Other agents apply a skill when its description matches.
 - [release-publish](.agents/skills/release-publish/SKILL.md)
 - [android-quality-gates](.agents/skills/android-quality-gates/SKILL.md)
 - [ansible-roles](.agents/skills/ansible-roles/SKILL.md)
+- [compose-ui](.agents/skills/compose-ui/SKILL.md)
 - [cpp-quality-gates](.agents/skills/cpp-quality-gates/SKILL.md)
+- [java-quality-gates](.agents/skills/java-quality-gates/SKILL.md)
+- [jni-native](.agents/skills/jni-native/SKILL.md)
 - [kotlin-quality-gates](.agents/skills/kotlin-quality-gates/SKILL.md)
+- [lean-proofs](.agents/skills/lean-proofs/SKILL.md)
+- [mcp-quality-gates](.agents/skills/mcp-quality-gates/SKILL.md)
 - [node-quality-gates](.agents/skills/node-quality-gates/SKILL.md)
 - [opentofu-iac](.agents/skills/opentofu-iac/SKILL.md)
+- [protobuf-quality-gates](.agents/skills/protobuf-quality-gates/SKILL.md)
 - [rust-quality-gates](.agents/skills/rust-quality-gates/SKILL.md)
+- [shell-quality-gates](.agents/skills/shell-quality-gates/SKILL.md)
 - [sops-secrets](.agents/skills/sops-secrets/SKILL.md)
+- [swift-ios-remote](.agents/skills/swift-ios-remote/SKILL.md)
+- [workflow-authoring](.agents/skills/workflow-authoring/SKILL.md)
+
+Hand-authored workflow skills in `.cursor/skills/`:
+- [show-me-your-work](.cursor/skills/show-me-your-work/SKILL.md)
+- [verified-delivery](.cursor/skills/verified-delivery/SKILL.md)
+- [verify-iac](.cursor/skills/verify-iac/SKILL.md)
+
+## Subagent roles
+
+Roles in `.cursor/agents/`. Each ships `model: inherit`. A consumer overrides it in `.cursor/agent-models.yml`.
+
+- `architect`
+- `architect-critical`
+- `escalation`
+- `infra-engineer`
+- `verifier`
 
 ## Always-on rules
+
+# Execution discipline
+
+1. Change one repository. A sibling checkout stays read-only unless the task names it.
+2. Delegate to the matching `.cursor/agents/` role. A high-blast-radius trigger (FFI or memory layout, a Lean spec, an infrastructure state migration, a public API or ABI, concurrency, auth) goes to `architect-critical`. Other design goes to `architect`, which hands off on the first trigger.
+3. C, C++, CMake, Rust, Lean, and JNI native code go to `systems-cv-engineer`. Screens, themes, SwiftUI views, CSS, and TSX go to `ui-designer`. Other Python, Kotlin, TypeScript, and Swift go to `app-engineer`. OpenTofu, Ansible, Dockerfiles, shell, and workflows go to `infra-engineer`.
+4. Plan, then delegate, then implement, then verify. Work is not done until `verifier` has passed real checks and the output is pasted.
+5. Do not silence a failure. A new suppression, a skipped test, `sorry`, an empty catch, or a lowered gate does not pass. A cited deviation is the only exception (CI-067).
+6. After two failed attempts at the same error, delegate the diagnosis to `escalation`, or stop and name the parent model to switch to. A rule file cannot change that model.
+
+---
 
 # Agent workflow guardrails
 
@@ -232,6 +267,10 @@ build-host/       # host-native
 
 A consumer runs host PATH plus a project-local virtualenv first and fills the remaining gaps in Docker via `scripts/check-ci-docker.sh`, with a per-tool host-versus-Docker table. Mirror that structure when adding container runners to a repo.
 
+## Local CI before push
+
+GitHub Actions is the merge gate, not the first place a change is tested. Run the repository local parity script (`scripts/check-ci-local.sh` or `common/scripts/check-ci-local.sh`) and fix failures before `git push`. Docker runs only the tools that script queues. Push one pull request when the local run is green.
+
 ## Related
 
 - Approval gates for system installs: [agent-workflow.mdc](.cursor/rules/agent-workflow.mdc)
@@ -239,23 +278,9 @@ A consumer runs host PATH plus a project-local virtualenv first and fills the re
 
 ---
 
-# Local CI before push
-
-GitHub Actions is the merge gate, not the first place a change is tested. Run the repository's local parity script and fix failures on the machine before `git push`.
-
-## Order
-
-1. The repo's host-first script, usually `scripts/check-ci-local.sh` or `common/scripts/check-ci-local.sh`. See [build-test-environments.mdc](.cursor/rules/build-test-environments.mdc).
-2. Docker only for the tools that script queues. Do not install those tools on the system OS.
-3. Push one pull request per repo when the local run is green. Do not push to watch a workflow fail and then push again.
-
-A workflow that only runs on GitHub (a private registry login, a release publish) still gets a local stand-in where the repo has one: `docker build`, the image's structure test, and the scanner image.
-
----
-
 # Public docs hygiene
 
-README, Docker Hub Overview, GitHub Packages description, and GitHub Release notes are for someone using the repository or the image. Cite [DOC-PUB-001](https://github.com/pirlruc/guardrails/blob/1.17.0/markdown/guardrails.md).
+README, Docker Hub Overview, GitHub Packages description, and GitHub Release notes are for someone using the repository or the image. Cite [DOC-PUB-001](https://github.com/pirlruc/guardrails/blob/1.19.1/markdown/guardrails.md).
 
 ## Write
 
@@ -372,7 +397,7 @@ issue text by hand.
 
 Field definitions: [guardrails deviation rule](https://github.com/pirlruc/guardrails#deviation-rule).
 Process and approval flow:
-[guardrail-compliance.md](https://github.com/pirlruc/methodologies/blob/1.12.1/github-issue-adr/docs/process/guardrail-compliance.md).
+[guardrail-compliance.md](https://github.com/pirlruc/methodologies/blob/1.15.0/github-issue-adr/docs/process/guardrail-compliance.md).
 
 ## Related
 
@@ -383,7 +408,7 @@ Process and approval flow:
 
 # github-issue-adr methodology
 
-[github-issue-adr](https://github.com/pirlruc/methodologies/tree/1.12.1/github-issue-adr) is the methodology for every
+[github-issue-adr](https://github.com/pirlruc/methodologies/tree/1.15.0/github-issue-adr) is the methodology for every
 repo carrying this scaffold. Do not introduce a second decision-record format alongside it.
 
 ## Core model
@@ -483,5 +508,13 @@ Keep these sections, in order, across every repo that carries the file:
 - Issue methodology: [github-issue-adr](https://github.com/pirlruc/github-scaffold/blob/main/.cursor/rules/github-issue-adr.mdc)
 - Approval gates: [agent-workflow](https://github.com/pirlruc/github-scaffold/blob/main/.cursor/rules/agent-workflow.mdc)
 - Handoff hygiene: [ai-agent-handoff](https://github.com/pirlruc/github-scaffold/blob/main/.cursor/rules/ai-agent-handoff.mdc)
+
+---
+
+# Infra archetype
+
+This file is seeded once and then owned by the repository. The scaffold does not overwrite it.
+
+A rename uses a `moved` block (TOFU-TEST-004). A play is reviewed with `--check --diff` before it mutates (ANSIBLE-TEST-003).
 
 ---

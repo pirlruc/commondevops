@@ -171,6 +171,83 @@ jobs:
           fi
           echo "Security aggregate passed."
 
+  tla:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/common-tla-verify.yml
+    with:
+      specs_dir: fixtures/tla
+      scripts_ref: ${{ github.sha }}
+
+  openapi:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/common-openapi-diff.yml
+    with:
+      spec: fixtures/openapi/petstore.yaml
+      scripts_ref: ${{ github.sha }}
+
+  scope:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/common-scope-audit.yml
+    with:
+      scripts_ref: ${{ github.sha }}
+
+  ios-gate:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.filter.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Run the iOS fixture only when it changed
+        id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -eu
+          if [ "${EVENT}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          if [ "${EVENT}" != "pull_request" ]; then
+            echo "run=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          if git diff --name-only "${BASE}"...HEAD | grep -Eq 'common-ios-xcode.yml|fixtures/ios/'; then
+            echo "run=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "run=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+  ios:
+    needs: ios-gate
+    if: needs.ios-gate.outputs.run == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/common-ios-xcode.yml
+    with:
+      working_directory: fixtures/ios
+      scheme: IosFixture
+      scripts_ref: ${{ github.sha }}
+
+  codeql:
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/common-codeql.yml
+    with:
+      languages: actions
+
   lint-dependabot:
     # Token-free merge signal (CI-024). No Actions secrets and no submodules.
     if: github.event.pull_request.user.login == 'dependabot[bot]'

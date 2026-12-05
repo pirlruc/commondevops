@@ -1,0 +1,68 @@
+name: Common TLA Verify (reusable)
+
+# CI-068. TLC on every specs/*.tla that has a sibling .cfg.
+# A tree with no model succeeds so a caller can keep the job.
+
+on:
+  workflow_call:
+    inputs:
+      specs_dir:
+        description: Directory of .tla models
+        required: false
+        type: string
+        default: specs
+      scripts_ref:
+        description: Must equal the caller's uses pin (CI-034). Not checked out.
+        required: false
+        type: string
+        default: ""
+      blocking:
+        description: Fail the job when TLC fails
+        required: false
+        type: boolean
+        default: true
+  workflow_dispatch:
+    inputs:
+      specs_dir:
+        type: string
+        default: fixtures/tla
+      scripts_ref:
+        type: string
+        default: ""
+      blocking:
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: tla-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tlc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    continue-on-error: ${{ !inputs.blocking }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Require scripts_ref for cross-repo callers (CI-034)
+        env:
+          SCRIPTS_REF: ${{ inputs.scripts_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          if [ "${REPO}" != "pirlruc/commondevops" ] && [ -z "${SCRIPTS_REF}" ]; then
+            echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
+            exit 1
+          fi
+
+      - name: TLC
+        env:
+          SPECS: ${{ inputs.specs_dir }}
+        run: bash scripts/run-tlc.sh "${SPECS}"

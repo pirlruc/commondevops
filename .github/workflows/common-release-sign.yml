@@ -97,7 +97,7 @@ concurrency:
   group: >-
     ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Release Sign (reusable)'
         && format('dispatch-{0}-{1}', github.workflow, github.ref)
-        || format('call-release-sign-{0}', github.run_id) }}
+        || format('call-release-sign-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Release Sign (reusable)' }}
 
 

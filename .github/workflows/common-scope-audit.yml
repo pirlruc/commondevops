@@ -1,0 +1,72 @@
+name: Common Scope Audit (reusable)
+
+# Advisory. Lists changed paths the linked task text does not name.
+# The job does not fail.
+
+on:
+  workflow_call:
+    inputs:
+      base_ref:
+        description: Git ref to diff against. Empty uses the pull request base.
+        required: false
+        type: string
+        default: ""
+      scripts_ref:
+        description: Must equal the caller's uses pin (CI-034). Not checked out.
+        required: false
+        type: string
+        default: ""
+  workflow_dispatch:
+    inputs:
+      base_ref:
+        type: string
+        default: ""
+      scripts_ref:
+        type: string
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: scope-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Require scripts_ref for cross-repo callers (CI-034)
+        env:
+          SCRIPTS_REF: ${{ inputs.scripts_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          if [ "${REPO}" != "pirlruc/commondevops" ] && [ -z "${SCRIPTS_REF}" ]; then
+            echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
+            exit 1
+          fi
+
+      - name: Scope audit
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+          BASE_REF: ${{ inputs.base_ref }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -eu
+          base="${BASE_REF}"
+          if [ -z "${base}" ]; then
+            base="${PR_BASE}"
+          fi
+          if [ -z "${base}" ]; then
+            base="HEAD~1"
+          fi
+          python3 scripts/scope-audit.py --title "${TITLE}" --body "${BODY}" --base "${base}"

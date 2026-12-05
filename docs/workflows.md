@@ -37,6 +37,10 @@ or the reusable job fails at startup with no useful callee message.
 | `common-pins-verify.yml` | `contents: read` |
 | `common-buf.yml` | `contents: read` |
 | `common-swift.yml` | `contents: read` |
+| `common-ios-xcode.yml` | `contents: read` |
+| `common-tla-verify.yml` | `contents: read` |
+| `common-openapi-diff.yml` | `contents: read` |
+| `common-scope-audit.yml` | `contents: read` |
 | `common-dco.yml` | `contents: read` |
 | `common-suppression-diff.yml` | `contents: read` |
 | `common-codeql.yml` | `contents: read`, `actions: read`, `security-events: write` |
@@ -423,6 +427,30 @@ Runs `swift test` in digest-pinned `swift:6.1` on `ubuntu-24.04`.
 `macos: true` adds a `macos-15` job. The default is false.
 A tree with no `Package.swift` succeeds. `blocking` defaults to true.
 Cross-repo callers pass `scripts_ref` equal to the `uses:` pin.
+An Xcode project uses `common-ios-xcode.yml` instead.
+
+## `common-ios-xcode.yml`
+
+Opt-in `macos-15` job. It runs `xcodebuild` for an `.xcodeproj`, an
+`.xcworkspace`, or a Swift package. `run_swiftlint`, `run_swiftformat`,
+and `run_maestro` default to false. Those tools are checksum-pinned
+release archives. A caller that does not set them does not download them.
+
+## `common-tla-verify.yml`
+
+Runs TLC on each `specs/*.tla` that has a sibling `.cfg`. The jar is
+tla2tools 1.7.4 and the JRE image is digest-pinned. A directory with no
+model succeeds.
+
+## `common-openapi-diff.yml`
+
+Compares an OpenAPI document with the same path at the pull request base
+using oasdiff 1.42.0. A breaking change fails. A missing document succeeds.
+
+## `common-scope-audit.yml`
+
+Reads task ids from the pull request title and body and lists changed
+paths that `docs/issues.yml` does not name. The job always succeeds.
 
 ## `common-required-jobs.yml`
 
@@ -435,7 +463,9 @@ itself. `runs_on` defaults to `ubuntu-24.04`. No checkout and no token.
 
 Checks out the caller with full history and runs
 `scripts/check_suppressions.py`. An added suppression marker is allowed
-only when the line cites `deviation: <ID>` and that entry has `epic`,
+only when the line cites `deviation: <ID>` and that entry has `epic`.
+Added lines in `.trivyignore`, `.trivyignore.yaml`, `.grype.yaml`, and
+`.hadolint.yaml` are the same kind of suppression. The entry has `epic`,
 `approved_by`, and a `review` date inside `lint_exception_max_days`.
 Lowering a numeric gate in `profile.thresholds.yml`, or adding a deviation
 without `epic` and `approved_by`, fails the job. A test file that drops

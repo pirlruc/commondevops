@@ -8,4 +8,6 @@ htmlcov/
 .ruff_cache/
 .pytest_cache/
 .ci-venv/
+.tla/
+.oasdiff/
 scripts/markdownlint/node_modules/

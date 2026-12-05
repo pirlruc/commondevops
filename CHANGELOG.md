@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.15.0] - 2026-12-05
+
+### Added
+
+- `common-ios-xcode.yml` builds on macos-15. SwiftLint, SwiftFormat, and Maestro are checksum-pinned. `common-swift.yml` stays the Linux package gate (CMN-IOS-001).
+- `common-tla-verify.yml` runs TLC on a committed model with tla2tools 1.7.4 and a digest-pinned JRE (CMN-SPEC-001, CI-068).
+- `common-openapi-diff.yml` fails a breaking OpenAPI change with checksum-pinned oasdiff 1.42.0 (CMN-SPEC-001).
+- `common-scope-audit.yml` lists changed paths the linked task does not name. It does not fail the job (CMN-SCOPE-001).
+- The suppression diff also flags scanner ignore files and tool-specific inline ignores (CMN-GATE-001, CI-067).
+- Self-CI runs CodeQL for GitHub Actions.
+
+### Changed
+
+- `docs/guardrails` is 1.19.1 and `.github/scaffold` is 1.18.0. Sync records the infra archetype.
+- Reusable concurrency groups no longer include `github.run_id` (CI-058).
+- `common-scaffold-verify` checks out the scaffold and guardrails pins before the manifest and `SCAFFOLD_REF` steps, passes `GH_TOKEN` to the orphan report, and accepts a changelog version newer than the newest tag (CMN-VERIFY-001).
+- Scheduled minutes moved by one so the committing user is the schedule actor.
+
 ## [6.14.0] - 2026-12-04
 
 ### Added

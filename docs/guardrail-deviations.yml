@@ -16,12 +16,15 @@
 
 deviations:
   - id: DOCKER-SEC-001
+    key: semgrep_dependency_pin
     epic: CMN-MCP-001
     why: >-
-      ci-lint installs semgrep, and semgrep 1.185.0 requires mcp==1.29.0.
-      CVE-2026-115563 is fixed in mcp 1.30.0. docker/ci-lint/.trivyignore.yaml
-      ignores that id without a path, because Trivy reports it as package
-      metadata. .grype.yaml ignores GHSA-qx49-fqc8-xw99. The fail level
-      stays high. Review when semgrep allows mcp>=1.30.0.
+      ci-lint installs semgrep. semgrep 1.188.0 still requires mcp==1.29.0,
+      opentelemetry-api~=1.45.2, and wcmatch~=8.3. CVE-2026-115563 is fixed
+      in mcp 1.30.0. docker/ci-lint/.trivyignore.yaml ignores that id without
+      a path, because Trivy reports it as package metadata. .grype.yaml
+      ignores GHSA-qx49-fqc8-xw99. The fail level stays high. Review when
+      semgrep allows mcp>=1.30.0 and the other two pins move.
     owner: pirlruc
+    approved_by: pirlruc
     review: 2027-02-23
