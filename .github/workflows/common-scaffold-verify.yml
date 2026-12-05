@@ -52,7 +52,7 @@ concurrency:
   group: >-
     ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Scaffold Verify (reusable)'
         && format('dispatch-{0}-{1}', github.workflow, github.ref)
-        || format('call-scaffold-{0}', github.ref) }}
+        || format('call-scaffold-{0}-{1}', github.workflow, github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Scaffold Verify (reusable)' }}
 
 
@@ -117,6 +117,7 @@ jobs:
           path: docs/guardrails
 
       - name: Checkout .github/scaffold at the gitlink
+        id: scaffold_checkout
         if: github.event.pull_request.user.login != 'dependabot[bot]' && steps.gitlinks.outputs.scaffold != ''
         continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -126,6 +127,15 @@ jobs:
           token: ${{ secrets.packs_token || github.token }}
           persist-credentials: false
           path: .github/scaffold
+
+      - name: Warn when the scaffold checkout is missing
+        if: steps.scaffold_checkout.outcome == 'failure'
+        run: |
+          echo "::warning::The private github-scaffold checkout failed. issues-sync and the SCAFFOLD_REF step skip. packs_token reads guardrails and does not read github-scaffold."
+          {
+            echo "### Scaffold checkout"
+            echo "The private github-scaffold tree was not checked out, so issues-sync and the SCAFFOLD_REF step skip."
+          } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: issues-sync --validate-only
         id: issues

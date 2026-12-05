@@ -2306,7 +2306,7 @@ milestones:
         - CI-047
 
   - name: Caller checks
-    status: open
+    status: done
     epics:
     - id: CMN-DCO-001
       status: done
@@ -2679,3 +2679,118 @@ milestones:
               - .github/workflows/common-scope-audit.yml
           verification:
             - python3 scripts/scope-audit.py --self-test
+
+  - name: Wave 5
+    status: done
+    epics:
+      - id: CMN-CONC-001
+        status: done
+        title: Keep a reusable concurrency group scoped to the caller
+        decision: >-
+          In the context of a reusable workflow, facing a group that omitted
+          the caller, we decided the call-side group names the caller workflow
+          and the ref, to achieve isolation between runs, accepting a longer
+          group key.
+        overview:
+          problem: A pull request run could cancel the default-branch run of the same reusable.
+          goal: The call-side group contains the caller workflow and the ref.
+        acceptance_criteria:
+          - scripts/check_concurrency_groups.py fails a reusable group that omits either value
+          - No reusable group contains github.run_id
+        guardrail_refs:
+          - CI-058
+        tasks:
+          - id: CMN-CONC-001-T1
+            status: done
+            title: Scope the call-side groups and lint them
+            instructions:
+              files:
+                - .github/workflows/
+                - scripts/check_concurrency_groups.py
+            verification:
+              - python3 scripts/check_concurrency_groups.py .github/workflows
+            guardrail_refs:
+              - CI-058
+      - id: CMN-IGNORE-002
+        status: done
+        title: Keep scanner ignores inside the thirty day horizon
+        decision: >-
+          In the context of an image scan ignore, facing a review date past
+          vuln_ignore_max_days, we decided a CI check of the date, to achieve
+          a horizon that cannot drift, accepting a monthly re-triage.
+        overview:
+          problem: Ignore files expired months after the org window.
+          goal: CI fails an expired or too-distant ignore.
+        acceptance_criteria:
+          - A Trivy expired_at and a grype review date fail outside the window
+          - An unscoped Trivy id cites a deviation
+        guardrail_refs:
+          - DOCKER-SEC-001
+          - CI-067
+        tasks:
+          - id: CMN-IGNORE-002-T1
+            status: done
+            title: Add the horizon check and shorten the open ignores
+            instructions:
+              files:
+                - scripts/check_ignore_horizon.py
+                - docker/ci-lint/.trivyignore.yaml
+                - .grype.yaml
+            verification:
+              - python3 scripts/check_ignore_horizon.py .
+            guardrail_refs:
+              - DOCKER-SEC-001
+      - id: CMN-SECAGG-001
+        status: done
+        title: Share the security aggregate
+        decision: >-
+          In the context of a security workflow, facing a copied result loop,
+          we decided one reusable, to achieve one failure rule, accepting a
+          JSON input of needs.
+        overview:
+          problem: Each security workflow copied the same result loop.
+          goal: Callers pass toJSON(needs) to one reusable.
+        acceptance_criteria:
+          - common-security-aggregate.yml fails a result other than success or skipped
+          - advisory_jobs does not fail the job
+        guardrail_refs:
+          - CI-044
+        tasks:
+          - id: CMN-SECAGG-001-T1
+            status: done
+            title: Add the aggregate reusable and call it from self-CI
+            instructions:
+              files:
+                - .github/workflows/common-security-aggregate.yml
+                - .github/workflows/devops-ci.yml
+            verification:
+              - actionlint .github/workflows/common-security-aggregate.yml
+            guardrail_refs:
+              - CI-044
+      - id: CMN-SELFCI-001
+        status: done
+        title: Compose self-CI from the ops reusable
+        decision: >-
+          In the context of this repository's self-CI, facing a copied stack,
+          we decided to call ops-repo-ci, to achieve one definition of the
+          shared jobs, accepting extra jobs beside it.
+        overview:
+          problem: devops-ci repeated the jobs ops-repo-ci already runs.
+          goal: Self-CI calls the reusable and keeps only the extra jobs.
+        acceptance_criteria:
+          - devops-ci calls ops-repo-ci
+          - Threshold drift, the suppression diff, and the fixture jobs stay
+        guardrail_refs:
+          - CI-008
+        tasks:
+          - id: CMN-SELFCI-001-T1
+            status: done
+            title: Call ops-repo-ci from devops-ci
+            instructions:
+              files:
+                - .github/workflows/devops-ci.yml
+                - .github/workflows/ops-repo-ci.yml
+            verification:
+              - actionlint .github/workflows/devops-ci.yml
+            guardrail_refs:
+              - CI-008

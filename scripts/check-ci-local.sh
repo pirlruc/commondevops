@@ -69,8 +69,16 @@ uv pip install --python "${ROOT}/.venv/bin/python" --require-hashes \
 	-r scripts/requirements-test.txt
 PYTHONPATH=scripts "${ROOT}/.venv/bin/pytest" \
 	scripts/test_check_doc_hygiene.py scripts/test_check_suppressions.py \
+	scripts/test_check_ignore_horizon.py scripts/test_check_concurrency_groups.py \
 	--cov=check_doc_hygiene --cov=check_suppressions \
+	--cov=check_ignore_horizon --cov=check_concurrency_groups \
 	--cov-branch --cov-fail-under=95
+
+echo "==> concurrency groups (CI-058)"
+python3 scripts/check_concurrency_groups.py .github/workflows
+
+echo "==> scanner ignore horizon (DOCKER-SEC-001)"
+python3 scripts/check_ignore_horizon.py .
 
 echo "==> license_gate dry-run (no SBOM → skip with exit 0)"
 python3 scripts/license_gate.py

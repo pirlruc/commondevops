@@ -82,18 +82,18 @@ install_if_missing hadolint bash -c "
 "
 
 install_if_missing actionlint bash -c "
-  curl -sSfL -o /tmp/actionlint.tgz \
-    'https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz'
-  verify_sha256 /tmp/actionlint.tgz '${ACTIONLINT_SHA256}'
+  fetch_verified \
+    'https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz' \
+    /tmp/actionlint.tgz '${ACTIONLINT_SHA256}'
   tar -xzf /tmp/actionlint.tgz -C '${DEST}' actionlint
   chmod +x '${DEST}/actionlint'
   rm -f /tmp/actionlint.tgz
 "
 
 install_if_missing shellcheck bash -c "
-  curl -sSfL -o /tmp/shellcheck.txz \
-    'https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz'
-  verify_sha256 /tmp/shellcheck.txz '${SHELLCHECK_SHA256}'
+  fetch_verified \
+    'https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz' \
+    /tmp/shellcheck.txz '${SHELLCHECK_SHA256}'
   tar -xJf /tmp/shellcheck.txz -C /tmp
   cp \"/tmp/shellcheck-v${SHELLCHECK_VERSION}/shellcheck\" '${DEST}/shellcheck'
   chmod +x '${DEST}/shellcheck'
@@ -101,41 +101,41 @@ install_if_missing shellcheck bash -c "
 "
 
 install_if_missing gitleaks bash -c "
-  curl -sSfL -o /tmp/gitleaks.tgz \
-    'https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz'
-  verify_sha256 /tmp/gitleaks.tgz '${GITLEAKS_SHA256}'
+  fetch_verified \
+    'https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz' \
+    /tmp/gitleaks.tgz '${GITLEAKS_SHA256}'
   tar -xzf /tmp/gitleaks.tgz -C '${DEST}' gitleaks
   rm -f /tmp/gitleaks.tgz
 "
 
 install_if_missing trivy bash -c "
-  curl -sSfL -o /tmp/trivy.tgz \
-    'https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz'
-  verify_sha256 /tmp/trivy.tgz '${TRIVY_SHA256}'
+  fetch_verified \
+    'https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz' \
+    /tmp/trivy.tgz '${TRIVY_SHA256}'
   tar -xzf /tmp/trivy.tgz -C '${DEST}' trivy
   rm -f /tmp/trivy.tgz
 "
 
 install_if_missing syft bash -c "
-  curl -sSfL -o /tmp/syft.tgz \
-    'https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz'
-  verify_sha256 /tmp/syft.tgz '${SYFT_SHA256}'
+  fetch_verified \
+    'https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz' \
+    /tmp/syft.tgz '${SYFT_SHA256}'
   tar -xzf /tmp/syft.tgz -C '${DEST}' syft
   rm -f /tmp/syft.tgz
 "
 
 install_if_missing grype bash -c "
-  curl -sSfL -o /tmp/grype.tgz \
-    'https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/grype_${GRYPE_VERSION}_linux_amd64.tar.gz'
-  verify_sha256 /tmp/grype.tgz '${GRYPE_SHA256}'
+  fetch_verified \
+    'https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/grype_${GRYPE_VERSION}_linux_amd64.tar.gz' \
+    /tmp/grype.tgz '${GRYPE_SHA256}'
   tar -xzf /tmp/grype.tgz -C '${DEST}' grype
   rm -f /tmp/grype.tgz
 "
 
 install_if_missing grant bash -c "
-  curl -sSfL -o /tmp/grant.tgz \
-    'https://github.com/anchore/grant/releases/download/v${GRANT_VERSION}/grant_${GRANT_VERSION}_linux_amd64.tar.gz'
-  verify_sha256 /tmp/grant.tgz '${GRANT_SHA256}'
+  fetch_verified \
+    'https://github.com/anchore/grant/releases/download/v${GRANT_VERSION}/grant_${GRANT_VERSION}_linux_amd64.tar.gz' \
+    /tmp/grant.tgz '${GRANT_SHA256}'
   tar -xzf /tmp/grant.tgz -C '${DEST}' grant
   rm -f /tmp/grant.tgz
 "
@@ -143,7 +143,9 @@ install_if_missing grant bash -c "
 install_shfmt() {
 	local url="https://github.com/mvdan/sh/releases/download/v${SHFMT_VERSION}/shfmt_v${SHFMT_VERSION}_linux_amd64"
 	if command -v curl >/dev/null 2>&1; then
-		curl -sSfL -o "${DEST}/shfmt" "${url}"
+		fetch_verified "${url}" "${DEST}/shfmt" "${SHFMT_SHA256}"
+		chmod +x "${DEST}/shfmt"
+		return 0
 	else
 		# ci-lint has Python and no curl. The job container is where shfmt is installed.
 		python3 -c 'import urllib.request, sys; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' \
@@ -159,9 +161,9 @@ if should_install shfmt && ! command -v shfmt >/dev/null 2>&1; then
 fi
 
 install_if_missing lychee bash -c "
-  curl -sSfL -o /tmp/lychee.tgz \
-    'https://github.com/lycheeverse/lychee/releases/download/lychee-v${LYCHEE_VERSION}/lychee-x86_64-unknown-linux-gnu.tar.gz'
-  verify_sha256 /tmp/lychee.tgz '${LYCHEE_SHA256}'
+  fetch_verified \
+    'https://github.com/lycheeverse/lychee/releases/download/lychee-v${LYCHEE_VERSION}/lychee-x86_64-unknown-linux-gnu.tar.gz' \
+    /tmp/lychee.tgz '${LYCHEE_SHA256}'
   tar -xzf /tmp/lychee.tgz -C '${DEST}' lychee
   chmod +x '${DEST}/lychee'
   rm -f /tmp/lychee.tgz

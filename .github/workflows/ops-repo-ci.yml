@@ -64,6 +64,21 @@ on:
         required: false
         type: boolean
         default: false
+      ruff_paths:
+        description: Paths for the doc-verify ruff check. Empty uses the doc-verify default.
+        required: false
+        type: string
+        default: ""
+      yaml_files:
+        description: YAML files for the doc-verify parser
+        required: false
+        type: string
+        default: ""
+      yaml_globs:
+        description: YAML globs for the doc-verify parser
+        required: false
+        type: string
+        default: ""
     secrets:
       repo_token:
         required: false
@@ -104,6 +119,9 @@ jobs:
     with:
       blocking: ${{ inputs.blocking }}
       shell_scripts: ${{ inputs.shell_scripts }}
+      ruff_paths: ${{ inputs.ruff_paths }}
+      yaml_files: ${{ inputs.yaml_files }}
+      yaml_globs: ${{ inputs.yaml_globs }}
       run_link_lint: true
       run_hygiene: true
       scripts_ref: ${{ inputs.scripts_ref }}

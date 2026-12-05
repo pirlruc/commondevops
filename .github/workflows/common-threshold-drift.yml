@@ -47,7 +47,7 @@ concurrency:
   group: >-
     ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Threshold Drift (reusable)'
         && format('dispatch-{0}-{1}', github.workflow, github.ref)
-        || format('call-threshold-drift-{0}', github.ref) }}
+        || format('call-threshold-drift-{0}-{1}', github.workflow, github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Threshold Drift (reusable)' }}
 
 jobs:

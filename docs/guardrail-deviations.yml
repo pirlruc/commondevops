@@ -27,4 +27,4 @@ deviations:
       semgrep allows mcp>=1.30.0 and the other two pins move.
     owner: pirlruc
     approved_by: pirlruc
-    review: 2027-02-23
+    review: 2026-12-19

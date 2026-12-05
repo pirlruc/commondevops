@@ -21,8 +21,30 @@ concurrency:
 permissions: {}
 
 jobs:
+  ops-ci:
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+      security-events: write
+      id-token: write
+    uses: ./.github/workflows/ops-repo-ci.yml
+    with:
+      scripts_ref: ${{ github.sha }}
+      blocking: ${{ github.event_name != 'workflow_dispatch' || inputs.blocking }}
+      shell_scripts: scripts/*.sh
+      run_shfmt: true
+      check_published_digests: true
+      mount_runner_git: true
+      scorecard_blocking: ${{ github.event.repository.private == false && (github.event_name != 'workflow_dispatch' || inputs.blocking) }}
+      ruff_paths: scripts/lint-doc-links.py scripts/validate-yaml.py scripts/license_gate.py scripts/generate_grant_config.py scripts/check-guardrails-packs.py scripts/check_doc_hygiene.py scripts/test_check_doc_hygiene.py scripts/check_suppressions.py scripts/test_check_suppressions.py scripts/check_ignore_horizon.py scripts/test_check_ignore_horizon.py scripts/check_concurrency_groups.py scripts/test_check_concurrency_groups.py
+      yaml_files: docs/issues.yml docs/guardrail-deviations.yml .github/dependabot.yml
+      yaml_globs: .github/workflows/*.yml
+    secrets:
+      repo_token: ${{ secrets.SCORECARD_TOKEN }}
+
+  # The default-branch ruleset requires the check context "pins / pins".
   pins:
-    # Token-free (CI-024): Dependabot PRs still get a submodule pin signal.
     permissions:
       contents: read
     uses: ./.github/workflows/common-pins-verify.yml
@@ -35,20 +57,6 @@ jobs:
     uses: ./.github/workflows/common-suppression-diff.yml
     with:
       scripts_ref: ${{ github.sha }}
-
-  published-digests:
-    permissions:
-      contents: read
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Compare workflow pins to the newest published image tags
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/check-release-digests.py
 
   threshold-drift:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
@@ -71,45 +79,6 @@ jobs:
     secrets:
       packs_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
 
-  docs:
-    permissions:
-      contents: read
-    uses: ./.github/workflows/common-doc-verify.yml
-    with:
-      blocking: ${{ github.event_name != 'workflow_dispatch' || inputs.blocking }}
-      shell_scripts: scripts/*.sh
-      ruff_paths: scripts/lint-doc-links.py scripts/validate-yaml.py scripts/license_gate.py scripts/generate_grant_config.py scripts/check-guardrails-packs.py scripts/check_doc_hygiene.py scripts/test_check_doc_hygiene.py scripts/check_suppressions.py scripts/test_check_suppressions.py
-      yaml_files: docs/issues.yml docs/guardrail-deviations.yml .github/dependabot.yml
-      yaml_globs: .github/workflows/*.yml
-      run_link_lint: true
-      scripts_ref: ${{ github.sha }}
-
-  infra-lint:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
-    permissions:
-      contents: read
-      packages: read
-    uses: ./.github/workflows/common-infra-lint.yml
-    with:
-      # Push/PR are blocking; workflow_dispatch honours the input.
-      blocking: ${{ github.event_name != 'workflow_dispatch' || inputs.blocking }}
-      working_directory: .
-      shell_scripts: scripts/*.sh
-      dockerfiles: docker/ci-lint/Dockerfile docker/ci-lint/Dockerfile.alpine docker/ci-supply-chain/Dockerfile docker/ci-supply-chain/Dockerfile.alpine docker/ci-iac/Dockerfile
-      run_shfmt: true
-      scripts_ref: ${{ github.sha }}
-
-  secrets-sast:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
-    permissions:
-      contents: read
-      packages: read
-    uses: ./.github/workflows/common-secrets-sast.yml
-    with:
-      blocking: ${{ github.event_name != 'workflow_dispatch' || inputs.blocking }}
-      working_directory: .
-      scripts_ref: ${{ github.sha }}
-
   supply-chain:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     permissions:
@@ -124,52 +93,15 @@ jobs:
       license_deny_list: "[]"
       scripts_ref: ${{ github.sha }}
 
-  scorecard:
-    if: >-
-      github.event.pull_request.user.login != 'dependabot[bot]' &&
-      github.event.repository.fork == false
-    permissions:
-      contents: read
-      actions: read
-      security-events: write
-      id-token: write
-    uses: ./.github/workflows/common-scorecard.yml
-    with:
-      # Private repos need SCORECARD_TOKEN (classic PAT, repo scope) for blocking Scorecard
-      blocking: ${{ github.event.repository.private == false && (github.event_name != 'workflow_dispatch' || inputs.blocking) }}
-      publish_results: false
-    secrets:
-      repo_token: ${{ secrets.SCORECARD_TOKEN }}
-
   security-aggregate:
-    # CI-044: this job always runs so a required check is not path-skipped.
     if: always()
-    needs: [secrets-sast, supply-chain, scorecard]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    needs: [ops-ci, supply-chain]
     permissions:
       contents: read
-    steps:
-      - name: Fail when a security job failed
-        env:
-          SECRETS: ${{ needs.secrets-sast.result }}
-          SUPPLY: ${{ needs.supply-chain.result }}
-          SCORE: ${{ needs.scorecard.result }}
-        run: |
-          set -eu
-          failed=""
-          for item in "secrets-sast=${SECRETS}" "supply-chain=${SUPPLY}" "scorecard=${SCORE}"; do
-            name=${item%%=*}
-            result=${item#*=}
-            if [ "${result}" != "success" ] && [ "${result}" != "skipped" ]; then
-              failed="${failed} ${name}(${result})"
-            fi
-          done
-          if [ -n "${failed}" ]; then
-            echo "::error::Security jobs failed:${failed}"
-            exit 1
-          fi
-          echo "Security aggregate passed."
+    uses: ./.github/workflows/common-security-aggregate.yml
+    with:
+      results: ${{ toJSON(needs) }}
+      scripts_ref: ${{ github.sha }}
 
   tla:
     permissions:

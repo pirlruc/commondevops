@@ -15,3 +15,5 @@ milestones:
     description: Reusable common-* workflows, ci toolchain images, Dependabot, ai-reviewer prompt
   - name: Continuous improvement
     description: Follow-up epics from reviews and ops findings
+  - name: Wave 5
+    description: Concurrency, ignore horizon, security aggregate, and self-CI composition

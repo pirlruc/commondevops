@@ -5,53 +5,62 @@
 # No HEALTHCHECK: short-lived CI toolchain (CLI job container), not a supervised
 # service (DOCKER-RUN-002 / DOCKER-RUN-006).
 #
-# age, sops, tofu, and tflint are rebuilt on Go 1.27. OpenTofu 1.13.2
-# requires Go 1.27.3, so that stage sets GOTOOLCHAIN. tflint v0.65.0 is
-# rebuilt from 502b6a38 so go-jose/v4 is 4.1.6.
+# age, sops, tofu, and tflint are built from their tags on Go 1.27.
+# OpenTofu 1.13.2 requires Go 1.27.3, so that stage sets GOTOOLCHAIN.
+# Dependency overrides use -modfile so the binary records the tag
+# instead of a dirty pseudo-version (SC-TRIAGE-002).
 
-FROM dhi.io/golang:1.27-debian13-dev@sha256:d88889bc28c955e70a0c182dc1ade69dd238af272f429aedd1dd6570010e7634 AS age-build
+FROM dhi.io/golang:1.27-debian13-dev@sha256:9a8a57d2e4e8b8539d502f819a8fd9d2827b2fe9da344b0d9a10ecff708165cf AS age-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/FiloSottile/age.git \
- && git fetch --depth 1 origin b74dce4cdbe35b5e5f66c06d9612b72f89028758 \
+ && git fetch --depth 1 origin tag v1.3.2 \
  && git checkout --detach FETCH_HEAD \
  && test "$(git rev-parse HEAD)" = "b74dce4cdbe35b5e5f66c06d9612b72f89028758" \
- && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/age ./cmd/age \
- && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/age-keygen ./cmd/age-keygen
+ && cp go.mod /tmp/go.mod && cp go.sum /tmp/go.sum \
+ && CGO_ENABLED=0 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/age ./cmd/age \
+ && CGO_ENABLED=0 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/age-keygen ./cmd/age-keygen \
+ && test -z "$(git status --porcelain)"
 
-FROM dhi.io/golang:1.27-debian13-dev@sha256:d88889bc28c955e70a0c182dc1ade69dd238af272f429aedd1dd6570010e7634 AS sops-build
+FROM dhi.io/golang:1.27-debian13-dev@sha256:9a8a57d2e4e8b8539d502f819a8fd9d2827b2fe9da344b0d9a10ecff708165cf AS sops-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/getsops/sops.git \
- && git fetch --depth 1 origin 26e2f4784ca61353082c32dbd987c25eda086dc9 \
+ && git fetch --depth 1 origin tag v3.13.3 \
  && git checkout --detach FETCH_HEAD \
  && test "$(git rev-parse HEAD)" = "26e2f4784ca61353082c32dbd987c25eda086dc9" \
- && go get golang.org/x/crypto@v0.58.0 golang.org/x/net@v0.62.0 golang.org/x/text@v0.43.0 google.golang.org/grpc@v1.83.2 github.com/go-jose/go-jose/v4@v4.1.6 \
- && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/sops ./cmd/sops
+ && cp go.mod /tmp/go.mod && cp go.sum /tmp/go.sum \
+ && go get -modfile=/tmp/go.mod golang.org/x/crypto@v0.58.0 golang.org/x/net@v0.62.0 golang.org/x/text@v0.43.0 google.golang.org/grpc@v1.83.2 github.com/go-jose/go-jose/v4@v4.1.6 \
+ && CGO_ENABLED=0 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/sops ./cmd/sops \
+ && test -z "$(git status --porcelain)"
 
-FROM dhi.io/golang:1.27-debian13-dev@sha256:d88889bc28c955e70a0c182dc1ade69dd238af272f429aedd1dd6570010e7634 AS tofu-build
+FROM dhi.io/golang:1.27-debian13-dev@sha256:9a8a57d2e4e8b8539d502f819a8fd9d2827b2fe9da344b0d9a10ecff708165cf AS tofu-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/opentofu/opentofu.git \
- && git fetch --depth 1 origin 765062032c46cacab116b36d714db098b806dede \
+ && git fetch --depth 1 origin tag v1.13.2 \
  && git checkout --detach FETCH_HEAD \
  && test "$(git rev-parse HEAD)" = "765062032c46cacab116b36d714db098b806dede" \
- && GOTOOLCHAIN=go1.27.3 go get golang.org/x/crypto@v0.58.0 golang.org/x/mod@v0.41.0 golang.org/x/net@v0.62.0 golang.org/x/text@v0.43.0 google.golang.org/grpc@v1.83.2 github.com/go-jose/go-jose/v4@v4.1.6 \
- && CGO_ENABLED=0 GOTOOLCHAIN=go1.27.3 go build -trimpath -ldflags="-s -w" -o /out/tofu ./cmd/tofu
+ && cp go.mod /tmp/go.mod && cp go.sum /tmp/go.sum \
+ && GOTOOLCHAIN=go1.27.3 go get -modfile=/tmp/go.mod golang.org/x/crypto@v0.58.0 golang.org/x/mod@v0.41.0 golang.org/x/net@v0.62.0 golang.org/x/text@v0.43.0 google.golang.org/grpc@v1.83.2 github.com/go-jose/go-jose/v4@v4.1.6 \
+ && CGO_ENABLED=0 GOTOOLCHAIN=go1.27.3 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/tofu ./cmd/tofu \
+ && test -z "$(git status --porcelain)"
 
-# tflint v0.65.0 rebuilt so go-jose/v4 is 4.1.6 (CVE-2026-116587). The
-# upstream zip still embeds v4.1.4. Latest release is still v0.65.0.
-FROM dhi.io/golang:1.27-debian13-dev@sha256:d88889bc28c955e70a0c182dc1ade69dd238af272f429aedd1dd6570010e7634 AS tflint-build
+# tflint v0.65.0. go-jose/v4 is bumped to 4.1.6 on -modfile
+# (CVE-2026-116587). The upstream tag still embeds v4.1.4.
+FROM dhi.io/golang:1.27-debian13-dev@sha256:9a8a57d2e4e8b8539d502f819a8fd9d2827b2fe9da344b0d9a10ecff708165cf AS tflint-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/terraform-linters/tflint.git \
- && git fetch --depth 1 origin 502b6a3849534fe5518177d105a8db616b09b74d \
+ && git fetch --depth 1 origin tag v0.65.0 \
  && git checkout --detach FETCH_HEAD \
  && test "$(git rev-parse HEAD)" = "502b6a3849534fe5518177d105a8db616b09b74d" \
- && go get golang.org/x/net@v0.62.0 github.com/go-jose/go-jose/v4@v4.1.6 \
- && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/tflint .
+ && cp go.mod /tmp/go.mod && cp go.sum /tmp/go.sum \
+ && go get -modfile=/tmp/go.mod golang.org/x/net@v0.62.0 github.com/go-jose/go-jose/v4@v4.1.6 \
+ && CGO_ENABLED=0 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/tflint . \
+ && test -z "$(git status --porcelain)"
 
-FROM dhi.io/python:3.13-debian13-dev@sha256:754859ea021c41e7eca2e40401879e1cd4c6bcd90a9446e499585fc79f5b7d34 AS pybuild
+FROM dhi.io/python:3.13-debian13-dev@sha256:4faac7ac990d828d0903e3045b8b4a76acc8823d8484f6c086ae6e4cb061ed77 AS pybuild
 COPY --from=ghcr.io/astral-sh/uv:0.12.0@sha256:606e70c71c852d03f611b1e56a195d08648507018a7057fab82c4974c4eae105 \
   /uv /usr/local/bin/uv
 ENV UV_SYSTEM_PYTHON=1 \
@@ -61,7 +70,7 @@ COPY requirements.txt /tmp/requirements.txt
 RUN uv pip install --system --no-cache --require-hashes -r /tmp/requirements.txt \
  && rm -f /tmp/requirements.txt
 
-FROM dhi.io/python:3.13-debian13-dev@sha256:754859ea021c41e7eca2e40401879e1cd4c6bcd90a9446e499585fc79f5b7d34
+FROM dhi.io/python:3.13-debian13-dev@sha256:4faac7ac990d828d0903e3045b8b4a76acc8823d8484f6c086ae6e4cb061ed77
 
 LABEL org.opencontainers.image.title="ci-iac" \
       org.opencontainers.image.description="Short-lived CI image for OpenTofu, tflint, sops, age, and ansible-lint. Non-root 1000:1000, linux/amd64." \
