@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- Security and Hub callers pin containerdevops 6.11.0. The image workflows stay on the previous pin because editing them rebuilds images whose scan fails on GHSA-8r27-mm5g-38ww.
+
 ## [6.15.0] - 2026-12-05
 
 ### Added
