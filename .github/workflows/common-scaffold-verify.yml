@@ -1,8 +1,9 @@
 name: Common Scaffold Verify (reusable)
 
-# github-scaffold-specific checks against the caller tree.
-# Pack presence checks out the caller's guardrails and scaffold gitlinks
-# with github.token. Public pins need no checkout_token (CI-024).
+# Scaffold checks against the caller tree.
+# The issue-sync script and the pack check come from the public commondevops
+# pin. The caller commits its gitlink pins. This job does not clone
+# github-scaffold. The guardrails pin is private and uses packs_token.
 
 on:
   workflow_call:
@@ -90,12 +91,13 @@ jobs:
             scripts/scaffold-requirements.txt
             scripts/check-done-open.py
             scripts/check-guardrails-packs.py
-            scripts/check-scaffold-ref.sh
+            scripts/issues-sync.py
+            scripts/issues_sync/**
           sparse-checkout-cone-mode: false
 
-      - name: Clear submodule directories
+      - name: Clear the guardrails gitlink
         if: github.event.pull_request.user.login != 'dependabot[bot]'
-        run: rm -rf docs/guardrails .github/scaffold
+        run: rm -rf docs/guardrails
 
       - name: Submodule gitlinks
         id: gitlinks
@@ -116,27 +118,6 @@ jobs:
           persist-credentials: false
           path: docs/guardrails
 
-      - name: Checkout .github/scaffold at the gitlink
-        id: scaffold_checkout
-        if: github.event.pull_request.user.login != 'dependabot[bot]' && steps.gitlinks.outputs.scaffold != ''
-        continue-on-error: true
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: pirlruc/github-scaffold
-          ref: ${{ steps.gitlinks.outputs.scaffold }}
-          token: ${{ secrets.packs_token || github.token }}
-          persist-credentials: false
-          path: .github/scaffold
-
-      - name: Warn when the scaffold checkout is missing
-        if: steps.scaffold_checkout.outcome == 'failure'
-        run: |
-          echo "::warning::The private github-scaffold checkout failed. issues-sync and the SCAFFOLD_REF step skip. packs_token reads guardrails and does not read github-scaffold."
-          {
-            echo "### Scaffold checkout"
-            echo "The private github-scaffold tree was not checked out, so issues-sync and the SCAFFOLD_REF step skip."
-          } >> "${GITHUB_STEP_SUMMARY}"
-
       - name: issues-sync --validate-only
         id: issues
         continue-on-error: true
@@ -147,13 +128,10 @@ jobs:
           if [ -n "${SCRIPTS_REF}" ]; then
             echo "scripts_ref=${SCRIPTS_REF} (must match caller uses: pin)"
           fi
-          sync=scripts/issues-sync.py
+          sync=_commondevops/scripts/issues-sync.py
           if [ ! -f "${sync}" ]; then
-            sync=.github/scaffold/scripts/issues-sync.py
-          fi
-          if [ ! -f "${sync}" ]; then
-            echo "note: issues-sync.py not in scripts/ or .github/scaffold/scripts/; skipping --validate-only"
-            exit 0
+            echo "error: issues-sync.py missing from the commondevops pin" >&2
+            exit 1
           fi
           if [ ! -f docs/issues.yml ]; then
             echo "note: docs/issues.yml not in caller; skipping --validate-only"
@@ -163,23 +141,16 @@ jobs:
           .ci-venv/bin/pip install -q --require-hashes -r _commondevops/scripts/scaffold-requirements.txt
           .ci-venv/bin/python "${sync}" --yaml docs/issues.yml --validate-only
 
-      - name: SCAFFOLD_REF default matches newest tag
+      - name: Gitlink pins match the recorded tags
         id: scaffold_ref
         continue-on-error: true
         run: |
-          setup=scripts/setup-library-submodules.sh
-          if [ ! -f "${setup}" ]; then
-            setup=.github/scaffold/scripts/setup-library-submodules.sh
-          fi
-          if [ ! -f "${setup}" ]; then
-            echo "note: setup-library-submodules.sh not in scripts/ or .github/scaffold/scripts/; skipping SCAFFOLD_REF check"
+          pins=scripts/check-submodule-pins.sh
+          if [ ! -f "${pins}" ]; then
+            echo "note: scripts/check-submodule-pins.sh is not in the caller; skipping the pin check"
             exit 0
           fi
-          checker=scripts/check-scaffold-ref.sh
-          if [ ! -f "${checker}" ]; then
-            checker=_commondevops/scripts/check-scaffold-ref.sh
-          fi
-          sh "${checker}" "${setup}" CHANGELOG.md
+          sh "${pins}"
 
       - name: Checkout done-vs-open script
         if: github.event.pull_request.user.login != 'dependabot[bot]'
@@ -219,9 +190,6 @@ jobs:
           pack=_commondevops/scripts/check-guardrails-packs.py
           if [ ! -f "${pack}" ]; then
             pack=scripts/check-guardrails-packs.py
-          fi
-          if [ ! -f "${pack}" ]; then
-            pack=.github/scaffold/scripts/check-guardrails-packs.py
           fi
           if [ ! -f "${pack}" ]; then
             echo "error: check-guardrails-packs.py missing (GS-PACK-001)" >&2
