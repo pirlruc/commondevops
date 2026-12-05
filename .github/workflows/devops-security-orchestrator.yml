@@ -18,6 +18,11 @@ on:
         description: containerdevops SHA. Must equal the uses pin below (CI-034).
         required: true
         type: string
+      scripts_ref:
+        description: commondevops SHA for this repo's scripts. Empty uses github.sha. Cross-repo callers pass the uses pin (CI-034).
+        required: false
+        type: string
+        default: ""
     secrets:
       scripts_token:
         required: false
@@ -44,7 +49,7 @@ jobs:
     with:
       blocking: true
       working_directory: .
-      scripts_ref: ${{ github.sha }}
+      scripts_ref: ${{ inputs.scripts_ref != '' && inputs.scripts_ref || github.sha }}
 
   supply-chain:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
@@ -58,7 +63,7 @@ jobs:
       blocking: true
       working_directory: .
       license_deny_list: "[]"
-      scripts_ref: ${{ github.sha }}
+      scripts_ref: ${{ inputs.scripts_ref != '' && inputs.scripts_ref || github.sha }}
 
   scorecard:
     if: >-
@@ -81,7 +86,7 @@ jobs:
     permissions: {}
     uses: ./.github/workflows/common-token-audit.yml
     with:
-      scripts_ref: ${{ github.sha }}
+      scripts_ref: ${{ inputs.scripts_ref != '' && inputs.scripts_ref || github.sha }}
     secrets:
       guardrails_token: ${{ secrets.guardrails_token }}
       checkout_token: ${{ secrets.checkout_token }}
@@ -97,7 +102,7 @@ jobs:
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@9740642deda90fce5658ba4fec9d5fe38666d34e # 6.12.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@5ede3219c123da3cb3ac7ea2b4be60bb24bcdba6
     with:
       image: ${{ matrix.scan.image }}
       scripts_ref: ${{ inputs.container_scripts_ref }}
@@ -106,6 +111,7 @@ jobs:
       results_artifact: ${{ matrix.scan.results_artifact }}
       sarif_category: ${{ matrix.scan.sarif_category }}
       blocking: ${{ matrix.scan.blocking }}
+      verify_signature: ${{ matrix.scan.verify_signature == true }}
     secrets:
       scripts_token: ${{ secrets.scripts_token }}
 
@@ -120,7 +126,7 @@ jobs:
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@9740642deda90fce5658ba4fec9d5fe38666d34e # 6.12.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@5ede3219c123da3cb3ac7ea2b4be60bb24bcdba6
     with:
       image: ${{ matrix.scan.image }}
       scripts_ref: ${{ inputs.container_scripts_ref }}
@@ -129,6 +135,7 @@ jobs:
       results_artifact: ${{ matrix.scan.results_artifact }}
       sarif_category: ${{ matrix.scan.sarif_category }}
       blocking: false
+      verify_signature: ${{ matrix.scan.verify_signature == true }}
     secrets:
       scripts_token: ${{ secrets.scripts_token }}
 
@@ -141,4 +148,4 @@ jobs:
     with:
       results: ${{ toJSON(needs) }}
       advisory_jobs: '["posture"]'
-      scripts_ref: ${{ github.sha }}
+      scripts_ref: ${{ inputs.scripts_ref != '' && inputs.scripts_ref || github.sha }}

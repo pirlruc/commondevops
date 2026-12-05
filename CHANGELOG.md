@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.17.1] - 2026-12-05
+
+### Changed
+
+- The security orchestrator accepts a commondevops scripts pin and a per-image `verify_signature` flag. The rescan workflow pin is containerdevops `5ede321`. These images stay unverified until a publish signs them with cosign 3.
+
 ## [6.17.0] - 2026-12-05
 
 ### Added
