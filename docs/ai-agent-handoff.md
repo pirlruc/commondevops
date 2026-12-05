@@ -72,7 +72,7 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.16.0` index `sha256:09adcc4fccfef95f34f70358d371f390b123d0cad75f1960264fbc15d2c88c54`. Actions amd64 `sha256:f5702c18fbaf81d5f3aa365b2f91fce631797f3a43ea74f35b5aea1419e1fe83`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.16.0-debian` index `sha256:b9e7c1c9792375dacba5a07a520d8ef20502a6a7e1df64fdcfda7ed12544ae86`. Actions amd64 `sha256:e728b785db706c9973ad8c9da5a8b52877bada556565bf76f63ad49c52a72bf4`. |
 | `ghcr.io/pirlruc/ci-iac` | `6.16.0` index `sha256:5494860b3f95dc337b7991b8e4d0c81f20536663250f2004a317396bab26d6ae`. Actions amd64 `sha256:85c382237ade3d547224f52053d7fc1175ee9482b656417da7193181c626d2e8`. |
-| Release (reusables) | **v6.17.1** is `765871512ca56f4a0e564249179d14ad9ad919a6`. Main is ahead at `03f0d03` for the horizon checkout. |
+| Release (reusables) | **v6.17.1** is `765871512ca56f4a0e564249179d14ad9ad919a6`. The horizon job that scans the caller is `559d95e4f9fa1136e2511411123a226d96698405`. |
 | Release (images) | **6.16.0** published the three images. v6.16.1 wrote the digests back. v6.17.0 and v6.17.1 did not republish. |
 
 ## Local image sizes / posture (2026-08-12, `du -sxm /`)
