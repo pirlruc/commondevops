@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- ci-lint and ci-iac package docs pin the published 6.16.0 linux/amd64 digests (CI-062).
+- `ops-repo-ci` can run `check_ignore_horizon.py`. Self-CI turns that on (DOCKER-SEC-001).
+
 ## [6.17.1] - 2026-12-05
 
 ### Changed

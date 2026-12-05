@@ -64,6 +64,11 @@ on:
         required: false
         type: boolean
         default: false
+      check_ignore_horizon:
+        description: Fail when a scanner ignore is past vuln_ignore_max_days (DOCKER-SEC-001)
+        required: false
+        type: boolean
+        default: false
       ruff_paths:
         description: Paths for the doc-verify ruff check. Empty uses the doc-verify default.
         required: false
@@ -171,3 +176,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/check-release-digests.py
+
+  ignore-horizon:
+    if: inputs.check_ignore_horizon
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - name: Check scanner ignore dates
+        run: python3 scripts/check_ignore_horizon.py .
