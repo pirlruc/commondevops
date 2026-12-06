@@ -15,18 +15,56 @@ lint the wrong tree.
 from __future__ import annotations
 
 import argparse
-import os
-import re
-import subprocess
 import sys
 from pathlib import Path
-from urllib.parse import unquote
 
-SKIP_DIR_NAMES = {".git", "node_modules", "vendor"}
-DOC_GLOBS = ("*.md", "*.mdc")
-FENCE_OPEN = re.compile(r"^(`{3,}|~{3,})")
-ABS_PREFIXES = ("http://", "https://", "mailto:", "tel:", "#")
-REF_DEF = re.compile(r"^\s*\[[^\]]+\]:\s+(\S+)")
+from doc_links_fences import (
+    ABS_PREFIXES,
+    FENCE_OPEN,
+    path_from_destination,
+    strip_fences,
+    strip_title,
+)
+from doc_links_parse import (
+    REF_DEF,
+    iter_destinations,
+    read_inline_destination,
+)
+from doc_links_root import (
+    DOC_GLOBS,
+    SKIP_DIR_NAMES,
+    collect_doc_files,
+    git_toplevel,
+    is_skipped,
+    is_submodule_git,
+    resolve_root,
+    walk_repo_root,
+)
+
+__all__ = [
+    "ABS_PREFIXES",
+    "DOC_GLOBS",
+    "FENCE_OPEN",
+    "REF_DEF",
+    "SKIP_DIR_NAMES",
+    "candidate_targets",
+    "check_file",
+    "collect_doc_files",
+    "git_toplevel",
+    "is_repo_relative",
+    "is_skipped",
+    "is_submodule_git",
+    "iter_destinations",
+    "main",
+    "parse_args",
+    "path_from_destination",
+    "read_inline_destination",
+    "resolve_root",
+    "strip_fences",
+    "strip_title",
+    "target_ok",
+    "walk_repo_root",
+]
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -38,195 +76,6 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="Repository root to scan (overrides env and git detection)",
     )
     return parser.parse_args(argv)
-
-
-def git_toplevel(cwd: Path) -> Path | None:
-    """Return ``git rev-parse --show-toplevel`` for ``cwd``, or None."""
-    try:
-        completed = subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"],
-            cwd=cwd,
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-    except OSError:
-        return None
-    if completed.returncode != 0:
-        return None
-    text = completed.stdout.strip()
-    return Path(text).resolve() if text else None
-
-
-def is_submodule_git(git_path: Path) -> bool:
-    """Return True when ``.git`` is a gitdir pointer file (submodule/worktree)."""
-    if not git_path.is_file():
-        return False
-    try:
-        return git_path.read_text(encoding="utf-8").lstrip().startswith("gitdir:")
-    except OSError:
-        return False
-
-
-def walk_repo_root(start: Path) -> Path | None:
-    """Walk up from ``start``, skipping submodule checkouts."""
-    current = start.resolve()
-    for candidate in (current, *current.parents):
-        git_path = candidate / ".git"
-        if not (candidate / "README.md").is_file() or not git_path.exists():
-            continue
-        if is_submodule_git(git_path):
-            continue
-        return candidate
-    return None
-
-
-def resolve_root(cli_root: Path | None) -> Path:
-    """Resolve the invoking repository root."""
-    if cli_root is not None:
-        return cli_root.expanduser().resolve()
-    env = os.environ.get("CONSUMING_REPO_ROOT")
-    if env:
-        return Path(env).expanduser().resolve()
-    cwd = Path.cwd()
-    toplevel = git_toplevel(cwd)
-    if toplevel is not None:
-        return toplevel
-    walked = walk_repo_root(cwd)
-    if walked is not None:
-        return walked
-    return cwd.resolve()
-
-
-def is_skipped(path: Path, root: Path) -> bool:
-    """Return True when ``path`` sits under a skipped or nested-git directory."""
-    try:
-        rel = path.relative_to(root)
-    except ValueError:
-        return True
-    if any(part in SKIP_DIR_NAMES for part in rel.parts):
-        return True
-    current = path.parent
-    while current != root and current != current.parent:
-        if (current / ".git").exists():
-            return True
-        current = current.parent
-    return False
-
-
-def collect_doc_files(root: Path) -> list[Path]:
-    """Return sorted markdown and Cursor-rule files under ``root``."""
-    files: list[Path] = []
-    for glob in DOC_GLOBS:
-        files.extend(p for p in root.rglob(glob) if not is_skipped(p, root))
-    return sorted(files)
-
-
-def _fence_marker(line: str) -> str | None:
-    """Return the fence marker on ``line``, or None."""
-    match = FENCE_OPEN.match(line.lstrip())
-    return match.group(1) if match else None
-
-
-def _fence_step(line: str, fence: str | None) -> tuple[str | None, str]:
-    """Advance fence state for one line; return (new_fence, emitted_text)."""
-    marker = _fence_marker(line)
-    blank = "\n" if line.endswith("\n") else ""
-    if marker and fence is None:
-        return marker, blank
-    if marker and fence is not None and line.lstrip().startswith(fence):
-        return None, blank
-    return fence, (blank if fence is not None else line)
-
-
-def strip_fences(text: str) -> str:
-    """Blank out fenced code blocks so example links are not linted."""
-    out: list[str] = []
-    fence: str | None = None
-    for line in text.splitlines(keepends=True):
-        fence, piece = _fence_step(line, fence)
-        out.append(piece)
-    return "".join(out)
-
-
-def strip_title(inner: str) -> str:
-    """Drop an optional markdown link title from a destination."""
-    text = inner.strip()
-    if not text:
-        return ""
-    if text.startswith("<"):
-        end = text.find(">")
-        return text[1:end].strip() if end != -1 else text
-    for quote in (' "', " '", " ("):
-        idx = text.find(quote)
-        if idx > 0:
-            return text[:idx].strip()
-    return text.split()[0]
-
-
-def _read_angle_dest(text: str, start: int) -> tuple[str | None, int]:
-    """Read a ``<destination>`` starting at ``start`` (the ``<``)."""
-    end = text.find(">", start + 1)
-    if end == -1:
-        return None, start + 1
-    close = text.find(")", end + 1)
-    return text[start + 1 : end].strip(), (close + 1 if close != -1 else end + 1)
-
-
-def _read_paren_dest(text: str, start: int) -> tuple[str | None, int]:
-    """Read an unbracketed destination with nested parentheses."""
-    depth = 1
-    index = start
-    while index < len(text):
-        char = text[index]
-        if char == "(":
-            depth += 1
-        elif char == ")":
-            depth -= 1
-            if depth == 0:
-                return strip_title(text[start:index]), index + 1
-        index += 1
-    return None, start + 1
-
-
-def read_inline_destination(text: str, start: int) -> tuple[str | None, int]:
-    """Read the destination of a ``](`` link starting at ``start`` (after ``](``)."""
-    index = start
-    while index < len(text) and text[index] in " \t":
-        index += 1
-    if index >= len(text):
-        return None, index
-    if text[index] == "<":
-        return _read_angle_dest(text, index)
-    return _read_paren_dest(text, index)
-
-
-def iter_destinations(text: str) -> list[str]:
-    """Yield inline and reference-style markdown destinations."""
-    dests: list[str] = []
-    i = 0
-    while True:
-        start = text.find("](", i)
-        if start == -1:
-            break
-        dest, nxt = read_inline_destination(text, start + 2)
-        if dest:
-            dests.append(dest)
-        i = nxt
-    for line in text.splitlines():
-        match = REF_DEF.match(line)
-        if match:
-            dests.append(strip_title(match.group(1)))
-    return dests
-
-
-def path_from_destination(raw: str) -> str | None:
-    """Return a relative filesystem path, or None when the dest is skipped."""
-    link = unquote(raw.strip())
-    if not link or link.startswith(ABS_PREFIXES):
-        return None
-    path_only = link.split("#", 1)[0].split("?", 1)[0].strip()
-    return path_only or None
 
 
 def is_repo_relative(path_only: str) -> bool:
@@ -250,6 +99,14 @@ def target_ok(path: Path) -> bool:
     return resolved.is_dir() and (resolved / "README.md").is_file()
 
 
+def _format_failure(rel: Path, raw: str, md_file: Path, path_only: str, root: Path) -> str:
+    """Format a broken-link error message for one unresolved destination."""
+    target = (root / path_only if is_repo_relative(path_only) else md_file.parent / path_only).resolve()
+    if target.is_dir():
+        return f"{rel} -> {raw} (directory target; link a file)"
+    return f"{rel} -> {raw}"
+
+
 def check_file(md_file: Path, root: Path) -> list[str]:
     """Return failure strings for one documentation file."""
     failures: list[str] = []
@@ -261,13 +118,7 @@ def check_file(md_file: Path, root: Path) -> list[str]:
             continue
         if any(target_ok(candidate) for candidate in candidate_targets(md_file, path_only, root)):
             continue
-        target = (md_file.parent / path_only).resolve()
-        if is_repo_relative(path_only):
-            target = (root / path_only).resolve()
-        if target.is_dir():
-            failures.append(f"{rel} -> {raw} (directory target; link a file)")
-        else:
-            failures.append(f"{rel} -> {raw}")
+        failures.append(_format_failure(rel, raw, md_file, path_only, root))
     return failures
 
 
