@@ -5,9 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.18.0] - 2026-12-06
+
 ### Added
 
 - `ops-repo-ci` adds opt-in `check_workflow_policy` (`workflow-policy` job) running `check_concurrency_groups.py` (CI-058) and `check_workflow_permissions.py` (CI-025) against caller workflows (CMN-PERM-002).
+- `ops-repo-ci` adds opt-in `check_schedule_liveness` (`schedule-liveness` job), which reports a scheduled workflow whose last `schedule` run is older than its cron allows (CMN-CRON-001).
 - Self-CI enables `check_workflow_policy` and adds a `script-tests` job running the hash-locked pytest suite (`scripts/requirements-test.txt`) with 95% branch coverage.
 
 ### Changed
@@ -26,6 +29,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed
 
 - `devops-security.yml` declares top-level `permissions: {}` and moves its five scopes onto the `security` job so OpenSSF Scorecard `Token-Permissions` scores 10 (CMN-PERM-002, CI-025).
+- ci-lint, ci-supply-chain, and ci-iac upgrade OpenSSL to 3.5.10 in the final stage (Debian `3.5.10-1~deb13u1`, Alpine `3.5.10-r2`) because the DHI bases still ship 3.5.9 (DOCKER-BUILD-006). This tag republishes all three images, signed with cosign 3 (CMN-RESIGN-001).
 
 ## [6.17.1] - 2026-12-05
 
