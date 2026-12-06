@@ -38,6 +38,32 @@ def _parse_allow_list(raw: str) -> list[str]:
     return out
 
 
+def _unquote_yaml_scalar(raw: str) -> str:
+    """Strip matching single or double quotes around a YAML scalar."""
+    val = raw.strip()
+    if len(val) >= 2 and val[0] == val[-1] and val[0] in {"'", '"'}:
+        return val[1:-1]
+    return val
+
+
+def _parse_block_list(tail: str) -> list[str]:
+    """Parse a YAML ``- item`` block list until the next top-level key."""
+    patterns: list[str] = []
+    for line in tail.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith('#'):
+            continue
+        if re.match(r'^[A-Za-z0-9_]+:', line):
+            break
+        item = re.match(r'^\s*-\s*(.+?)\s*$', line)
+        if not item:
+            break
+        val = _unquote_yaml_scalar(item.group(1))
+        if val:
+            patterns.append(val)
+    return patterns
+
+
 def _allow_from_thresholds(path: Path) -> list[str]:
     """Parse ``license_allow_list`` block from a simple YAML thresholds file."""
     if not path.is_file():
@@ -57,23 +83,7 @@ def _allow_from_thresholds(path: Path) -> list[str]:
     if not m:
         raise ValueError(f'license_allow_list key missing in {path}')
 
-    patterns: list[str] = []
-    for line in text[m.end() :].splitlines():
-        if not line.strip() or line.lstrip().startswith('#'):
-            continue
-        if re.match(r'^[A-Za-z0-9_]+:', line):
-            break
-        item = re.match(r'^\s*-\s*(.+?)\s*$', line)
-        if not item:
-            break
-        val = item.group(1).strip()
-        if (val.startswith('"') and val.endswith('"')) or (
-            val.startswith("'") and val.endswith("'")
-        ):
-            val = val[1:-1]
-        if val:
-            patterns.append(val)
-
+    patterns = _parse_block_list(text[m.end() :])
     if not patterns:
         raise ValueError(f'license_allow_list is empty in {path}')
     return patterns

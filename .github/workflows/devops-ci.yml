@@ -40,7 +40,7 @@ jobs:
       check_workflow_policy: true
       mount_runner_git: true
       scorecard_blocking: ${{ github.event.repository.private == false && (github.event_name != 'workflow_dispatch' || inputs.blocking) }}
-      ruff_paths: scripts/lint-doc-links.py scripts/validate-yaml.py scripts/license_gate.py scripts/generate_grant_config.py scripts/check-guardrails-packs.py scripts/check_doc_hygiene.py scripts/test_check_doc_hygiene.py scripts/check_suppressions.py scripts/test_check_suppressions.py scripts/check_ignore_horizon.py scripts/test_check_ignore_horizon.py scripts/check_concurrency_groups.py scripts/test_check_concurrency_groups.py scripts/cron_schedule.py scripts/test_cron_schedule.py scripts/check_schedule_liveness.py scripts/test_check_schedule_liveness.py scripts/test_check_schedule_liveness_http.py scripts/check_workflow_permissions.py scripts/test_check_workflow_permissions.py scripts/test_check_workflow_permissions_cli.py
+      ruff_paths: scripts/lint-doc-links.py scripts/doc_links_fences.py scripts/doc_links_parse.py scripts/doc_links_root.py scripts/test_doc_links.py scripts/test_doc_links_root.py scripts/test_lint_doc_links_cli.py scripts/validate-yaml.py scripts/license_gate.py scripts/generate_grant_config.py scripts/check-guardrails-packs.py scripts/check_doc_hygiene.py scripts/test_check_doc_hygiene.py scripts/check_suppressions.py scripts/suppression_patterns.py scripts/suppression_markers.py scripts/suppression_parse.py scripts/suppression_diff.py scripts/suppression_rules.py scripts/suppression_gates.py scripts/test_check_suppressions.py scripts/test_check_suppressions_diff.py scripts/test_check_suppressions_markers.py scripts/test_check_suppressions_rules.py scripts/check_ignore_horizon.py scripts/test_check_ignore_horizon.py scripts/check_concurrency_groups.py scripts/test_check_concurrency_groups.py scripts/cron_schedule.py scripts/test_cron_schedule.py scripts/check_schedule_liveness.py scripts/test_check_schedule_liveness.py scripts/test_check_schedule_liveness_http.py scripts/check_workflow_permissions.py scripts/test_check_workflow_permissions.py scripts/test_check_workflow_permissions_cli.py
       yaml_files: docs/issues.yml docs/guardrail-deviations.yml .github/dependabot.yml
       yaml_globs: .github/workflows/*.yml
     secrets:
@@ -193,6 +193,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Guardrails gitlink
+        id: gitlinks
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        run: echo "guardrails=$(git rev-parse 'HEAD:docs/guardrails')" >> "${GITHUB_OUTPUT}"
+      - name: Clear the guardrails gitlink
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        run: rm -rf docs/guardrails
+      - name: Checkout docs/guardrails at the gitlink
+        if: github.event.pull_request.user.login != 'dependabot[bot]' && steps.gitlinks.outputs.guardrails != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/guardrails
+          ref: ${{ steps.gitlinks.outputs.guardrails }}
+          token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
+          persist-credentials: false
+          path: docs/guardrails
+          sparse-checkout: python/profile.thresholds.yml
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
@@ -200,10 +218,15 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m venv .ci-venv
-          .ci-venv/bin/pip install -q --require-hashes -r scripts/requirements-test.txt
+          .ci-venv/bin/pip install -q --require-hashes \
+            -r scripts/requirements-test.txt \
+            -r scripts/requirements-quality.txt
           PYTHONPATH=scripts .ci-venv/bin/pytest \
             scripts/test_check_doc_hygiene.py \
             scripts/test_check_suppressions.py \
+            scripts/test_check_suppressions_diff.py \
+            scripts/test_check_suppressions_markers.py \
+            scripts/test_check_suppressions_rules.py \
             scripts/test_check_ignore_horizon.py \
             scripts/test_check_concurrency_groups.py \
             scripts/test_cron_schedule.py \
@@ -211,14 +234,29 @@ jobs:
             scripts/test_check_schedule_liveness_http.py \
             scripts/test_check_workflow_permissions.py \
             scripts/test_check_workflow_permissions_cli.py \
+            scripts/test_doc_links.py \
+            scripts/test_doc_links_root.py \
+            scripts/test_lint_doc_links_cli.py \
             --cov=check_doc_hygiene \
             --cov=check_suppressions \
+            --cov=suppression_patterns \
+            --cov=suppression_markers \
+            --cov=suppression_parse \
+            --cov=suppression_diff \
+            --cov=suppression_rules \
+            --cov=suppression_gates \
             --cov=check_ignore_horizon \
             --cov=check_concurrency_groups \
             --cov=cron_schedule \
             --cov=check_schedule_liveness \
             --cov=check_workflow_permissions \
+            --cov=doc_links_fences \
+            --cov=doc_links_parse \
+            --cov=doc_links_root \
             --cov-branch --cov-fail-under=95
+      - name: Run Python profile gate
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        run: PYTHON=.ci-venv/bin/python sh scripts/check-python-profile.sh
 
   lint-dependabot:
     # Token-free merge signal (CI-024). No Actions secrets and no submodules.

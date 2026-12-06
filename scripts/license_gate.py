@@ -82,28 +82,105 @@ def _is_excluded(name: str) -> bool:
     return name in names
 
 
+def _package_license_text(pkg: object) -> tuple[str, str] | None:
+    """Extract ``(name, license_text)`` from an SPDX package mapping.
+
+    Args:
+        pkg: Raw element from an SPDX ``packages`` list.
+
+    Returns:
+        ``(name, license_text)`` when the package has a non-excluded license,
+        otherwise None.
+    """
+    if not isinstance(pkg, dict):
+        return None
+    lic = pkg.get('licenseConcluded') or pkg.get('licenseDeclared') or ''
+    if not lic or lic == 'NOASSERTION':
+        return None
+    name = str(pkg.get('name', '?'))
+    if _is_excluded(name):
+        return None
+    return name, str(lic)
+
+
+def _package_license_hit(pkg: object, deny_l: list[str]) -> str | None:
+    """Return a hit string when one SPDX package matches any deny pattern.
+
+    Args:
+        pkg: Raw element from an SPDX ``packages`` list.
+        deny_l: Lowercase deny substrings.
+
+    Returns:
+        Human-readable finding string, or None when no deny pattern matches.
+    """
+    extracted = _package_license_text(pkg)
+    if extracted is None:
+        return None
+    name, lic = extracted
+    lics = lic.lower()
+    matched = [d for d in deny_l if d and d in lics]
+    if not matched:
+        return None
+    pat = ', '.join(f"'{m}'" for m in matched)
+    return f'{name}: {lic} (matched deny pattern(s) {pat})'
+
+
 def _find_license_hits(packages: list[Any], deny_l: list[str]) -> list[str]:
-    """Collect human-readable hit strings for packages matching any deny pattern."""
-    hits: list[str] = []
-    for pkg in packages:
-        if not isinstance(pkg, dict):
-            continue
+    """Collect human-readable hit strings for packages matching any deny pattern.
 
-        lic = pkg.get('licenseConcluded') or pkg.get('licenseDeclared') or ''
-        if not lic or lic == 'NOASSERTION':
-            continue
+    Args:
+        packages: List of SPDX package records.
+        deny_l: Lowercase deny substrings.
 
-        name = str(pkg.get('name', '?'))
-        if _is_excluded(name):
-            continue
+    Returns:
+        Formatted finding strings for every denied package.
+    """
+    return [hit for pkg in packages if (hit := _package_license_hit(pkg, deny_l)) is not None]
 
-        lics = str(lic).lower()
-        matched = [d for d in deny_l if d and d in lics]
-        if matched:
-            pat = ', '.join(f"'{m}'" for m in matched)
-            hits.append(f'{name}: {lic} (matched deny pattern(s) {pat})')
 
-    return hits
+def _load_deny_list(thr: Path) -> list[str] | None:
+    """Resolve and announce the effective deny list, returning None on config error.
+
+    Args:
+        thr: Fallback thresholds YAML path.
+
+    Returns:
+        Normalized deny substrings, or None when configuration is invalid.
+    """
+    raw = os.environ.get('LICENSE_DENY_LIST', '').strip()
+    try:
+        deny_l = _resolve_deny_list()
+    except FileNotFoundError:
+        print(
+            f'error: thresholds file missing at {thr} and LICENSE_DENY_LIST is empty; '
+            'failing closed (SC-LIC-001).',
+            file=sys.stderr,
+        )
+        return None
+    except (json.JSONDecodeError, ValueError) as e:
+        print(f'Invalid license deny list / thresholds: {e}', file=sys.stderr)
+        return None
+    src = 'LICENSE_DENY_LIST env' if (raw and raw != '[]') else f'thresholds file {thr}'
+    print(f'license_gate: effective deny list ({src}): {json.dumps(deny_l)}')
+    return deny_l
+
+
+def _load_sbom_packages(sbom: Path) -> list[Any] | None:
+    """Read packages from ``sbom``, returning None on invalid JSON.
+
+    Args:
+        sbom: Path to the SPDX JSON SBOM file.
+
+    Returns:
+        List of package dicts, or None if JSON decoding fails.
+    """
+    try:
+        data = json.loads(sbom.read_text(encoding='utf-8', errors='replace'))
+    except json.JSONDecodeError as e:
+        print(f'Invalid SPDX JSON at {sbom}: {e}', file=sys.stderr)
+        return None
+    packages = data.get('packages', [])
+    return packages if isinstance(packages, list) else []
 
 
 def main() -> int:
@@ -115,45 +192,21 @@ def main() -> int:
             'scripts/supply-chain.profile.thresholds.yml',
         )
     )
-    raw = os.environ.get('LICENSE_DENY_LIST', '').strip()
-    try:
-        deny_l = _resolve_deny_list()
-    except FileNotFoundError:
-        print(
-            f'error: thresholds file missing at {thr} and LICENSE_DENY_LIST is empty; '
-            'failing closed (SC-LIC-001).',
-            file=sys.stderr,
-        )
+    deny_l = _load_deny_list(thr)
+    if deny_l is None:
         return 2
-    except (json.JSONDecodeError, ValueError) as e:
-        print(f'Invalid license deny list / thresholds: {e}', file=sys.stderr)
-        return 2
-
-    src = 'LICENSE_DENY_LIST env' if (raw and raw != '[]') else f'thresholds file {thr}'
-    print(f'license_gate: effective deny list ({src}): {json.dumps(deny_l)}')
-
     if not sbom.is_file():
         print(f'No SPDX SBOM at {sbom}; skipping license gate.')
         return 0
-
-    try:
-        data = json.loads(sbom.read_text(encoding='utf-8', errors='replace'))
-    except json.JSONDecodeError as e:
-        print(f'Invalid SPDX JSON at {sbom}: {e}', file=sys.stderr)
+    packages = _load_sbom_packages(sbom)
+    if packages is None:
         return 3
-
-    packages = data.get('packages', [])
-    if not isinstance(packages, list):
-        packages = []
-
     hits = _find_license_hits(packages, deny_l)
     if hits:
         print('Denied licenses detected in SPDX SBOM:', file=sys.stderr)
         for h in hits:
             print(f'  - {h}', file=sys.stderr)
-
         return 1
-
     return 0
 
 

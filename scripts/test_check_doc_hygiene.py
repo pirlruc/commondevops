@@ -5,9 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 
 import check_doc_hygiene as hygiene
+import pytest
 
 
 def _write(root: Path, rel: str, text: str) -> None:
+    """Create parent directories and write UTF-8 text to ``root / rel``."""
     path = root / rel
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
@@ -19,40 +21,51 @@ def test_parse_csv_drops_empty() -> None:
     assert hygiene.parse_csv("") == []
 
 
-def test_path_excluded_prefix_basename_and_glob() -> None:
+@pytest.mark.parametrize(
+    ("rel", "expected"),
+    [
+        ("docs/guardrails", True),
+        ("docs/guardrails/ci/guardrails.md", True),
+        ("docs/guardrails-extra/note.md", False),
+        ("docs/CHANGELOG.md", True),
+        ("notes/a.md", True),
+        ("README.md", False),
+    ],
+)
+def test_path_excluded_prefix_basename_and_glob(rel: str, expected: bool) -> None:
     """Exclude patterns cover a tree, a basename, and a glob."""
     patterns = ["docs/guardrails/**", "CHANGELOG.md", "notes/*.md"]
-    assert hygiene.path_excluded("docs/guardrails", patterns)
-    assert hygiene.path_excluded("docs/guardrails/ci/guardrails.md", patterns)
-    assert not hygiene.path_excluded("docs/guardrails-extra/note.md", patterns)
-    assert hygiene.path_excluded("docs/CHANGELOG.md", patterns)
-    assert hygiene.path_excluded("notes/a.md", patterns)
-    assert not hygiene.path_excluded("README.md", patterns)
+    assert hygiene.path_excluded(rel, patterns) is expected
 
 
-def test_repo_allowed() -> None:
+@pytest.mark.parametrize(
+    ("repo", "allowed", "expected"),
+    [
+        ("commondevops", ["pirlruc/*devops", "pirlruc/guardrails"], True),
+        ("guardrails", ["pirlruc/*devops", "pirlruc/guardrails"], True),
+        ("example-app", ["pirlruc/*devops", "pirlruc/guardrails"], False),
+        ("example-app", [], False),
+    ],
+)
+def test_repo_allowed(repo: str, allowed: list[str], expected: bool) -> None:
     """An allow glob matches the owner and the repository."""
-    allowed = ["pirlruc/*devops", "pirlruc/guardrails"]
-    assert hygiene.repo_allowed("pirlruc", "commondevops", allowed)
-    assert hygiene.repo_allowed("pirlruc", "guardrails", allowed)
-    assert not hygiene.repo_allowed("pirlruc", "example-app", allowed)
-    assert not hygiene.repo_allowed("pirlruc", "example-app", [])
+    assert hygiene.repo_allowed("pirlruc", repo, allowed) is expected
 
 
 def test_machine_and_link_hits() -> None:
     """Machine paths and policed links are reported. Other owners are not."""
-    text = "see /home/ada/src and /Users/ada/src and ~/Developer\n"
-    text += "https://github.com/other/app https://github.com/pirlruc/example-app\n"
-    text += "https://github.com/pirlruc/commondevops\n"
+    text = (
+        "see /home/ada/src and /Users/ada/src and ~/Developer\n"
+        "https://github.com/other/app https://github.com/pirlruc/example-app\n"
+        "https://github.com/pirlruc/commondevops\n"
+        "https://github.com/pirlruc/guardrails.git\n"
+    )
     assert hygiene.machine_hits(text) == ["/home/ada/", "/Users/ada/", "~/Developer"]
     assert hygiene.machine_hits("no path") == []
-    owners = {"pirlruc"}
-    allowed = ["pirlruc/*devops"]
-    text += "https://github.com/pirlruc/guardrails.git\n"
     assert hygiene.link_hits(
-        text, owners, ["pirlruc/*devops", "pirlruc/guardrails"]
+        text, {"pirlruc"}, ["pirlruc/*devops", "pirlruc/guardrails"]
     ) == ["pirlruc/example-app"]
-    assert hygiene.link_hits(text, set(), allowed) == []
+    assert hygiene.link_hits(text, set(), ["pirlruc/*devops"]) == []
 
 
 def test_scan_skips_excluded_and_vendored(tmp_path: Path) -> None:
@@ -62,12 +75,8 @@ def test_scan_skips_excluded_and_vendored(tmp_path: Path) -> None:
     _write(tmp_path, "docs/guardrails/ci/guardrails.md", "/home/ada/src\n")
     _write(tmp_path, "node_modules/pkg/README.md", "/home/ada/src\n")
     _write(tmp_path, "blob.bin", "/home/ada/src\n")
-    assert (
-        hygiene.scan(
-            tmp_path, {"pirlruc"}, [], hygiene.parse_csv(hygiene.DEFAULT_EXCLUDES)
-        )
-        == []
-    )
+    excludes = hygiene.parse_csv(hygiene.DEFAULT_EXCLUDES)
+    assert hygiene.scan(tmp_path, {"pirlruc"}, [], excludes) == []
 
 
 def test_scan_reports_a_living_link(tmp_path: Path) -> None:

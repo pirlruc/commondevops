@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Advisory: changed paths the linked task text does not name. Never fails."""
+"""Advisory: changed paths the linked task text does not name.
+
+Reads task ids from a pull request title and body, extracts the matching
+manifest slices from ``docs/issues.yml``, and reports changed paths not named
+there or on the allowlist. Never fails.
+"""
 
 from __future__ import annotations
 
@@ -21,22 +26,36 @@ _ALLOW = {
 
 
 def task_ids(text: str) -> list[str]:
-    """Task ids cited in a pull request title or body."""
+    """Return task ids cited in a pull request title or body.
+
+    Args:
+        text: Pull request title and/or body text.
+
+    Returns:
+        Ordered list of task ids matching ``[PREFIX-T<n>]``.
+    """
     return _TASK.findall(text)
 
 
 def scope_text(manifest: str, ids: list[str]) -> str:
-    """Manifest slices for the cited tasks and their epic ids."""
+    """Return manifest slices for the cited tasks and their epic ids.
+
+    Args:
+        manifest: Full text of ``docs/issues.yml``.
+        ids: Task ids referenced by the pull request.
+
+    Returns:
+        Concatenated manifest lines belonging to the cited tasks and epics.
+    """
     if not ids:
         return ""
     wanted = set(ids)
     for task_id in ids:
         epic = task_id.rsplit("-T", 1)[0]
         wanted.add(epic)
-    lines = manifest.splitlines()
     chunks: list[str] = []
     keep = False
-    for line in lines:
+    for line in manifest.splitlines():
         if re.match(r"\s*- id:\s+\S+", line):
             keep = any(item in line for item in wanted)
         if keep:
@@ -45,12 +64,27 @@ def scope_text(manifest: str, ids: list[str]) -> str:
 
 
 def mentioned(scope: str) -> set[str]:
-    """Path-like tokens in the scope text."""
+    """Return path-like tokens found in the scope text.
+
+    Args:
+        scope: Extracted manifest slice text.
+
+    Returns:
+        Set of backtick-stripped path tokens.
+    """
     return {token.strip("`") for token in _PATH.findall(scope)}
 
 
 def outside_scope(changed: list[str], scope: str) -> list[str]:
-    """Changed paths that the scope text does not name and the allowlist skips."""
+    """Return changed paths not named in ``scope`` and not allowlisted.
+
+    Args:
+        changed: Repo-relative paths modified by the pull request.
+        scope: Extracted manifest slice text.
+
+    Returns:
+        Changed paths that do not match any scope token or allowlist entry.
+    """
     tokens = mentioned(scope)
     missing: list[str] = []
     for path in changed:
@@ -66,7 +100,15 @@ def outside_scope(changed: list[str], scope: str) -> list[str]:
 
 
 def changed_paths(root: Path, base: str) -> list[str]:
-    """Paths changed between base and HEAD."""
+    """Return paths changed between ``base`` and HEAD.
+
+    Args:
+        root: Repository root directory.
+        base: Git base ref or commit SHA.
+
+    Returns:
+        List of changed repo-relative paths, or empty list on git error.
+    """
     result = subprocess.run(
         ["git", "diff", "--name-only", f"{base}...HEAD"],
         cwd=root,
@@ -79,15 +121,70 @@ def changed_paths(root: Path, base: str) -> list[str]:
     return [line for line in result.stdout.splitlines() if line]
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Print the advisory. Exit 0 even when paths sit outside the scope."""
+def _parse_args(argv: list[str] | None) -> argparse.Namespace:
+    """Parse CLI arguments for the scope audit check.
+
+    Args:
+        argv: Optional CLI argument list.
+
+    Returns:
+        Parsed argparse namespace.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--title", default="")
     parser.add_argument("--body", default="")
     parser.add_argument("--base", default="")
     parser.add_argument("--self-test", action="store_true")
-    args = parser.parse_args(argv)
+    return parser.parse_args(argv)
+
+
+def _format_report(ids: list[str], missing: list[str]) -> str:
+    """Render the markdown scope audit summary.
+
+    Args:
+        ids: Cited task ids.
+        missing: Changed paths outside the declared scope.
+
+    Returns:
+        Formatted markdown summary ending with a newline.
+    """
+    lines = ["# Scope audit", ""]
+    if ids:
+        lines.append("Tasks: " + ", ".join(ids))
+    else:
+        lines.append("No task id in the pull request title or body.")
+    if missing:
+        lines.append("")
+        lines.append("Paths not named by the linked task or epic:")
+        lines.extend(f"- `{path}`" for path in missing)
+    elif ids:
+        lines.append("Every changed path is named or allowlisted.")
+    return "\n".join(lines) + "\n"
+
+
+def _write_summary(text: str) -> None:
+    """Append ``text`` to ``GITHUB_STEP_SUMMARY`` when configured.
+
+    Args:
+        text: Markdown report to append.
+    """
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with Path(summary).open("a", encoding="utf-8") as handle:
+            handle.write(text)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Print the advisory and exit 0 even when paths sit outside the scope.
+
+    Args:
+        argv: Optional CLI argument list.
+
+    Returns:
+        Process exit status (0, or 1 only on ``--self-test`` failure).
+    """
+    args = _parse_args(argv)
     if args.self_test:
         return _self_test()
     root = args.root.resolve()
@@ -97,31 +194,19 @@ def main(argv: list[str] | None = None) -> int:
     )
     ids = task_ids(f"{args.title}\n{args.body}")
     scope = scope_text(manifest, ids)
-    base = args.base or "HEAD"
-    changed = changed_paths(root, base) if args.base else []
-    missing = outside_scope(changed, scope)
-    lines = ["# Scope audit", ""]
-    if not ids:
-        lines.append("No task id in the pull request title or body.")
-    else:
-        lines.append("Tasks: " + ", ".join(ids))
-    if missing:
-        lines.append("")
-        lines.append("Paths not named by the linked task or epic:")
-        lines.extend(f"- `{path}`" for path in missing)
-    elif ids:
-        lines.append("Every changed path is named or allowlisted.")
-    text = "\n".join(lines) + "\n"
-    summary = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary:
-        with Path(summary).open("a", encoding="utf-8") as handle:
-            handle.write(text)
+    changed = changed_paths(root, args.base) if args.base else []
+    text = _format_report(ids, outside_scope(changed, scope))
+    _write_summary(text)
     sys.stdout.write(text)
     return 0
 
 
 def _self_test() -> int:
-    """A named path is in scope. An unnamed path is reported. The exit is 0."""
+    """Verify named paths stay in scope while unnamed paths are reported.
+
+    Returns:
+        0 when self-test assertions pass, 1 otherwise.
+    """
     manifest = "      - id: CMN-1-T1\n        files:\n          - scripts/a.sh\n"
     scope = scope_text(manifest, ["CMN-1-T1"])
     missing = outside_scope(["scripts/a.sh", "scripts/b.sh", "CHANGELOG.md"], scope)

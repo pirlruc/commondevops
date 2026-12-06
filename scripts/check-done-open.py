@@ -15,74 +15,135 @@ import sys
 import yaml
 
 
+def _walk_done_ids(node: object, found: list[str]) -> None:
+    """Recursively collect ids of mappings marked ``status: done``.
+
+    Args:
+        node: Parsed YAML object node (dict, list, or scalar).
+        found: Accumulator list of matching manifest ids.
+    """
+    if isinstance(node, dict):
+        if node.get("status") == "done" and isinstance(node.get("id"), str):
+            found.append(node["id"])
+        for value in node.values():
+            _walk_done_ids(value, found)
+    elif isinstance(node, list):
+        for item in node:
+            _walk_done_ids(item, found)
+
+
 def done_ids(path: str) -> list[str]:
+    """Return every manifest id marked ``status: done`` in ``path``.
+
+    Args:
+        path: Path to ``docs/issues.yml``.
+
+    Returns:
+        List of issue ids whose manifest status is ``done``.
+    """
     with open(path, encoding="utf-8") as handle:
         data = yaml.safe_load(handle)
     found: list[str] = []
-
-    def walk(node: object) -> None:
-        if isinstance(node, dict):
-            if node.get("status") == "done" and isinstance(node.get("id"), str):
-                found.append(node["id"])
-            for value in node.values():
-                walk(value)
-        elif isinstance(node, list):
-            for item in node:
-                walk(item)
-
-    walk(data)
+    _walk_done_ids(data, found)
     return found
 
 
+def _fetch_issues_page(
+    repo: str, env: dict[str, str], page: int
+) -> list[dict[str, object]]:
+    """Fetch one page of open GitHub issues via ``gh api``.
+
+    Args:
+        repo: GitHub repository in ``OWNER/NAME`` form.
+        env: Process environment containing ``GH_TOKEN``.
+        page: 1-based pagination index.
+
+    Returns:
+        List of raw GitHub issue payload dicts.
+    """
+    completed = subprocess.run(
+        [
+            "gh",
+            "api",
+            f"repos/{repo}/issues?state=open&per_page=100&page={page}",
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=30,
+    )
+    if completed.returncode != 0:
+        raise SystemExit(completed.stderr.strip() or "gh api failed")
+    payload = json.loads(completed.stdout)
+    if not isinstance(payload, list):
+        raise SystemExit("GitHub issues payload was not a list")
+    return payload
+
+
 def open_titles(repo: str, token: str) -> list[str]:
-    """List open issue titles via the gh CLI, which the CI runner already has."""
+    """List open issue titles via the gh CLI, which the CI runner already has.
+
+    Args:
+        repo: GitHub repository in ``OWNER/NAME`` form.
+        token: GitHub token passed to ``gh`` via ``GH_TOKEN``.
+
+    Returns:
+        Titles of all open non-PR issues in ``repo``.
+    """
     titles: list[str] = []
     page = 1
     env = os.environ.copy()
     env["GH_TOKEN"] = token
     while True:
-        completed = subprocess.run(
-            [
-                "gh",
-                "api",
-                f"repos/{repo}/issues?state=open&per_page=100&page={page}",
-            ],
-            check=False,
-            capture_output=True,
-            text=True,
-            env=env,
-            timeout=30,
-        )
-        if completed.returncode != 0:
-            raise SystemExit(completed.stderr.strip() or "gh api failed")
-        payload = json.loads(completed.stdout)
-        if not isinstance(payload, list):
-            raise SystemExit("GitHub issues payload was not a list")
+        payload = _fetch_issues_page(repo, env, page)
         if not payload:
             break
-        for item in payload:
-            if "pull_request" in item:
-                continue
-            titles.append(item.get("title") or "")
+        titles.extend(
+            str(item.get("title") or "")
+            for item in payload
+            if "pull_request" not in item
+        )
         if len(payload) < 100:
             break
         page += 1
     return titles
 
 
-def main() -> int:
-    manifest = sys.argv[1] if len(sys.argv) > 1 else "docs/issues.yml"
+def _resolve_lookup_config(manifest: str) -> tuple[str, str] | None:
+    """Return ``(repo, token)`` or print the skip reason and return None.
+
+    Args:
+        manifest: Path to the manifest YAML file.
+
+    Returns:
+        ``(repo, token)`` pair when lookup can proceed, otherwise None.
+    """
     if not os.path.isfile(manifest):
         print(f"note: {manifest} absent; skipping done-vs-open")
-        return 0
+        return None
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
     if not token:
         print("no token — done-vs-open lookup did not run")
-        return 0
+        return None
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     if not repo:
         print("no GITHUB_REPOSITORY — done-vs-open lookup did not run")
+        return None
+    return repo, token
+
+
+def main() -> int:
+    """Compare done manifest ids against open GitHub issues.
+
+    Returns:
+        0 when no done id is still open (or lookup skipped), 1 otherwise.
+    """
+    manifest = sys.argv[1] if len(sys.argv) > 1 else "docs/issues.yml"
+    config = _resolve_lookup_config(manifest)
+    if config is None:
         return 0
+    repo, token = config
     ids = done_ids(manifest)
     try:
         titles = open_titles(repo, token)

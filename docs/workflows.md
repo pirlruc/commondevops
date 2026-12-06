@@ -486,7 +486,23 @@ itself. `runs_on` defaults to `ubuntu-24.04`. No checkout and no token.
 ## `common-suppression-diff.yml`
 
 Checks out the caller with full history and runs
-`scripts/check_suppressions.py`. An added suppression marker is allowed
+`scripts/check_suppressions.py`. Callers vendor `scripts/check_suppressions.py`
+and every `scripts/suppression_*.py` module it imports:
+
+- `scripts/check_suppressions.py`
+- `scripts/suppression_diff.py`
+- `scripts/suppression_gates.py`
+- `scripts/suppression_markers.py`
+- `scripts/suppression_parse.py`
+- `scripts/suppression_patterns.py`
+- `scripts/suppression_rules.py`
+
+A preflight check verifies that every `suppression_*.py` module imported by
+`scripts/check_suppressions.py` exists in the caller repository before running
+the checker; callers that still vendor the legacy self-contained single-file
+`scripts/check_suppressions.py` continue to work.
+
+An added suppression marker is allowed
 only when the line cites `deviation: <ID>` and that entry has `epic`.
 Added lines in `.trivyignore`, `.trivyignore.yaml`, `.grype.yaml`, and
 `.hadolint.yaml` are the same kind of suppression. The entry has `epic`,
@@ -499,7 +515,7 @@ by exact path. A caller passes `--exempt` for a fixture file. A file
 with the same basename elsewhere is scanned. A deleted test file prints
 an advisory with its assertion count. `blocking: false` makes
 the finding advisory. Cross-repo callers pass `scripts_ref` equal to the
-`uses:` pin. The script stays in the caller.
+`uses:` pin. The scripts stay in the caller.
 
 ## `common-pins-verify.yml`
 

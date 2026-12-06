@@ -57,6 +57,7 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | CMN-PERM-001 — no write scope on check workflows | Done (this wave; SARIF upload stays on supply-chain and scorecard) |
 | CMN-RUN-001 — `runs_on` on documentation callers | Done (already on the five workflows; recorded in `docs/workflows.md`) |
 | CMN-HYG-001 — doc hygiene check | Done (this wave; tag with 6.7.0) |
+| CMN-PY-001 — Python profile gate | Done on `feature-python-profile-gate` |
 
 ## Pins
 
@@ -88,6 +89,7 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 
 ```bash
 sh scripts/check-ci-local.sh
+PYTHON=.venv/bin/python sh scripts/check-python-profile.sh
 COMMONDEVOPS_CI_IMAGE=ci-lint:alpine-local COMMONDEVOPS_DOCKER_STEPS="actionlint shellcheck hadolint zizmor yamllint" \
   sh scripts/check-ci-docker.sh
 docker build -t ci-lint:alpine-local -f docker/ci-lint/Dockerfile.alpine docker/ci-lint
@@ -205,6 +207,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Recent history
 
+- 2026-12-06: **CMN-PY-001** (`feature-python-profile-gate`) enforces the org Python quality profile (`PY-CPLX-001`, `PY-CPLX-002`, `PY-DOC-001`, `PY-TEST-002`) via `scripts/check-python-profile.sh` and hash-locked `scripts/requirements-quality.txt` in `devops-ci.yml` and `scripts/check-ci-local.sh`, splits `check_suppressions.py` and `lint-doc-links.py` into helper modules, and adds a vendored-module preflight to `common-suppression-diff.yml`.
 - 2026-12-06: **v6.18.2** pins containerdevops **6.15.1** (`b7b9c0d`) across all image, Hub, and security workflows and drops the deprecated `commondevops_ref` input on the three image callers (CI-034, REL-PUB-005). Workflow-only release (no `docker/` changes, no image republish).
 - 2026-12-06: **v6.18.1** writes back the published 6.18.0 linux/amd64 digests to reusable defaults, `devops-security.yml`, and package docs (CI-062), and enables `verify_signature: true` on all five published rescans now that 6.18.0 is signed with cosign 3 (CMN-RESIGN-001).
 - 2026-12-06: **v6.18.0** (`d9e2245`) republished ci-lint, ci-supply-chain, and ci-iac with OpenSSL 3.5.10 and cosign 3 signatures, pinned containerdevops 6.14.0, and landed Wave 6 workflow hardening.
@@ -311,4 +314,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-06 — v6.18.2 containerdevops 6.15.1 (`b7b9c0d`) pin (`feature-containerdevops-6-15-1`). Image digests are 6.18.0 (cosign 3 verified). CMN-MCP-001 stays open. DOCKER-SEC-001 review 2026-12-19. DOCKER-PERF-001 (ci-iac 94.5%) review 2026-12-31.*
+*Last updated: 2026-12-06 — CMN-PY-001 Python profile gate and vendored suppression module preflight (`feature-python-profile-gate`). Release is v6.18.2 (containerdevops 6.15.1 `b7b9c0d`). Image digests are 6.18.0 (cosign 3 verified). CMN-MCP-001 stays open. DOCKER-SEC-001 review 2026-12-19. DOCKER-PERF-001 (ci-iac 94.5%) review 2026-12-31.*
