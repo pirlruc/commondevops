@@ -16,8 +16,8 @@ and semgrep. Not a product runtime — no `HEALTHCHECK`.
 
 | Tag | Meaning |
 |-----|---------|
-| `6.16.0` / `6.16.0-debian` / `latest` / `latest-debian` | Debian index `sha256:0e8f65beb0823813d79c1c8e76fda8ffa4a8c331208b2cc03e26246aeb264b1b`, linux/amd64 `sha256:adb9419a5d43a57c6d58d47de5354e771166aee846d5bc5085a5ec9e1c9d9d69` |
-| `6.16.0-alpine` / `latest-alpine` | Alpine index `sha256:98d9aa9056fd3358addf8dfb4942e065cfc9a4e1411ab8dc506459c3b0447fcf`, linux/amd64 `sha256:c72f737392cc5b4e8598bfb4f13b041e44d4daf794f9f9d980926fe1cfe83410` |
+| `6.18.0` / `6.18.0-debian` / `latest` / `latest-debian` | Debian index `sha256:e2f9f7746e39095d0d524ccd67d9d5c96edf5e1b93a89adb38bac46eac27ee5b`, linux/amd64 `sha256:32b4fca12dd64103d46505136c64c6880123168ef8eaf991269688ff4b7c3a4e` |
+| `6.18.0-alpine` / `latest-alpine` | Alpine index `sha256:a412654bb5a0248435a02ecdf706e1529d6b3c1d03a6d2a11f3e614269e8f33a`, linux/amd64 `sha256:5968a067a5637d00e4752f5c76c5bb0da26efc8cf5b2fb867eee1d0a335df54f` |
 | `6.10.1` / `6.10.1-debian` | Previous Debian index `sha256:fe8451208cea28fc7cd2953d289a39620379e9e762ca8e50563de2c53a0ec9b5`, linux/amd64 `sha256:9e3fa55713747600a8088912d9fd92366eeaf63e01902c9de3d550a0edde58a6` |
 | `6.10.1-alpine` | Previous Alpine index `sha256:a308e264ec008c21018fc4e37434dd50f6ebcc0f744eabfae2051763ab8ed1be`, linux/amd64 `sha256:583bc61a4b9a02d9ab55f4c33f3f8d8c4e22f36426c738d15d2e2d249f96659c` |
 | `6.8.0` / `6.8.0-debian` | Previous Debian index `sha256:7cc290f88b68cd9ed902019b3ad4ca24334fddd5e65007c1724f4d4d5af81a0b`, linux/amd64 `sha256:3ed6d8dcbb08abf82e563630f2c1218cf0e8f33bb883ed46770e147113af48b0` |
@@ -47,17 +47,17 @@ in production. A monthly rebuild may move `latest` off the SemVer tag — pin
 the digest, not `latest`.
 
 ```bash
-docker pull pirlruc/ci-lint:6.16.0
+docker pull pirlruc/ci-lint:6.18.0
 # or
-docker pull pirlruc/ci-lint:6.16.0-alpine
-docker pull pirlruc/ci-lint@sha256:adb9419a5d43a57c6d58d47de5354e771166aee846d5bc5085a5ec9e1c9d9d69
+docker pull pirlruc/ci-lint:6.18.0-alpine
+docker pull pirlruc/ci-lint@sha256:32b4fca12dd64103d46505136c64c6880123168ef8eaf991269688ff4b7c3a4e
 ```
 
 ## Quick start
 
 ```bash
 docker run --rm -v "$PWD:/workspace:ro" -w /workspace \
-  pirlruc/ci-lint:6.16.0 \
+  pirlruc/ci-lint:6.18.0 \
   actionlint .github/workflows/*.yml
 ```
 
@@ -70,7 +70,7 @@ docker run --rm \
   --security-opt no-new-privileges \
   --tmpfs /tmp:rw,noexec,nosuid,size=256m \
   -v "$PWD:/workspace:ro" -w /workspace \
-  pirlruc/ci-lint:6.16.0 \
+  pirlruc/ci-lint:6.18.0 \
   semgrep scan --config auto --error .
 ```
 
@@ -91,13 +91,16 @@ and `ci-container`).
 
 ## Verify a publish
 
+Signatures and provenance are stored on GHCR only. Docker Hub carries the same
+digest, so verify it against `ghcr.io`:
+
 ```bash
-docker pull pirlruc/ci-lint@sha256:adb9419a5d43a57c6d58d47de5354e771166aee846d5bc5085a5ec9e1c9d9d69
+docker pull pirlruc/ci-lint@sha256:32b4fca12dd64103d46505136c64c6880123168ef8eaf991269688ff4b7c3a4e
 
 cosign verify \
-  --certificate-identity-regexp 'https://github.com/pirlruc/commondevops/.github/workflows/' \
+  --certificate-identity-regexp '^https://github.com/pirlruc/containerdevops/\.github/workflows/container-publish\.yml@' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  pirlruc/ci-lint@sha256:adb9419a5d43a57c6d58d47de5354e771166aee846d5bc5085a5ec9e1c9d9d69
+  ghcr.io/pirlruc/ci-lint@sha256:32b4fca12dd64103d46505136c64c6880123168ef8eaf991269688ff4b7c3a4e
 ```
 
 Signing runs only when the source repository is public.
