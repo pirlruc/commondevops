@@ -52,7 +52,8 @@ _MARKERS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "",
         _re(
             r"\b",
-            "NOLINT",
+            "NO",
+            "LINT",
             r"\b|",
             "cppcheck",
             r"-suppress\b|#",
@@ -125,7 +126,7 @@ _MARKERS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("", _EMPTY_CATCH),
     ("", _re(r"hadolint\s+", "ignore", r"\b")),
     ("", _re(r"kics-scan\s+", "disable", r"\b")),
-    ("", _re(r"\b", "nosemgrep", r"\b|\b", "nosec", r"\b")),
+    ("", _re(r"\b", "no", "semgrep", r"\b|\b", "no", "sec", r"\b")),
     ("", _re(r"gitleaks\s*:\s*", "allow", r"\b")),
     ("", _re(r"@", "SuppressLint", r"\b|@", "SuppressWarnings", r"\b")),
     ("", _re(r"swiftformat\s*:\s*", "disable", r"\b")),
