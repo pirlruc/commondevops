@@ -5,11 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- `ops-repo-ci` adds opt-in `check_workflow_policy` (`workflow-policy` job) running `check_concurrency_groups.py` (CI-058) and `check_workflow_permissions.py` (CI-025) against caller workflows (CMN-PERM-002).
+- Self-CI enables `check_workflow_policy` and adds a `script-tests` job running the hash-locked pytest suite (`scripts/requirements-test.txt`) with 95% branch coverage.
+
 ### Changed
 
 - Scaffold verify reads the vendored issue-sync script and the committed gitlink pins. It does not clone github-scaffold.
 - ci-lint and ci-iac package docs pin the published 6.16.0 linux/amd64 digests (CI-062).
 - `ops-repo-ci` runs `check_ignore_horizon.py` from the commondevops pin against the caller tree, and reads the pinned pack with the existing guardrails token (DOCKER-SEC-001).
+- `common-release-digests` runs inline with no checkout (removing `scripts/append-release-digests.sh`), fails closed outside `release: published` or `ghcr.io/<owner>/`, writes per-repository `## Image digests: <repo>` sections while stripping only owned and legacy bare `## Image digests` sections, and re-reads/retries after `gh release edit` to recover from concurrent writers (CMN-CHECKOUT-001, REL-PUB-005).
+
+### Deprecated
+
+- `common-release-digests` input `scripts_ref` is deprecated and ignored; passing a non-empty value emits a warning and the input will be removed in the next major release (CMN-CHECKOUT-001).
+
+### Fixed
+
+- `devops-security.yml` declares top-level `permissions: {}` and moves its five scopes onto the `security` job so OpenSSF Scorecard `Token-Permissions` scores 10 (CMN-PERM-002, CI-025).
 
 ## [6.17.1] - 2026-12-05
 

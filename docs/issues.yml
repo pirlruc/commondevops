@@ -1,7 +1,7 @@
 # Authored backlog for commondevops.
 #
 # Schema: https://github.com/pirlruc/github-scaffold/blob/main/docs/issues-schema.md
-# Methodology: https://github.com/pirlruc/methodologies/tree/1.8.0/github-issue-adr
+# Methodology: https://github.com/pirlruc/methodologies/tree/1.15.0/github-issue-adr
 
 milestones:
   - name: Phase 1 — Foundation
@@ -2859,3 +2859,253 @@ milestones:
         - actionlint .github/workflows/ci-lint-image.yml
         guardrail_refs:
         - CI-034
+
+  - name: Wave 6
+    status: open
+    epics:
+    - id: CMN-PIN-004
+      status: open
+      title: Hold one tagged containerdevops pin
+      decision: >-
+        In the context of image and Hub workflows that call containerdevops,
+        facing one untagged pin and one 6.11.0 pin in the same repository,
+        we decided every uses and scripts_ref names the containerdevops
+        6.13.0 commit, to achieve CI-034, accepting a re-pin when
+        containerdevops tags again.
+      overview:
+        problem: Image workflows pin containerdevops 5ede321, which has no tag. Hub workflows pin 6.11.0.
+        goal: One containerdevops revision, a tagged one, across every workflow and doc.
+      acceptance_criteria:
+      - grep finds one containerdevops revision under .github/workflows
+      - That revision is the 6.13.0 tag commit
+      guardrail_refs:
+      - CI-034
+      - CI-018
+      tasks:
+      - id: CMN-PIN-004-T1
+        status: open
+        title: Re-pin containerdevops to 6.13.0
+        instructions:
+          files:
+          - .github/workflows/
+          - docs/workflows.md
+          - README.md
+        verification:
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - CI-034
+    - id: CMN-PERM-002
+      status: open
+      title: Clear the token-permission regression
+      decision: >-
+        In the context of the wave 5 orchestrator and pipeline callers,
+        facing 20 Scorecard Token-Permissions alerts that containerdevops
+        does not raise for the same scopes, we decided to keep every
+        top-level permissions block empty or read-only and grant writes only
+        on jobs, enforced by a CI check, to achieve a Token-Permissions score
+        of 10 (CI-025, CI-031), accepting that a needed job-level write still
+        shows as a Scorecard detail.
+      overview:
+        problem: >-
+          devops-security.yml grants security-events write at the top level, so
+          Token-Permissions scores 9 and Scorecard emits every job-level write as an alert.
+        goal: Every top-level permissions block is empty or read-only, and Token-Permissions scores 10.
+      acceptance_criteria:
+      - A local Scorecard Token-Permissions run scores 10
+      - No caller grants less than its callee requests
+      - CI fails on a top-level write or a missing top-level permissions block
+      guardrail_refs:
+      - CI-025
+      - CI-031
+      tasks:
+      - id: CMN-PERM-002-T1
+        status: open
+        title: Move the devops-security grants onto its job
+        instructions:
+          files:
+          - .github/workflows/devops-security.yml
+        verification:
+        - actionlint .github/workflows/devops-security.yml
+        - scorecard --local . --checks=Token-Permissions scores 10
+        guardrail_refs:
+        - CI-025
+        - CI-031
+      - id: CMN-PERM-002-T2
+        status: open
+        title: Fail CI on a top-level write or an undeclared top-level permissions block
+        instructions:
+          files:
+          - scripts/check_workflow_permissions.py
+          - scripts/test_check_workflow_permissions.py
+          - scripts/test_check_workflow_permissions_cli.py
+          - .github/workflows/ops-repo-ci.yml
+          - .github/workflows/devops-ci.yml
+        verification:
+        - python3 -m pytest scripts/test_check_workflow_permissions.py
+        - python3 scripts/check_workflow_permissions.py .github/workflows
+        guardrail_refs:
+        - CI-025
+    - id: CMN-CHECKOUT-001
+      status: open
+      title: Keep the release-digests write job off a caller-chosen checkout
+      decision: >-
+        In the context of the release-digests reusable, facing a contents
+        write job that checks out this repository at a ref taken from a
+        workflow_call input, we decided to run the digest script inline with
+        no checkout and keep scripts_ref as a deprecated, ignored input, to
+        achieve one owner (the uses pin) for the code that holds the release
+        token without breaking pinned callers, accepting a dead input until
+        the next major release removes it.
+      overview:
+        problem: CodeQL actions/untrusted-checkout fires on common-release-digests.
+        goal: The write job has no checkout, and one release keeps every image's digest table.
+      acceptance_criteria:
+      - CodeQL actions analysis has no untrusted-checkout result on the file
+      - A non-release event fails closed
+      - A caller that still passes scripts_ref runs and gets a deprecation warning
+      - Two image workflows publishing in one release both keep their digest tables
+      guardrail_refs:
+      - CI-034
+      - CI-031
+      tasks:
+      - id: CMN-CHECKOUT-001-T1
+        status: open
+        title: Inline the release-digests script and deprecate scripts_ref
+        instructions:
+          files:
+          - .github/workflows/common-release-digests.yml
+          - scripts/append-release-digests.sh
+        verification:
+        - actionlint .github/workflows/common-release-digests.yml
+        - codeql database analyze with actions-security-extended has no untrusted-checkout result
+        guardrail_refs:
+        - CI-034
+      - id: CMN-CHECKOUT-001-T2
+        status: open
+        title: Keep every image's digest table when one release publishes several images
+        instructions:
+          files:
+          - .github/workflows/common-release-digests.yml
+        verification:
+        - actionlint .github/workflows/common-release-digests.yml
+        guardrail_refs:
+        - REL-PUB-005
+    - id: CMN-CRON-001
+      status: open
+      title: Report a silent schedule from push and pull request runs
+      decision: >-
+        In the context of ops repositories whose crons went silent for five
+        weeks, facing a watchdog that cannot run on the schedule it guards,
+        we decided an advisory ops-repo-ci check that compares each cron
+        with its last schedule run, to achieve detection on the next push,
+        accepting an actions read scope and an API call per workflow.
+      overview:
+        problem: No schedule event landed between 2026-10-30 and 2026-12-05 and nothing reported it.
+        goal: ops-repo-ci warns when a workflow's last schedule run is older than two periods plus 24 hours.
+      acceptance_criteria:
+      - scripts/check_schedule_liveness.py has tests at the coverage gate
+      - ops-repo-ci takes check_schedule_liveness and never fails on it
+      guardrail_refs:
+      - CI-063
+      - CI-067
+      tasks:
+      - id: CMN-CRON-001-T1
+        status: open
+        title: Add the schedule liveness script and ops-repo-ci input
+        instructions:
+          files:
+          - scripts/cron_schedule.py
+          - scripts/check_schedule_liveness.py
+          - scripts/test_cron_schedule.py
+          - scripts/test_check_schedule_liveness.py
+          - scripts/test_check_schedule_liveness_http.py
+          - .github/workflows/ops-repo-ci.yml
+          - .github/workflows/devops-ci.yml
+        verification:
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - CI-063
+    - id: CMN-RESIGN-001
+      status: open
+      title: Republish the images signed with cosign 3
+      decision: >-
+        In the context of ci-lint, ci-supply-chain, and ci-iac published by
+        6.16.0 with cosign 2, facing rescans that cannot verify the
+        signature and Debian findings that have a fixed version, we decided
+        to refresh the bases and publish through container-image-pipeline,
+        to achieve SC-SIGN-002 on every rescan, accepting new digests.
+      overview:
+        problem: The 6.16.0 images carry cosign 2 signatures and fixable Debian findings.
+        goal: The next release publishes all three images signed with cosign 3.1.6 and the rescans verify them.
+      acceptance_criteria:
+      - The release publish verifies each signature in the job
+      - devops-security sets verify_signature on the new digests
+      - Fixable Debian posture findings drop
+      guardrail_refs:
+      - SC-SIGN-002
+      - CI-062
+      - DOCKER-BUILD-006
+      tasks:
+      - id: CMN-RESIGN-001-T1
+        status: open
+        title: Refresh the bases and republish
+        instructions:
+          files:
+          - docker/ci-lint/
+          - docker/ci-supply-chain/
+          - docker/ci-iac/
+        verification:
+        - docker build -f docker/ci-lint/Dockerfile docker/ci-lint
+        guardrail_refs:
+        - DOCKER-BUILD-006
+      - id: CMN-RESIGN-001-T2
+        status: open
+        title: Write the digests back and verify signatures
+        instructions:
+          files:
+          - .github/workflows/devops-security.yml
+          - .github/workflows/common-supply-chain.yml
+          - docs/
+        verification:
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - CI-062
+        - SC-SIGN-002
+    - id: CMN-PY-001
+      status: open
+      title: Gate the repository's Python scripts on the org Python profile
+      decision: >-
+        In the context of the Python checkers under scripts/, facing radon
+        and interrogate gates that no workflow runs and existing scripts
+        below the PY-CPLX-002 maintainability floor, we decided to add a
+        Python quality job to devops-ci and refactor the scripts that miss,
+        to achieve the org default on every script, accepting refactors of
+        working checkers.
+      overview:
+        problem: >-
+          No workflow runs radon or interrogate on scripts/. check_suppressions.py
+          (MI 21.67) and lint-doc-links.py (MI 30.21) are below the per-file floor
+          of 40, and the script average (53) is below 60.
+        goal: devops-ci fails when a script misses the Python profile, and every script passes.
+      acceptance_criteria:
+      - devops-ci runs radon cc, radon mi, and interrogate against the profile thresholds
+      - Every script under scripts/ meets PY-CPLX-001, PY-CPLX-002, and PY-DOC-001
+      guardrail_refs:
+      - PY-CPLX-001
+      - PY-CPLX-002
+      - PY-DOC-001
+      tasks:
+      - id: CMN-PY-001-T1
+        status: open
+        title: Add the Python profile job and refactor the scripts that miss
+        instructions:
+          files:
+          - .github/workflows/devops-ci.yml
+          - scripts/check_suppressions.py
+          - scripts/lint-doc-links.py
+          - scripts/check-ci-local.sh
+        verification:
+        - radon mi -s scripts/*.py reports every file at 40 or more and an average of 60 or more
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - PY-CPLX-002

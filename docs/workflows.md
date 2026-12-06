@@ -50,6 +50,8 @@ or the reusable job fails at startup with no useful callee message.
 | `common-scorecard.yml` | `contents: read`, `security-events: write`, `id-token: write` |
 | `common-release.yml` | `contents: write` |
 | `common-release-sign.yml` | `contents: write`, `id-token: write`, `attestations: write` |
+| `common-release-digests.yml` | `contents: write`, `packages: read` |
+| `ops-repo-ci.yml` | `contents: read`, `packages: read`, `actions: read` (for Scorecard and `check_schedule_liveness`), `security-events: write`, `id-token: write` |
 | `ci-lint-image.yml` / `ci-supply-chain-image.yml` / `ci-iac-image.yml` | `contents: read`; `packages: write` on build; `packages: read` on scan; `packages: write` on publish |
 
 GHCR visibility and Actions package access cannot be set via API. The dispatch-only helper
@@ -224,6 +226,26 @@ Same inputs as `common-release.yml`. `sign` defaults to true. `runs_on` is the
 same JSON runner input. Caller job permissions are `contents: write`,
 `id-token: write`, and `attestations: write`.
 
+## `common-release-digests.yml`
+
+Appends index and platform digest tables to a GitHub Release on
+`release: published` (REL-PUB-005). Runs inline with no repository checkout so
+the `uses:` pin is the only revision that runs with the release token. Fails
+closed on non-`release: published` events and rejects image refs outside
+`ghcr.io/<owner>/`. Caller job permissions are `contents: write` and
+`packages: read` (CI-031).
+
+Writes one section per image repository (`## Image digests: <ghcr repo without tag>`),
+grouping multiple tags of the same repository (for example Debian and `-alpine`)
+under one heading. Rewrites strip only the sections owned by the current run plus
+any legacy bare `## Image digests` section, then re-read and retry after
+`gh release edit` to recover from concurrent sibling writers.
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `images` | (required) | Space-separated `ghcr.io/<owner>/…:<tag>` image refs to inspect |
+| `scripts_ref` | `""` | Deprecated and ignored. Emits a warning when non-empty; removed in the next major release |
+
 ---
 
 ## `ci-lint-image.yml` / `ci-supply-chain-image.yml` (callers)
@@ -273,8 +295,8 @@ reusables against this repository (`scripts_ref: ${{ github.sha }}`).
 
 Weekly secrets/SAST, supply-chain, Scorecard, and registry rescans of the
 published linux/amd64 images through containerdevops
-`container-published-rescan.yml` at 6.11.0
-(`b6626ab860c340d4cdce2ea365ef02d9ceb48400`). The rescan targets move
+`container-published-rescan.yml` at 6.13.0
+(`4f6994d9328bb159b9921b25177b8ffd2b9a94bc`). The rescan targets move
 with each image release. Image CI calls `container-scan.yml` at that
 same commit.
 
@@ -305,8 +327,8 @@ The same SHA is the sparse-checkout ref for this runner.
 
 ## Published-image rescan caller (CMN-RESCAN-001)
 
-Copy-ready job. Pin containerdevops **6.11.0**
-(`b6626ab860c340d4cdce2ea365ef02d9ceb48400`) for both `uses:` and `scripts_ref`.
+Copy-ready job. Pin containerdevops **6.13.0**
+(`4f6994d9328bb159b9921b25177b8ffd2b9a94bc`) for both `uses:` and `scripts_ref`.
 Digest-pin the image (CI-026); do not float on `:latest`.
 
 ```yaml
@@ -316,10 +338,10 @@ Digest-pin the image (CI-026); do not float on `:latest`.
       contents: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b6626ab860c340d4cdce2ea365ef02d9ceb48400
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@4f6994d9328bb159b9921b25177b8ffd2b9a94bc # 6.13.0
     with:
       image: ghcr.io/pirlruc/<image>@sha256:<digest>
-      scripts_ref: b6626ab860c340d4cdce2ea365ef02d9ceb48400
+      scripts_ref: 4f6994d9328bb159b9921b25177b8ffd2b9a94bc # 6.13.0
       pkg_types: library
       ignorefile: docker/<image>/.trivyignore.yaml
       results_artifact: published-<image>-scan
@@ -491,3 +513,31 @@ Checks out the caller, then checks out `pirlruc/guardrails` at the
 Pass `checkout_token` when that submodule is private
 (`GUARDRAILS_READ_TOKEN`). Dependabot pull requests skip this job because
 they cannot read Actions secrets.
+
+## `ops-repo-ci.yml`
+
+Single reusable entry point for language-workflow repository self-CI:
+infra lint, pin verify, doc verify, secrets/SAST, Scorecard, plus opt-in
+checks for published image digests, scanner ignore horizons, scheduled
+workflow liveness, and workflow policy (concurrency groups and top-level
+permissions).
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `scripts_ref` | required | Must equal the caller `uses:` pin (CI-034) |
+| `blocking` | `true` | Fail infra, docs, and secrets jobs on gate errors |
+| `shell_scripts` | `scripts/*.sh` | Shell scripts for infra lint and doc verify |
+| `run_shfmt` | `true` | Run shfmt from infra lint |
+| `container_image` | pinned `ci-lint` Debian digest | Job container for infra lint and secrets |
+| `mount_runner_git` | `false` | Bind-mount the runner git into the job container |
+| `install_runner_packages` | `false` | Install runner packages before secrets/SAST |
+| `run_scorecard` | `true` | Run OpenSSF Scorecard |
+| `scorecard_blocking` | `false` | Fail the Scorecard job on findings |
+| `run_secrets` | `true` | Run secrets and SAST |
+| `check_published_digests` | `false` | Fail when a workflow pins an older tag than the newest release that published images |
+| `check_ignore_horizon` | `false` | Fail when a scanner ignore is past `vuln_ignore_max_days` (DOCKER-SEC-001); needs `guardrails_token` |
+| `check_schedule_liveness` | `false` | Warn when a scheduled workflow has not run for two periods plus 24 hours (advisory, CI-063). Requires `actions: read` on the caller job |
+| `check_workflow_policy` | `false` | Fail on reusable concurrency-group (CI-058) or top-level permissions (CI-025) policy violations. Requires `contents: read` on the caller job |
+| `ruff_paths` | `""` | Paths for the doc-verify ruff check |
+| `yaml_files` | `""` | YAML files for the doc-verify parser |
+| `yaml_globs` | `""` | YAML globs for the doc-verify parser |
