@@ -3121,7 +3121,7 @@ milestones:
         - DOCKER-PERF-001
         - DOCKER-BUILD-006
     - id: CMN-PY-001
-      status: open
+      status: done
       title: Gate the repository's Python scripts on the org Python profile
       decision: >-
         In the context of the Python checkers under scripts/, facing radon
@@ -3145,7 +3145,7 @@ milestones:
       - PY-DOC-001
       tasks:
       - id: CMN-PY-001-T1
-        status: open
+        status: done
         title: Add the Python profile job and refactor the scripts that miss
         instructions:
           files:

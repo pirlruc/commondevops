@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- Python quality profile gate (`scripts/check-python-profile.sh`, hash-locked `scripts/requirements-quality.txt` pinning `radon` and `interrogate`) in `devops-ci.yml` (`script-tests`) and `scripts/check-ci-local.sh` enforcing `PY-CPLX-001`, `PY-CPLX-002`, `PY-DOC-001`, and `PY-TEST-002` against `docs/guardrails/python/profile.thresholds.yml` (CMN-PY-001).
+
+### Changed
+
+- `scripts/check_suppressions.py` is split into `scripts/suppression_*.py` helper modules (`suppression_diff.py`, `suppression_gates.py`, `suppression_markers.py`, `suppression_parse.py`, `suppression_patterns.py`, `suppression_rules.py`). Callers of `common-suppression-diff.yml` vendor `scripts/check_suppressions.py` plus every `scripts/suppression_*.py` module it imports; a preflight fails fast if any imported module is missing while keeping single-file callers working.
+- `scripts/lint-doc-links.py` is split into `scripts/doc_links_*.py` helper modules (`doc_links_fences.py`, `doc_links_parse.py`, `doc_links_root.py`), with unit tests and coverage added to `devops-ci.yml` and `scripts/check-ci-local.sh`.
+
 ## [6.18.2] - 2026-12-06
 
 Workflow-only release: no change under `docker/`, so `release-scope` does not republish images.
