@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.18.2] - 2026-12-06
+
+Workflow-only release: no change under `docker/`, so `release-scope` does not republish images.
+
+### Changed
+
+- Image, Hub, and security workflows pin containerdevops 6.15.1 (`b7b9c0d582925e38fdb5a8258f9c2e2c8ea7c3da`) (CI-034), so the next image release writes every image's `## Image digests: <repo>` section and runs `release-digests` when the Alpine publish is skipped (REL-PUB-005).
+- Image pipeline callers (`ci-lint-image.yml`, `ci-supply-chain-image.yml`, `ci-iac-image.yml`) drop the deprecated `commondevops_ref` input (ignored since containerdevops 6.15.0 because `common-release-digests` runs inline from its `uses:` pin).
+- Handoff notes correct the silent-schedule investigation (the cause is not account-level, as sibling repositories on the same account still fire) and record the sibling adoption Epics.
+
+### Fixed
+
+- `scripts/check-ci-docker.sh` and the local-CI example in `docs/workflows.md` default to ci-lint 6.18.0 linux/amd64 (`sha256:32b4fca1…`) instead of 6.10.1 (CI-062).
+- The copy-ready `container-published-rescan` job in `docs/workflows.md` grants `actions: read`, which the callee declares; without it GitHub rejects the call at startup.
+
 ## [6.18.1] - 2026-12-06
 
 ### Changed
