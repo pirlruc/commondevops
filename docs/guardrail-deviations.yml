@@ -28,3 +28,19 @@ deviations:
     owner: pirlruc
     approved_by: pirlruc
     review: 2026-12-19
+  - id: DOCKER-PERF-001
+    key: min_image_efficiency_percent
+    org_default: 95
+    repo_value: 94.5
+    epic: CMN-DIVE-001
+    why: >-
+      ci-iac only. The DHI python:3.13-debian13-dev base still ships OpenSSL
+      3.5.9-1~deb13u1+dhi2. The final stage upgrades it to 3.5.10-1~deb13u1
+      for CVE-2026-107494 and CVE-2026-124709, which leaves the replaced
+      libcrypto, libssl, openssl, and legacy provider files (about 18 MB) in
+      the base layer. ci-iac is the smallest image, so dive drops to 94.70%.
+      ci-lint and ci-supply-chain stay at the org default. Remove the
+      override and the in-image upgrade when the DHI base ships 3.5.10.
+    owner: pirlruc
+    approved_by: pirlruc
+    review: 2026-12-31

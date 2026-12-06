@@ -3071,6 +3071,55 @@ milestones:
         guardrail_refs:
         - CI-062
         - SC-SIGN-002
+    - id: CMN-DIVE-001
+      status: open
+      title: Hold ci-iac at 94.5% dive efficiency until the DHI base ships OpenSSL 3.5.10
+      decision: >-
+        In the context of the ci-iac image, facing an in-image OpenSSL
+        upgrade that leaves the replaced base files in a lower layer and
+        drops dive efficiency to 94.70%, we decided to pass a 94.5% minimum
+        for ci-iac only through the container pipeline override and record
+        a deviation, to achieve the OpenSSL CVE fixes without flattening the
+        image, accepting a temporary gate below the org default until the
+        DHI base refresh.
+      overview:
+        problem: ci-iac fails DOCKER-PERF-001 (94.70% < 95%) after the OpenSSL 3.5.10 upgrade.
+        goal: ci-iac publishes with the OpenSSL fix, and the override is removed once the base ships 3.5.10.
+      acceptance_criteria:
+      - Only ci-iac-image.yml passes min_image_efficiency_percent
+      - The pipeline prints a warning naming DOCKER-PERF-001 whenever the override is below the org default
+      - The deviation review date is honoured; on a base refresh with OpenSSL 3.5.10 the override, the in-image upgrade, and the deviation are removed together
+      guardrail_refs:
+      - DOCKER-PERF-001
+      - DOCKER-BUILD-006
+      tasks:
+      - id: CMN-DIVE-001-T1
+        status: open
+        title: Pass the ci-iac efficiency override and pin the containerdevops release that accepts it
+        instructions:
+          files:
+          - .github/workflows/ci-iac-image.yml
+          - docs/guardrail-deviations.yml
+        verification:
+        - actionlint .github/workflows/ci-iac-image.yml
+        - dive --ci --json on ci-iac reports at least 94.5%
+        guardrail_refs:
+        - DOCKER-PERF-001
+      - id: CMN-DIVE-001-T2
+        status: open
+        title: Remove the override when the DHI base ships OpenSSL 3.5.10
+        instructions:
+          files:
+          - .github/workflows/ci-iac-image.yml
+          - docker/ci-iac/Dockerfile
+          - docker/ci-lint/Dockerfile
+          - docker/ci-supply-chain/Dockerfile
+          - docs/guardrail-deviations.yml
+        verification:
+        - dive --ci --json on ci-iac reports at least 95%
+        guardrail_refs:
+        - DOCKER-PERF-001
+        - DOCKER-BUILD-006
     - id: CMN-PY-001
       status: open
       title: Gate the repository's Python scripts on the org Python profile
