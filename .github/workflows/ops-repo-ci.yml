@@ -201,10 +201,11 @@ jobs:
         with:
           persist-credentials: false
           path: caller
+      # Compound form lets CodeQL trace scripts_ref through callers instead of its *ref* input name heuristic.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pirlruc/commondevops
-          ref: ${{ inputs.scripts_ref }}
+          ref: ${{ inputs.scripts_ref || github.sha }}
           path: tool
           persist-credentials: false
           sparse-checkout: scripts/check_ignore_horizon.py
@@ -241,7 +242,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pirlruc/commondevops
-          ref: ${{ inputs.scripts_ref }}
+          ref: ${{ inputs.scripts_ref || github.sha }}
           path: tool
           persist-credentials: false
           sparse-checkout: |
@@ -272,7 +273,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pirlruc/commondevops
-          ref: ${{ inputs.scripts_ref }}
+          ref: ${{ inputs.scripts_ref || github.sha }}
           path: tool
           persist-credentials: false
           sparse-checkout: |

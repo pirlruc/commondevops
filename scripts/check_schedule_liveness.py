@@ -16,10 +16,10 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
+import subprocess
 import sys
-import urllib.error
 import urllib.parse
-import urllib.request
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,8 +32,8 @@ from cron_schedule import (
     schedule_window_stats,
 )
 
-DEFAULT_API_BASE = "https://api.github.com"
 DEFAULT_GRACE_HOURS = 24.0
+HTTP_STATUS_RE = re.compile(rb"^HTTP/[0-9.]+\s+(\d{3})\b")
 MAX_RESPONSE_BYTES = 1_048_576
 REQUEST_TIMEOUT_SECONDS = 30
 
@@ -225,64 +225,121 @@ def discover_scheduled_workflows(root: Path) -> list[WorkflowSchedule]:
     return discovered
 
 
-def _decode_json_object(raw: bytes, url: str) -> dict[str, Any]:
+def _decode_json_object(raw: bytes, endpoint: str) -> dict[str, Any]:
     """Decode bounded JSON bytes and verify the root value is a JSON object.
 
     Args:
         raw (bytes): Raw HTTP response body bytes.
-        url (str): Endpoint URL included in error messages.
+        endpoint (str): API endpoint path included in error messages.
 
     Returns:
         dict[str, Any]: Decoded JSON object.
 
     Raises:
-        ApiError: If ``raw`` exceeds ``MAX_RESPONSE_BYTES`` or is not a JSON object.
+        ApiError: If ``raw`` exceeds ``MAX_RESPONSE_BYTES``, is invalid JSON, or
+            is not a JSON object.
     """
     if len(raw) > MAX_RESPONSE_BYTES:
         raise ApiError(
-            f"GitHub API response exceeded {MAX_RESPONSE_BYTES} bytes for {url}"
+            f"GitHub API response exceeded {MAX_RESPONSE_BYTES} bytes for {endpoint}"
         )
-    payload = json.loads(raw.decode("utf-8"))
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ApiError(f"GitHub API request failed for {endpoint}: {exc}") from exc
     if not isinstance(payload, dict):
-        raise ApiError(f"GitHub API returned non-object JSON for {url}")
+        raise ApiError(f"GitHub API returned non-object JSON for {endpoint}")
     return payload
 
 
-def default_fetch(url: str, token: str) -> tuple[int, dict[str, Any]]:
-    """Fetch a JSON object from the GitHub REST API via ``urllib``.
+def _parse_http_response(raw: bytes) -> tuple[int, bytes] | None:
+    """Split ``gh api --include`` output into ``(status_code, body)``, or None.
 
     Args:
-        url (str): Full HTTPS endpoint URL.
-        token (str): GitHub bearer token.
+        raw (bytes): Raw stdout captured from ``gh api --include``.
+
+    Returns:
+        tuple[int, bytes] | None: Parsed HTTP status code and body bytes, or None.
+    """
+    sep = b"\r\n\r\n" if b"\r\n\r\n" in raw else b"\n\n"
+    if sep not in raw:
+        return None
+    head, body = raw.split(sep, 1)
+    match = HTTP_STATUS_RE.match(head.partition(b"\n")[0])
+    return (int(match.group(1)), body) if match else None
+
+
+def _handle_gh_response(
+    proc: subprocess.CompletedProcess[bytes], endpoint: str
+) -> tuple[int, dict[str, Any]]:
+    """Interpret a completed ``gh api --include`` process into ``(status, payload)``.
+
+    Args:
+        proc (subprocess.CompletedProcess[bytes]): Completed ``gh`` subprocess.
+        endpoint (str): GitHub REST API path included in error messages.
 
     Returns:
         tuple[int, dict[str, Any]]: ``(http_status, payload)`` (``(404, {})`` on 404).
 
     Raises:
-        ApiError: On non-HTTPS URLs, non-404 HTTP errors, or transport failures.
+        ApiError: On non-404 HTTP errors, missing HTTP headers, or bad JSON.
     """
-    if not url.startswith("https://"):
-        raise ApiError(f"refusing to send token to non-HTTPS URL: {url}")
-    request = urllib.request.Request(
-        url,
-        headers={
-            "Accept": "application/vnd.github+json",
-            "Authorization": f"Bearer {token}",
-            "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "commondevops-schedule-liveness",
-        },
-    )
+    parsed = _parse_http_response(proc.stdout)
+    if parsed is None:
+        detail = proc.stderr.decode("utf-8", errors="replace").strip() or (
+            f"gh api exited {proc.returncode} without an HTTP status line"
+        )
+        raise ApiError(f"GitHub API request failed for {endpoint}: {detail}")
+    status, body = parsed
+    if status == 404:
+        return 404, {}
+    if proc.returncode != 0 or status != 200:
+        raise ApiError(f"GitHub API HTTP {status} for {endpoint}")
+    return status, _decode_json_object(body, endpoint)
+
+
+def default_fetch(endpoint: str, token: str) -> tuple[int, dict[str, Any]]:
+    """Fetch a JSON object from the GitHub REST API via ``gh api --include``.
+
+    Passes ``--include`` so the HTTP status code is parsed directly from the
+    wire HTTP status line instead of relying on ``gh`` stderr prose.
+
+    Args:
+        endpoint (str): GitHub REST API path (for example ``repos/o/r/...``).
+        token (str): GitHub token passed to ``gh`` via ``GH_TOKEN``.
+
+    Returns:
+        tuple[int, dict[str, Any]]: ``(http_status, payload)`` (``(404, {})`` on 404).
+
+    Raises:
+        ApiError: On non-404 HTTP errors, malformed responses, or CLI failures.
+    """
+    env = os.environ.copy()
+    env["GH_TOKEN"] = token
+    cmd = [
+        "gh",
+        "api",
+        "--method",
+        "GET",
+        "--include",
+        "-H",
+        "Accept: application/vnd.github+json",
+        "-H",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "--",
+        endpoint,
+    ]
     try:
-        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as resp:
-            return int(resp.status), _decode_json_object(
-                resp.read(MAX_RESPONSE_BYTES + 1), url
-            )
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            return 404, {}
-        raise ApiError(f"GitHub API HTTP {exc.code} for {url}") from exc
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
-        raise ApiError(f"GitHub API request failed for {url}: {exc}") from exc
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            check=False,
+            env=env,
+            timeout=REQUEST_TIMEOUT_SECONDS,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ApiError(f"GitHub API request failed for {endpoint}: {exc}") from exc
+    return _handle_gh_response(proc, endpoint)
 
 
 def _latest_run_created_at(runs_payload: dict[str, Any]) -> dt.datetime | None:
@@ -301,13 +358,15 @@ def _latest_run_created_at(runs_payload: dict[str, Any]) -> dt.datetime | None:
     return parse_iso_utc(created) if isinstance(created, str) else None
 
 
-def _fetch_ok_or_404(url: str, token: str, fetcher: Fetcher) -> dict[str, Any] | None:
-    """Fetch ``url``, returning payload on 200, None on 404, or raising ``ApiError``.
+def _fetch_ok_or_404(
+    endpoint: str, token: str, fetcher: Fetcher
+) -> dict[str, Any] | None:
+    """Fetch ``endpoint``, returning payload on 200, None on 404, or raising ``ApiError``.
 
     Args:
-        url (str): Full API endpoint URL.
-        token (str): GitHub bearer token.
-        fetcher (Fetcher): Injectable HTTP fetcher callable.
+        endpoint (str): GitHub REST API path.
+        token (str): GitHub token.
+        fetcher (Fetcher): Injectable API fetcher callable.
 
     Returns:
         dict[str, Any] | None: Response payload on HTTP 200, or None on HTTP 404.
@@ -315,16 +374,15 @@ def _fetch_ok_or_404(url: str, token: str, fetcher: Fetcher) -> dict[str, Any] |
     Raises:
         ApiError: If HTTP status is neither 200 nor 404.
     """
-    status, data = fetcher(url, token)
+    status, data = fetcher(endpoint, token)
     if status == 404:
         return None
     if status != 200:
-        raise ApiError(f"GitHub API HTTP {status} for {url}")
+        raise ApiError(f"GitHub API HTTP {status} for {endpoint}")
     return data
 
 
 def fetch_workflow_status(
-    api_base: str,
     repo: str,
     basename: str,
     token: str,
@@ -333,22 +391,21 @@ def fetch_workflow_status(
     """Query GitHub for workflow state and most recent scheduled run.
 
     Args:
-        api_base (str): GitHub API base URL.
         repo (str): Repository in ``OWNER/NAME`` form.
         basename (str): Workflow filename under ``.github/workflows/``.
-        token (str): GitHub bearer token.
-        fetcher (Fetcher): Injectable HTTP fetcher callable.
+        token (str): GitHub token.
+        fetcher (Fetcher): Injectable API fetcher callable.
 
     Returns:
         WorkflowStatus: Workflow state, latest schedule run, or 404 marker.
     """
     quoted = urllib.parse.quote(basename, safe="")
-    wf_url = f"{api_base.rstrip('/')}/repos/{repo}/actions/workflows/{quoted}"
-    wf_data = _fetch_ok_or_404(wf_url, token, fetcher)
+    wf_path = f"repos/{repo}/actions/workflows/{quoted}"
+    wf_data = _fetch_ok_or_404(wf_path, token, fetcher)
     if wf_data is None:
         return WorkflowStatus(None, None, not_found=True)
     runs_data = _fetch_ok_or_404(
-        f"{wf_url}/runs?event=schedule&per_page=1", token, fetcher
+        f"{wf_path}/runs?event=schedule&per_page=1", token, fetcher
     )
     if runs_data is None:
         return WorkflowStatus(None, None, not_found=True)
@@ -484,7 +541,6 @@ def check_workflows(
     *,
     repo: str,
     token: str,
-    api_base: str,
     now: dt.datetime,
     grace: dt.timedelta,
     fetcher: Fetcher = default_fetch,
@@ -494,11 +550,10 @@ def check_workflows(
     Args:
         workflows (Sequence[WorkflowSchedule]): Workflows to inspect.
         repo (str): Repository in ``OWNER/NAME`` form.
-        token (str): GitHub bearer token.
-        api_base (str): GitHub API base URL.
+        token (str): GitHub token.
         now (dt.datetime): Reference UTC timestamp.
         grace (dt.timedelta): Grace duration added to ``2 * period``.
-        fetcher (Fetcher): Injectable HTTP fetcher callable.
+        fetcher (Fetcher): Injectable API fetcher callable.
 
     Returns:
         list[LivenessResult]: Results matching ``workflows`` order.
@@ -506,7 +561,7 @@ def check_workflows(
     return [
         evaluate_workflow(
             wf,
-            fetch_workflow_status(api_base, repo, wf.basename, token, fetcher),
+            fetch_workflow_status(repo, wf.basename, token, fetcher),
             now,
             grace,
         )
@@ -599,14 +654,14 @@ def _first_non_empty(values: Sequence[str | None]) -> str:
     return next((v.strip() for v in values if v and v.strip()), "")
 
 
-def _resolve_api_config(repo_arg: str | None) -> tuple[str, str, str]:
-    """Resolve repository, token, and API base URL from CLI args and environment.
+def _resolve_api_config(repo_arg: str | None) -> tuple[str, str]:
+    """Resolve repository and token from CLI args and environment.
 
     Args:
         repo_arg (str | None): Explicit ``--repo`` CLI argument, if supplied.
 
     Returns:
-        tuple[str, str, str]: ``(repo, token, api_base)``.
+        tuple[str, str]: ``(repo, token)``.
 
     Raises:
         ValueError: If ``repo`` is not ``OWNER/NAME`` or no token is configured.
@@ -621,8 +676,7 @@ def _resolve_api_config(repo_arg: str | None) -> tuple[str, str, str]:
     )
     if not token:
         raise ValueError("GitHub token missing: set GH_TOKEN or GITHUB_TOKEN")
-    api_base = _first_non_empty((os.environ.get("GITHUB_API_URL"), DEFAULT_API_BASE))
-    return repo, token, api_base
+    return repo, token
 
 
 def _emit_results(results: Sequence[LivenessResult], strict: bool) -> int:
@@ -683,12 +737,11 @@ def main(argv: list[str] | None = None, *, fetcher: Fetcher | None = None) -> in
         if not workflows:
             print("No scheduled workflows found.")
             return 0
-        repo, token, api_base = _resolve_api_config(args.repo)
+        repo, token = _resolve_api_config(args.repo)
         results = check_workflows(
             workflows,
             repo=repo,
             token=token,
-            api_base=api_base,
             now=now,
             grace=grace,
             fetcher=fetcher or default_fetch,

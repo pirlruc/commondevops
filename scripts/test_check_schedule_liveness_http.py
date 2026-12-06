@@ -2,52 +2,43 @@
 
 from __future__ import annotations
 
-import email.message
-import io
 import json
-import urllib.error
-import urllib.request
-from dataclasses import dataclass
+import subprocess
 from pathlib import Path
-from typing import Any, Self
+from typing import Any
 
 import check_schedule_liveness as liveness
 import pytest
 
 
-@dataclass
-class _FakeResp:
-    """Minimal context-manager stand-in for ``urllib.request.urlopen``.
+def _http_stdout(status_line: str, body: bytes, sep: bytes = b"\r\n\r\n") -> bytes:
+    """Build synthetic ``gh api --include`` stdout bytes.
 
-    Attributes:
-        status (int): HTTP status code.
-        body (bytes): Raw response body bytes.
+    Args:
+        status_line (str): HTTP status line such as ``HTTP/2.0 200 OK``.
+        body (bytes): Response body bytes.
+        sep (bytes): Header-body separator (``\\r\\n\\r\\n`` or ``\\n\\n``).
+
+    Returns:
+        bytes: Framed HTTP response bytes matching ``gh api --include``.
     """
+    return f"{status_line}\nContent-Type: application/json".encode() + sep + body
 
-    status: int
-    body: bytes
 
-    def read(self, _limit: int = -1) -> bytes:
-        """Return stored payload bytes.
+def _completed(
+    returncode: int, stdout: bytes = b"", stderr: bytes = b""
+) -> subprocess.CompletedProcess[bytes]:
+    """Build a synthetic ``CompletedProcess[bytes]`` for mocked ``gh`` calls.
 
-        Args:
-            _limit (int): Optional read byte limit (ignored).
+    Args:
+        returncode (int): Process exit status.
+        stdout (bytes): Captured stdout bytes.
+        stderr (bytes): Captured stderr bytes.
 
-        Returns:
-            bytes: Stored payload bytes.
-        """
-        return self.body
-
-    def __enter__(self) -> Self:
-        """Enter context manager returning ``self``.
-
-        Returns:
-            Self: This fake response instance.
-        """
-        return self
-
-    def __exit__(self, *_args: object) -> None:
-        """Exit context manager without suppressing exceptions."""
+    Returns:
+        subprocess.CompletedProcess[bytes]: Completed subprocess instance.
+    """
+    return subprocess.CompletedProcess(["gh"], returncode, stdout, stderr)
 
 
 def _setup_scheduled_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -75,13 +66,13 @@ def _route_fetcher(routes: dict[str, tuple[int, dict[str, Any]]]) -> liveness.Fe
         liveness.Fetcher: Callable matching the ``Fetcher`` protocol.
     """
 
-    def _fetch(url: str, token: str) -> tuple[int, dict[str, Any]]:
-        """Return the matching response for ``url``."""
+    def _fetch(endpoint: str, token: str) -> tuple[int, dict[str, Any]]:
+        """Return the matching response for ``endpoint``."""
         assert token
         for suffix, response in routes.items():
-            if url.endswith(suffix):
+            if endpoint.endswith(suffix):
                 return response
-        raise AssertionError(f"unexpected URL requested: {url}")
+        raise AssertionError(f"unexpected endpoint requested: {endpoint}")
 
     return _fetch
 
@@ -160,25 +151,34 @@ def test_main_runs_404_or_empty_yields_strict_finding(
     )
 
 
-def test_default_fetch_rejects_non_https() -> None:
-    """Non-HTTPS URLs are refused before sending bearer tokens."""
-    with pytest.raises(liveness.ApiError, match="non-HTTPS"):
-        liveness.default_fetch("http://api.github.com/repos/a/b", "tok")
-
-
-def test_default_fetch_200_json_object(monkeypatch: pytest.MonkeyPatch) -> None:
-    """HTTP 200 with a JSON object returns ``(200, payload)``.
+@pytest.mark.parametrize("sep", [b"\r\n\r\n", b"\n\n"])
+def test_default_fetch_200_json_object(
+    monkeypatch: pytest.MonkeyPatch, sep: bytes
+) -> None:
+    """HTTP 200 with a JSON object returns ``(200, payload)`` and passes token.
 
     Args:
         monkeypatch (pytest.MonkeyPatch): Active pytest monkeypatch fixture.
+        sep (bytes): Header-body separator to exercise.
     """
+    captured: dict[str, Any] = {}
     body = json.dumps({"state": "active"}).encode()
-    monkeypatch.setattr(
-        urllib.request, "urlopen", lambda _req, timeout=30: _FakeResp(200, body)
-    )
-    assert liveness.default_fetch("https://api.github.com/test", "tok") == (
-        200,
-        {"state": "active"},
+
+    def _fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[bytes]:
+        """Record subprocess arguments and return a 200 response."""
+        captured["cmd"] = cmd
+        captured["env"] = kwargs["env"]
+        captured["timeout"] = kwargs["timeout"]
+        return _completed(0, _http_stdout("HTTP/2.0 200 OK", body, sep=sep))
+
+    monkeypatch.setattr(subprocess, "run", _fake_run)
+    result = liveness.default_fetch("repos/a/b/actions/workflows/s.yml", "tok")
+    assert result == (200, {"state": "active"})
+    assert captured["cmd"][:5] == ["gh", "api", "--method", "GET", "--include"]
+    assert captured["cmd"][-2:] == ["--", "repos/a/b/actions/workflows/s.yml"]
+    assert (captured["env"]["GH_TOKEN"], captured["timeout"]) == (
+        "tok",
+        liveness.REQUEST_TIMEOUT_SECONDS,
     )
 
 
@@ -187,79 +187,106 @@ def test_default_fetch_200_json_object(monkeypatch: pytest.MonkeyPatch) -> None:
     [
         (b"[1, 2]", "non-object"),
         (b"x" * (liveness.MAX_RESPONSE_BYTES + 1), "exceeded"),
+        (b"{not-json", "request failed"),
+        (b"\xff\xfe", "request failed"),
     ],
 )
 def test_default_fetch_rejects_invalid_or_oversize_body(
     monkeypatch: pytest.MonkeyPatch, body: bytes, match: str
 ) -> None:
-    """Non-object or oversize JSON bodies raise ``ApiError``.
+    """Non-object, invalid, non-UTF8, or oversize JSON bodies raise ``ApiError``.
 
     Args:
         monkeypatch (pytest.MonkeyPatch): Active pytest monkeypatch fixture.
         body (bytes): Synthetic response body bytes.
         match (str): Expected substring in the raised ``ApiError``.
     """
-    monkeypatch.setattr(
-        urllib.request, "urlopen", lambda _req, timeout=30: _FakeResp(200, body)
-    )
+    proc = _completed(0, _http_stdout("HTTP/2.0 200 OK", body))
+    monkeypatch.setattr(subprocess, "run", lambda _cmd, **_kw: proc)
     with pytest.raises(liveness.ApiError, match=match):
-        liveness.default_fetch("https://api.github.com/test", "tok")
+        liveness.default_fetch("repos/a/b/test", "tok")
 
 
 def test_default_fetch_http_404_returns_empty_dict(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """HTTP 404 is returned as ``(404, {})`` instead of raising ``ApiError``.
+    """HTTP 404 from ``gh api --include`` returns ``(404, {})``.
 
     Args:
         monkeypatch (pytest.MonkeyPatch): Active pytest monkeypatch fixture.
     """
-
-    def _raise_404(_req: object, timeout: int = 30) -> object:
-        """Raise a synthetic HTTP 404 error."""
-        raise urllib.error.HTTPError(
-            "https://api.github.com/test",
-            404,
-            "Not Found",
-            email.message.Message(),
-            io.BytesIO(b""),
-        )
-
-    monkeypatch.setattr(urllib.request, "urlopen", _raise_404)
-    assert liveness.default_fetch("https://api.github.com/test", "tok") == (404, {})
+    proc = _completed(
+        1,
+        _http_stdout("HTTP/2.0 404 Not Found", b'{"message":"Not Found"}'),
+        b"gh: Not Found (HTTP 404)\n",
+    )
+    monkeypatch.setattr(subprocess, "run", lambda _cmd, **_kw: proc)
+    assert liveness.default_fetch("repos/a/b/test", "tok") == (404, {})
 
 
 @pytest.mark.parametrize(
-    ("exc", "match"),
+    ("proc", "match"),
     [
         (
-            urllib.error.HTTPError(
-                "https://api.github.com/test",
-                500,
-                "Server Error",
-                email.message.Message(),
-                io.BytesIO(b""),
+            _completed(
+                1,
+                _http_stdout("HTTP/2.0 500 Internal Server Error", b"{}"),
+                b"gh: Internal Server Error (HTTP 500)\n",
             ),
             "HTTP 500",
         ),
-        (urllib.error.URLError("connection refused"), "request failed"),
+        (
+            _completed(0, _http_stdout("HTTP/2.0 204 No Content", b"")),
+            "HTTP 204",
+        ),
+        (
+            _completed(1, b"", b"gh: authentication required\n"),
+            "authentication required",
+        ),
+        (
+            _completed(1, b"not-an-http-header\n\n{}", b""),
+            "without an HTTP status line",
+        ),
     ],
 )
-def test_default_fetch_wraps_http_and_transport_errors(
-    monkeypatch: pytest.MonkeyPatch, exc: Exception, match: str
+def test_default_fetch_wraps_http_and_cli_errors(
+    monkeypatch: pytest.MonkeyPatch,
+    proc: subprocess.CompletedProcess[bytes],
+    match: str,
 ) -> None:
-    """Non-404 HTTP errors and transport errors raise ``ApiError``.
+    """Non-404 HTTP errors and missing status lines raise ``ApiError``.
 
     Args:
         monkeypatch (pytest.MonkeyPatch): Active pytest monkeypatch fixture.
-        exc (Exception): Synthetic urllib error to raise.
+        proc (subprocess.CompletedProcess[bytes]): Synthetic subprocess result.
         match (str): Expected substring in the raised ``ApiError``.
     """
+    monkeypatch.setattr(subprocess, "run", lambda _cmd, **_kw: proc)
+    with pytest.raises(liveness.ApiError, match=match):
+        liveness.default_fetch("repos/a/b/test", "tok")
 
-    def _raise_err(_req: object, timeout: int = 30) -> object:
-        """Raise the parametrized transport error."""
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        FileNotFoundError("gh not found"),
+        subprocess.TimeoutExpired(["gh"], 30),
+    ],
+)
+def test_default_fetch_wraps_subprocess_exceptions(
+    monkeypatch: pytest.MonkeyPatch, exc: Exception
+) -> None:
+    """Missing ``gh`` binary and subprocess timeouts raise ``ApiError``.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): Active pytest monkeypatch fixture.
+        exc (Exception): Synthetic subprocess exception to raise.
+    """
+
+    def _raise_err(_cmd: list[str], **_kw: Any) -> object:
+        """Raise the parametrized subprocess error."""
         raise exc
 
-    monkeypatch.setattr(urllib.request, "urlopen", _raise_err)
-    with pytest.raises(liveness.ApiError, match=match):
-        liveness.default_fetch("https://api.github.com/test", "tok")
+    monkeypatch.setattr(subprocess, "run", _raise_err)
+    with pytest.raises(liveness.ApiError, match="request failed"):
+        liveness.default_fetch("repos/a/b/test", "tok")
