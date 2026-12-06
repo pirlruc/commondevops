@@ -2864,7 +2864,7 @@ milestones:
     status: open
     epics:
     - id: CMN-PIN-004
-      status: open
+      status: done
       title: Hold one tagged containerdevops pin
       decision: >-
         In the context of image and Hub workflows that call containerdevops,
@@ -2883,7 +2883,7 @@ milestones:
       - CI-018
       tasks:
       - id: CMN-PIN-004-T1
-        status: open
+        status: done
         title: Re-pin containerdevops to 6.13.0
         instructions:
           files:
@@ -2895,7 +2895,7 @@ milestones:
         guardrail_refs:
         - CI-034
     - id: CMN-PERM-002
-      status: open
+      status: done
       title: Clear the token-permission regression
       decision: >-
         In the context of the wave 5 orchestrator and pipeline callers,
@@ -2919,7 +2919,7 @@ milestones:
       - CI-031
       tasks:
       - id: CMN-PERM-002-T1
-        status: open
+        status: done
         title: Move the devops-security grants onto its job
         instructions:
           files:
@@ -2931,7 +2931,7 @@ milestones:
         - CI-025
         - CI-031
       - id: CMN-PERM-002-T2
-        status: open
+        status: done
         title: Fail CI on a top-level write or an undeclared top-level permissions block
         instructions:
           files:
@@ -2969,7 +2969,7 @@ milestones:
       - CI-031
       tasks:
       - id: CMN-CHECKOUT-001-T1
-        status: open
+        status: done
         title: Inline the release-digests script and deprecate scripts_ref
         instructions:
           files:
@@ -2991,7 +2991,7 @@ milestones:
         guardrail_refs:
         - REL-PUB-005
     - id: CMN-CRON-001
-      status: open
+      status: done
       title: Report a silent schedule from push and pull request runs
       decision: >-
         In the context of ops repositories whose crons went silent for five
@@ -3010,7 +3010,7 @@ milestones:
       - CI-067
       tasks:
       - id: CMN-CRON-001-T1
-        status: open
+        status: done
         title: Add the schedule liveness script and ops-repo-ci input
         instructions:
           files:
@@ -3026,7 +3026,7 @@ milestones:
         guardrail_refs:
         - CI-063
     - id: CMN-RESIGN-001
-      status: open
+      status: done
       title: Republish the images signed with cosign 3
       decision: >-
         In the context of ci-lint, ci-supply-chain, and ci-iac published by
@@ -3047,7 +3047,7 @@ milestones:
       - DOCKER-BUILD-006
       tasks:
       - id: CMN-RESIGN-001-T1
-        status: open
+        status: done
         title: Refresh the bases and republish
         instructions:
           files:
@@ -3059,7 +3059,7 @@ milestones:
         guardrail_refs:
         - DOCKER-BUILD-006
       - id: CMN-RESIGN-001-T2
-        status: open
+        status: done
         title: Write the digests back and verify signatures
         instructions:
           files:
@@ -3094,7 +3094,7 @@ milestones:
       - DOCKER-BUILD-006
       tasks:
       - id: CMN-DIVE-001-T1
-        status: open
+        status: done
         title: Pass the ci-iac efficiency override and pin the containerdevops release that accepts it
         instructions:
           files:

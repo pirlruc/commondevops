@@ -67,13 +67,13 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | methodologies (links only; not a submodule) | tag **1.15.0** |
 | containerdevops (all `uses:` and `scripts_ref`) | tag **6.14.0** → `58b3c3ce7ba9c21222ee482530bc4329eb222084` |
 | actions/checkout | `3d3c42e…` (v7.0.1) |
-| `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.16.0` index `sha256:0e8f65beb0823813d79c1c8e76fda8ffa4a8c331208b2cc03e26246aeb264b1b`. Actions amd64 `sha256:adb9419a5d43a57c6d58d47de5354e771166aee846d5bc5085a5ec9e1c9d9d69`. |
-| `ghcr.io/pirlruc/ci-lint` (alpine) | `6.16.0-alpine` index `sha256:98d9aa9056fd3358addf8dfb4942e065cfc9a4e1411ab8dc506459c3b0447fcf`. Actions amd64 `sha256:c72f737392cc5b4e8598bfb4f13b041e44d4daf794f9f9d980926fe1cfe83410`. |
-| `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.16.0` index `sha256:09adcc4fccfef95f34f70358d371f390b123d0cad75f1960264fbc15d2c88c54`. Actions amd64 `sha256:f5702c18fbaf81d5f3aa365b2f91fce631797f3a43ea74f35b5aea1419e1fe83`. |
-| `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.16.0-debian` index `sha256:b9e7c1c9792375dacba5a07a520d8ef20502a6a7e1df64fdcfda7ed12544ae86`. Actions amd64 `sha256:e728b785db706c9973ad8c9da5a8b52877bada556565bf76f63ad49c52a72bf4`. |
-| `ghcr.io/pirlruc/ci-iac` | `6.16.0` index `sha256:5494860b3f95dc337b7991b8e4d0c81f20536663250f2004a317396bab26d6ae`. Actions amd64 `sha256:85c382237ade3d547224f52053d7fc1175ee9482b656417da7193181c626d2e8`. |
+| `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.18.0` index `sha256:e2f9f7746e39095d0d524ccd67d9d5c96edf5e1b93a89adb38bac46eac27ee5b`. Actions amd64 `sha256:32b4fca12dd64103d46505136c64c6880123168ef8eaf991269688ff4b7c3a4e`. |
+| `ghcr.io/pirlruc/ci-lint` (alpine) | `6.18.0-alpine` index `sha256:a412654bb5a0248435a02ecdf706e1529d6b3c1d03a6d2a11f3e614269e8f33a`. Actions amd64 `sha256:5968a067a5637d00e4752f5c76c5bb0da26efc8cf5b2fb867eee1d0a335df54f`. |
+| `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.18.0` index `sha256:87e470100b0c8c126237e00680c88499b0547627e15956754003fad1930948f9`. Actions amd64 `sha256:cf55e1446788acad73a3e84437ce7515594430820f31f598c6469e05de9590e6`. |
+| `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.18.0-debian` index `sha256:53b8e5d8bd4abca930e50de690151e6b9b8587cb389296ae7e6bf63192322fae`. Actions amd64 `sha256:48bdef07dabec0849b97d1c282832b9102ab197384f037c7dab1a43ec91b6be9`. |
+| `ghcr.io/pirlruc/ci-iac` | `6.18.0` index `sha256:342e7bd6e25debb1b0ce3044ba4d8875609130fbe1f4a952b5052fbc4cd72b86`. Actions amd64 `sha256:0b5cf3cf49b97adf8d7f2061d1096ef6398734db53823b994a7c53db33797ad2`. |
 | Release (reusables) | **v6.17.1** is `765871512ca56f4a0e564249179d14ad9ad919a6`. The horizon job that scans the caller is `559d95e4f9fa1136e2511411123a226d96698405`. |
-| Release (images) | **6.16.0** published the three images. v6.16.1 wrote the digests back. v6.17.0 and v6.17.1 did not republish. |
+| Release (images) | **6.18.0** published the three images signed with cosign 3. v6.18.1 wrote the digests back. |
 
 ## Local image sizes / posture (2026-08-12, `du -sxm /`)
 
@@ -111,6 +111,20 @@ python3 .github/scaffold/scripts/issues-sync.py \
   re-record DOCKER-PERF-001 deviations for ci-lint / ci-supply-chain.
   REL-CHG-001 is closed by root `CHANGELOG.md`. Unsigned private publish is
   recorded as SC-SIGN-001 / SC-PROV-001.
+- **v6.18.0 release digests:** the image runs call `common-release-digests` through
+  the containerdevops pipeline, whose nested pin was still commondevops v6.16.1.
+  That writer replaces the bare section, so the three concurrent runs left only
+  ci-supply-chain; ci-iac wrote nothing because the pipeline's `release-digests`
+  `if:` lacks `!cancelled()` and a skipped `publish-alpine` skips it. The v6.18.0
+  notes were repaired by hand from the publish logs (each publish log shows
+  `copying <amd64>` then `pushing <index>`). Both are fixed only when containerdevops
+  re-pins commondevops ≥ v6.18.0 and adds `!cancelled()`; CMN-CHECKOUT-001-T2 stays
+  open until a multi-image release shows all three sections.
+- **Signatures are GHCR-only:** the publish signs and attests
+  `ghcr.io/<owner>/<image>@<digest>`. Docker Hub carries the same digest without
+  signatures, so verify Hub pulls against `ghcr.io`. The signer identity is
+  containerdevops `container-publish.yml`, not a commondevops workflow. The packages
+  are private, so an anonymous local `cosign verify` returns 401.
 - **ci-iac efficiency floor:** the in-image OpenSSL 3.5.10 upgrade leaves the
   replaced base files in a lower layer, so ci-iac scores dive 94.70%.
   `ci-iac-image.yml` passes `min_image_efficiency_percent: "94.5"`, which
@@ -185,11 +199,14 @@ python3 .github/scaffold/scripts/issues-sync.py \
 ## Suggested next work
 
 1. CMN-MCP-001 stays open until semgrep allows mcp 1.30.0. DOCKER-SEC-001 review is 2026-12-19. Do not extend it without a new scan.
-2. The 6.16.0 images were signed before cosign 3. `verify_signature` stays off for them until a publish signs them with cosign 3.1.6.
-3. Other ops repositories still pin older commondevops and containerdevops refs. Moving them onto the orchestrator, the image pipeline, and the aggregate is recorded here only.
-4. No `schedule` event has landed since 2026-10-30. Do not treat that as fixed until one lands. The next artifact window is 04:13 UTC on 2026-12-06. Wave 3 and wave 4 stay out of `.plans/done/` until then.
+2. Other ops repositories still pin older commondevops and containerdevops refs. Moving them onto the orchestrator, the image pipeline, and the aggregate is recorded here only.
+3. No `schedule` event has landed since 2026-10-30 in commondevops or containerdevops. The 04:13 UTC window on 2026-12-06 also passed without a run, although every scheduled workflow is `active`, the cron is valid, and the file was re-pushed on 2026-12-05. Both repositories stopped on the same day, which points to an account-level cause (Actions billing or spending limit), not a workflow file. The `schedule-liveness` job reports it on every push. Wave 3 and wave 4 stay out of `.plans/done/` until a schedule lands.
+4. containerdevops: re-pin commondevops to ≥ v6.18.0, including the nested `common-release-digests` pin, add `!cancelled()` to the pipeline's `release-digests` condition, and stop passing the deprecated `scripts_ref`. Then close CMN-CHECKOUT-001-T2 after a multi-image release writes all three sections.
 
 ## Recent history
+
+- 2026-12-06: **v6.18.1** writes back the published 6.18.0 linux/amd64 digests to reusable defaults, `devops-security.yml`, and package docs (CI-062), and enables `verify_signature: true` on all five published rescans now that 6.18.0 is signed with cosign 3 (CMN-RESIGN-001).
+- 2026-12-06: **v6.18.0** (`d9e2245`) republished ci-lint, ci-supply-chain, and ci-iac with OpenSSL 3.5.10 and cosign 3 signatures, pinned containerdevops 6.14.0, and landed Wave 6 workflow hardening.
 
 - 2026-12-05: Wave 6 workflow hardening — `common-release-digests.yml` runs inline with no checkout, deprecates `scripts_ref`, writes per-repository `## Image digests: <repo>` sections with verify/retry (CMN-CHECKOUT-001); `devops-security.yml` moves permissions to the `security` job (CMN-PERM-002); `ops-repo-ci.yml` adds `check_workflow_policy` and `devops-ci.yml` runs `script-tests` on Python 3.13.
 - 2026-12-05: Package docs pin the 6.16.0 linux/amd64 digests. Self-CI runs the ignore-horizon check against the pinned pack with `GUARDRAILS_READ_TOKEN`.
@@ -293,4 +310,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-06 — Wave 6 workflow hardening in progress (`feature-ops-wave-6`), containerdevops pinned at 6.14.0. Image digests are 6.16.0. CMN-MCP-001 stays open. DOCKER-SEC-001 review 2026-12-19. DOCKER-PERF-001 (ci-iac 94.5%) review 2026-12-31.*
+*Last updated: 2026-12-06 — v6.18.1 digest write-back (`feature-v6-18-1-digests`), containerdevops pinned at 6.14.0. Image digests are 6.18.0 (cosign 3 verified). CMN-MCP-001 stays open. DOCKER-SEC-001 review 2026-12-19. DOCKER-PERF-001 (ci-iac 94.5%) review 2026-12-31.*
