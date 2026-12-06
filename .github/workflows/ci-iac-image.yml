@@ -1,7 +1,7 @@
 ---
 # Thin caller — publishes ghcr.io/pirlruc/ci-iac (+ Docker Hub when secrets set).
 # Debian only. The job graph is container-image-pipeline.
-# containerdevops pin is 6.15.1 (includes the variant inputs).
+# containerdevops pin is 6.16.0 (derives artifact and SARIF names from image_name).
 name: CI IaC Image
 
 on:
@@ -83,7 +83,7 @@ jobs:
       security-events: write
       id-token: write
       attestations: write
-    uses: pirlruc/containerdevops/.github/workflows/container-image-pipeline.yml@b7b9c0d582925e38fdb5a8258f9c2e2c8ea7c3da # 6.15.1
+    uses: pirlruc/containerdevops/.github/workflows/container-image-pipeline.yml@b556d6490dd6470d3488b973c91545d43427a2ce # 6.16.0
     with:
       image_name: ci-iac
       context: docker/ci-iac
@@ -103,7 +103,7 @@ jobs:
       min_image_efficiency_percent: "94.5" # deviation: DOCKER-PERF-001 (CMN-DIVE-001)
       dhi_login: true
       tag_latest: ${{ github.event_name != 'release' || github.event.release.prerelease == false }}
-      scripts_ref: b7b9c0d582925e38fdb5a8258f9c2e2c8ea7c3da # 6.15.1
+      scripts_ref: b556d6490dd6470d3488b973c91545d43427a2ce # 6.16.0
       blocking: ${{ github.event_name == 'workflow_dispatch' && inputs.blocking || github.event_name != 'workflow_dispatch' }}
       publish: ${{ github.event_name == 'release' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
     secrets:

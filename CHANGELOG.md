@@ -5,14 +5,32 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.19.0] - 2026-12-06
+
+Workflow and tooling release: no change under `docker/`, so `release-scope` does not republish images.
+
 ### Added
 
 - Python quality profile gate (`scripts/check-python-profile.sh`, hash-locked `scripts/requirements-quality.txt` pinning `radon` and `interrogate`) in `devops-ci.yml` (`script-tests`) and `scripts/check-ci-local.sh` enforcing `PY-CPLX-001`, `PY-CPLX-002`, `PY-DOC-001`, and `PY-TEST-002` against `docs/guardrails/python/profile.thresholds.yml` (CMN-PY-001).
+- `devops-security-orchestrator.yml` adds a `blocking` boolean input (default `true`) applied to `secrets-sast`, `supply-chain`, `scorecard` (public repositories only), and library `rescan` entries, leaving `posture` and `token-audit` unaffected (CMN-SECORCH-002).
+- `docs/workflows.md` documents `devops-security-orchestrator.yml` inputs, secrets, caller permission matrix entry, and a minimal image-less caller example.
 
 ### Changed
 
+- `devops-security-orchestrator.yml` makes `rescans` and `posture_rescans` optional with default `"[]"`, skipping `rescan` and `posture` when their list is `"[]"` while failing closed on `""`, passes literal containerdevops `scripts_ref` matching `uses:` (CI-034), and forwards `checkout_token` to `secrets-sast` and `supply-chain` for read-only script checkouts (`persist-credentials: false`) without widening caller permissions (CMN-SECORCH-002).
+- Image, Hub, and security workflows and docs pin containerdevops 6.16.0 (`b556d6490dd6470d3488b973c91545d43427a2ce`) (CI-034), whose `container-image-pipeline` derives artifact and SARIF names from `image_name`.
+- `devops-security.yml` drops the deprecated `container_scripts_ref` input and renames scheduled rescan SARIF categories (`trivy-image-<image>[-alpine]` and `trivy-posture-<image>[-alpine]`) to match `container-image-pipeline` 6.16.0 uploads.
 - `scripts/check_suppressions.py` is split into `scripts/suppression_*.py` helper modules (`suppression_diff.py`, `suppression_gates.py`, `suppression_markers.py`, `suppression_parse.py`, `suppression_patterns.py`, `suppression_rules.py`). Callers of `common-suppression-diff.yml` vendor `scripts/check_suppressions.py` plus every `scripts/suppression_*.py` module it imports; a preflight fails fast if any imported module is missing while keeping single-file callers working.
 - `scripts/lint-doc-links.py` is split into `scripts/doc_links_*.py` helper modules (`doc_links_fences.py`, `doc_links_parse.py`, `doc_links_root.py`), with unit tests and coverage added to `devops-ci.yml` and `scripts/check-ci-local.sh`.
+
+### Deprecated
+
+- `devops-security-orchestrator.yml` input `container_scripts_ref` is deprecated and ignored; rescan jobs pin containerdevops directly on `uses:` and `scripts_ref:` (CI-034). Removed in the next major release (CMN-SECORCH-002).
+
+### Migration
+
+- Callers of `devops-security-orchestrator.yml` that pass `container_scripts_ref` may drop it; image-less callers may omit `rescans` and `posture_rescans`.
+- Repositories adopting containerdevops 6.16.0 that schedule published-image rescans must align `sarif_category` to `trivy-image-<image_name>[-alpine]` (library) and `trivy-posture-<image_name>[-alpine]` (posture), where Debian is unsuffixed and Alpine carries `-alpine` regardless of which variant owns the unsuffixed tag. After the renamed categories upload on the default branch, delete the old configurations in **Security → Code scanning → Tool status → Delete configuration** (not via the analyses DELETE API).
 
 ## [6.18.2] - 2026-12-06
 

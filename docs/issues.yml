@@ -3158,3 +3158,96 @@ milestones:
         - sh scripts/check-ci-local.sh
         guardrail_refs:
         - PY-CPLX-002
+    - id: CMN-SECORCH-002
+      status: open
+      title: Make devops-security-orchestrator reusable for image-less callers and adopt containerdevops 6.16.0
+      decision: >-
+        In the context of sibling repos adopting the shared security
+        orchestrator, facing required image lists, an unused second
+        containerdevops pin, and no non-blocking dispatch, we decided to
+        make the lists optional, pin scripts_ref with uses:, and add a
+        blocking input, to achieve one orchestrator call for image-less
+        and image repos, accepting that a deprecated input stays until
+        the next major.
+      overview:
+        problem: >-
+          devops-security-orchestrator required rescans, posture_rescans, and a
+          duplicate container_scripts_ref pin, had no blocking toggle, and did
+          not forward checkout_token to secrets-sast and supply-chain. Meanwhile
+          containerdevops 6.16.0 renamed container-image-pipeline SARIF categories
+          to derive from image_name, leaving devops-security.yml categories out
+          of sync.
+        goal: >-
+          Image-less and image-publishing repositories share one orchestrator
+          entry point, workflows pin containerdevops 6.16.0 with matching SARIF
+          categories, and remaining verification covers a live empty-list run
+          from an image-less caller (T4) plus owner deletion of stale
+          code-scanning configurations (T3).
+      acceptance_criteria:
+      - rescans and posture_rescans default to "[]", skip rescan and posture when empty, fail closed on "", and aggregate passes when skipped
+      - container_scripts_ref is deprecated and ignored while rescan calls pass literal scripts_ref equal to the containerdevops uses SHA (CI-034)
+      - blocking (default true) applies to secrets-sast, supply-chain, scorecard on public repos, and library rescans, leaving posture and token-audit unaffected
+      - checkout_token is forwarded to secrets-sast and supply-chain for read-only script checkouts (persist-credentials false) with no permission widening
+      - All workflows and docs pin containerdevops 6.16.0 (b556d6490dd6470d3488b973c91545d43427a2ce) and devops-security.yml SARIF categories match container-image-pipeline
+      - Live workflow run from an image-less caller proves rescan and posture skip and aggregate succeeds
+      - Owner deletes stale code-scanning configurations in Security -> Code scanning -> Tool status after new default-branch uploads land
+      guardrail_refs:
+      - CI-034
+      - CI-058
+      - CI-067
+      - CI-024
+      tasks:
+      - id: CMN-SECORCH-002-T1
+        status: done
+        title: Make orchestrator rescan lists optional, deprecate container_scripts_ref, add blocking, and forward checkout_token
+        instructions:
+          files:
+          - .github/workflows/devops-security-orchestrator.yml
+          - docs/workflows.md
+        verification:
+        - sh scripts/check-ci-local.sh
+        - python3 .github/scaffold/scripts/check-reusable-callers.py .github/workflows/devops-security-orchestrator.yml
+        guardrail_refs:
+        - CI-034
+        - CI-058
+        - CI-067
+        - CI-024
+      - id: CMN-SECORCH-002-T2
+        status: done
+        title: Pin containerdevops 6.16.0 across workflows and docs and rename scheduled rescan SARIF categories
+        instructions:
+          files:
+          - .github/workflows/devops-security-orchestrator.yml
+          - .github/workflows/devops-security.yml
+          - .github/workflows/ci-lint-image.yml
+          - .github/workflows/ci-supply-chain-image.yml
+          - .github/workflows/ci-iac-image.yml
+          - .github/workflows/hub-description.yml
+          - docs/workflows.md
+        verification:
+        - sh scripts/check-ci-local.sh
+        - rg -n 'b7b9c0d|6\.15\.1' .github/workflows scripts docs/workflows.md README.md returns empty
+        guardrail_refs:
+        - CI-034
+      - id: CMN-SECORCH-002-T3
+        status: open
+        title: Owner deletes stale Trivy code-scanning configurations after renamed categories upload on main
+        instructions:
+          files:
+          - .github/workflows/devops-security.yml
+        verification:
+        - Default-branch uploads exist for trivy-image-ci-lint, trivy-posture-ci-lint, trivy-image-ci-lint-alpine, trivy-posture-ci-lint-alpine, trivy-image-ci-supply-chain-alpine, trivy-posture-ci-supply-chain-alpine, trivy-image-ci-supply-chain, trivy-posture-ci-supply-chain, trivy-image-ci-iac, and trivy-posture-ci-iac
+        - Owner approval completed under Security -> Code scanning -> Tool status -> Delete configuration (not via the analyses DELETE API) for trivy-ci-lint-debian, trivy-ci-lint-posture-debian, trivy-ci-lint-alpine, trivy-ci-lint-posture-alpine, trivy-ci-supply-chain-alpine, trivy-ci-supply-chain-posture-alpine, trivy-ci-supply-chain-debian, trivy-ci-supply-chain-posture-debian, trivy-ci-iac, trivy-ci-lint, and trivy-ci-supply-chain
+        guardrail_refs:
+        - CI-067
+      - id: CMN-SECORCH-002-T4
+        status: open
+        title: Verify live empty-list dispatch of devops-security-orchestrator from an image-less caller
+        instructions:
+          files:
+          - .github/workflows/devops-security-orchestrator.yml
+        verification:
+        - An image-less sibling repo runs devops-security-orchestrator without rescans or posture_rescans; rescan and posture report skipped and aggregate succeeds
+        guardrail_refs:
+        - CI-024
+        - CI-058

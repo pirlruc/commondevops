@@ -52,6 +52,7 @@ or the reusable job fails at startup with no useful callee message.
 | `common-release-sign.yml` | `contents: write`, `id-token: write`, `attestations: write` |
 | `common-release-digests.yml` | `contents: write`, `packages: read` |
 | `ops-repo-ci.yml` | `contents: read`, `packages: read`, `actions: read` (for Scorecard and `check_schedule_liveness`), `security-events: write`, `id-token: write` |
+| `devops-security-orchestrator.yml` | `contents: read`, `packages: read`, `actions: read`, `security-events: write`, `id-token: write` |
 | `ci-lint-image.yml` / `ci-supply-chain-image.yml` / `ci-iac-image.yml` | `contents: read`; `packages: write` on build; `packages: read` on scan; `packages: write` on publish |
 
 GHCR visibility and Actions package access cannot be set via API. The dispatch-only helper
@@ -280,10 +281,15 @@ Both images publish Debian and Alpine variants with `tag_suffix` `-debian` and
 `-alpine`. One variant also sets `tag_alias_unsuffixed: true` and owns
 `<version>` and `latest`. From 5.3.0, Debian owns unsuffixed `ci-lint` because
 semgrep 1.179.0 has no musllinux wheel. Alpine still owns unsuffixed
-`ci-supply-chain`. Distinct `artifact_name` / `results_artifact` /
-`sarif_category` values keep parallel jobs from colliding (containerdevops ≥
-`2.3.0`). `ci-iac-image.yml` passes a deviation-backed 94.5% dive floor
-(`DOCKER-PERF-001`, `CMN-DIVE-001`) until the DHI base ships OpenSSL 3.5.10.
+`ci-supply-chain`. From containerdevops `6.16.0`, `container-image-pipeline.yml`
+derives `artifact_name` (`container-image-<image_name>[-alpine]`),
+`results_artifact` (`container-scan-results-<image_name>[-alpine]` and
+`container-scan-posture-<image_name>[-alpine]`), and `sarif_category`
+(`trivy-image-<image_name>[-alpine]` and `trivy-posture-<image_name>[-alpine]`)
+from `image_name` (Debian unsuffixed, Alpine `-alpine`), keeping parallel image
+workflows and variants distinct without caller overrides. `ci-iac-image.yml`
+passes a deviation-backed 94.5% dive floor (`DOCKER-PERF-001`, `CMN-DIVE-001`)
+until the DHI base ships OpenSSL 3.5.10.
 
 ---
 
@@ -294,12 +300,13 @@ reusables against this repository (`scripts_ref: ${{ github.sha }}`).
 
 ## `devops-security.yml` (scheduled)
 
-Weekly secrets/SAST, supply-chain, Scorecard, and registry rescans of the
-published linux/amd64 images through containerdevops
-`container-published-rescan.yml` at 6.15.1
-(`b7b9c0d582925e38fdb5a8258f9c2e2c8ea7c3da`). The rescan targets move
-with each image release. Image CI calls `container-scan.yml` at that
-same commit.
+Weekly secrets/SAST, supply-chain, Scorecard, token audit, and registry rescans
+of the published linux/amd64 images through
+[`devops-security-orchestrator.yml`](#devops-security-orchestratoryml) and
+containerdevops `container-published-rescan.yml` at 6.16.0
+(`b556d6490dd6470d3488b973c91545d43427a2ce`). The rescan targets move
+with each image release, and their SARIF categories match the `image_name`-derived
+categories uploaded by `container-image-pipeline.yml` at that same commit.
 
 ---
 
@@ -328,8 +335,8 @@ The same SHA is the sparse-checkout ref for this runner.
 
 ## Published-image rescan caller (CMN-RESCAN-001)
 
-Copy-ready job. Pin containerdevops **6.15.1**
-(`b7b9c0d582925e38fdb5a8258f9c2e2c8ea7c3da`) for both `uses:` and `scripts_ref`.
+Copy-ready job. Pin containerdevops **6.16.0**
+(`b556d6490dd6470d3488b973c91545d43427a2ce`) for both `uses:` and `scripts_ref`.
 Digest-pin the image (CI-026); do not float on `:latest`.
 
 ```yaml
@@ -340,14 +347,14 @@ Digest-pin the image (CI-026); do not float on `:latest`.
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b7b9c0d582925e38fdb5a8258f9c2e2c8ea7c3da # 6.15.1
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b556d6490dd6470d3488b973c91545d43427a2ce # 6.16.0
     with:
       image: ghcr.io/pirlruc/<image>@sha256:<digest>
-      scripts_ref: b7b9c0d582925e38fdb5a8258f9c2e2c8ea7c3da # 6.15.1
+      scripts_ref: b556d6490dd6470d3488b973c91545d43427a2ce # 6.16.0
       pkg_types: library
       ignorefile: docker/<image>/.trivyignore.yaml
       results_artifact: published-<image>-scan
-      sarif_category: trivy-<image>
+      sarif_category: trivy-image-<image>
       blocking: true
     secrets:
       scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
@@ -559,3 +566,56 @@ permissions).
 | `ruff_paths` | `""` | Paths for the doc-verify ruff check |
 | `yaml_files` | `""` | YAML files for the doc-verify parser |
 | `yaml_globs` | `""` | YAML globs for the doc-verify parser |
+
+## `devops-security-orchestrator.yml`
+
+Single reusable entry point for scheduled and dispatched repository security:
+`common-secrets-sast`, `common-supply-chain`, `common-scorecard`,
+`common-token-audit`, optional published-image library rescans and advisory
+posture rescans via containerdevops `container-published-rescan.yml`, and
+`common-security-aggregate`. Both image lists default to `"[]"`, so image-less
+repositories call the same orchestrator without image rescans; `rescan` and
+`posture` skip when their list is `"[]"` and `aggregate` passes. An empty
+string `""` fails closed (`fromJSON('')` errors).
+
+| Input | Type | Default | Notes |
+|-------|------|---------|-------|
+| `rescans` | string | `"[]"` | Optional JSON array of library image scans (`image`, `pkg_types`, `ignorefile`, `results_artifact`, `sarif_category`, `blocking`, optional `verify_signature`). Empty `"[]"` skips `rescan`. |
+| `posture_rescans` | string | `"[]"` | Optional JSON array of advisory `os,library` image scans (same shape; `blocking` is always `false`). Empty `"[]"` skips `posture`. |
+| `blocking` | bool | `true` | Applies to `secrets-sast`, `supply-chain`, `scorecard` (`inputs.blocking && github.event.repository.private == false`), and `rescan` (`inputs.blocking && matrix.scan.blocking`). Does not apply to `posture` or `token-audit`. |
+| `scripts_ref` | string | `""` | `commondevops` SHA for script checkouts. Cross-repo callers pass the `uses:` pin (CI-034); empty uses `github.sha`. |
+| `container_scripts_ref` | string | `""` | **Deprecated and ignored.** Rescan jobs pin containerdevops directly on `uses:` and `scripts_ref:` (CI-034). Removed in the next major release. |
+
+| Secret | Required | Notes |
+|--------|----------|-------|
+| `checkout_token` | no | PAT with `contents: read` on `pirlruc/commondevops` for private cross-repo callers; forwarded to `secrets-sast`, `supply-chain`, and `token-audit` for read-only script checkouts (`persist-credentials: false`). |
+| `scripts_token` | no | Token to read `pirlruc/containerdevops` scripts when `rescans` or `posture_rescans` is non-empty (`CONTAINERDEVOPS_READ_TOKEN`). |
+| `repo_token` | no | PAT with `repo` scope forwarded to `common-scorecard.yml` (`SCORECARD_TOKEN`). |
+| `guardrails_token` | no | Token audited by `common-token-audit.yml` (`GUARDRAILS_READ_TOKEN`). |
+
+Caller job `permissions:`: `contents: read`, `packages: read`, `actions: read`,
+`security-events: write`, `id-token: write`. GitHub checks every job's
+permissions at startup even when `rescan` and `posture` are skipped (CI-031).
+
+Minimal image-less caller (no image rescans):
+
+```yaml
+permissions: {}
+
+jobs:
+  security:
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+      security-events: write
+      id-token: write
+    uses: pirlruc/commondevops/.github/workflows/devops-security-orchestrator.yml@<sha>
+    with:
+      scripts_ref: <sha>
+      blocking: ${{ github.event_name == 'workflow_dispatch' && inputs.blocking || true }}
+    secrets:
+      checkout_token: ${{ secrets.COMMONDEVOPS_READ_TOKEN }}
+      repo_token: ${{ secrets.SCORECARD_TOKEN }}
+      guardrails_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
+```

@@ -1,23 +1,31 @@
 name: DevOps Security Orchestrator (reusable)
 
-# Scheduled security for one repository. The caller supplies the image
-# list. Posture scans are advisory.
+# Scheduled security for one repository. The caller supplies optional image
+# lists. Posture scans are advisory.
 
 on:
   workflow_call:
     inputs:
       rescans:
-        description: JSON array of library scans. Each object has image, pkg_types, ignorefile, results_artifact, sarif_category, and blocking.
-        required: true
+        description: JSON array of library scans. Each object has image, pkg_types, ignorefile, results_artifact, sarif_category, and blocking. Empty array skips the job.
+        required: false
         type: string
+        default: "[]"
       posture_rescans:
-        description: JSON array of advisory os,library scans. Same object shape.
-        required: true
+        description: JSON array of advisory os,library scans. Same object shape. Empty array skips the job.
+        required: false
         type: string
+        default: "[]"
+      blocking:
+        description: Fail blocking security gates on errors. Posture and token-audit are unaffected.
+        required: false
+        type: boolean
+        default: true
       container_scripts_ref:
-        description: containerdevops SHA. Must equal the uses pin below (CI-034).
-        required: true
+        description: Deprecated and ignored. Rescan calls pin containerdevops directly (CI-034); removed in the next major release.
+        required: false
         type: string
+        default: ""
       scripts_ref:
         description: commondevops SHA for this repo's scripts. Empty uses github.sha. Cross-repo callers pass the uses pin (CI-034).
         required: false
@@ -47,9 +55,11 @@ jobs:
       packages: read
     uses: ./.github/workflows/common-secrets-sast.yml
     with:
-      blocking: true
+      blocking: ${{ inputs.blocking }}
       working_directory: .
       scripts_ref: ${{ inputs.scripts_ref != '' && inputs.scripts_ref || github.sha }}
+    secrets:
+      checkout_token: ${{ secrets.checkout_token }}
 
   supply-chain:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
@@ -60,10 +70,12 @@ jobs:
       security-events: write
     uses: ./.github/workflows/common-supply-chain.yml
     with:
-      blocking: true
+      blocking: ${{ inputs.blocking }}
       working_directory: .
       license_deny_list: "[]"
       scripts_ref: ${{ inputs.scripts_ref != '' && inputs.scripts_ref || github.sha }}
+    secrets:
+      checkout_token: ${{ secrets.checkout_token }}
 
   scorecard:
     if: >-
@@ -76,7 +88,7 @@ jobs:
       id-token: write
     uses: ./.github/workflows/common-scorecard.yml
     with:
-      blocking: ${{ github.event.repository.private == false }}
+      blocking: ${{ inputs.blocking && github.event.repository.private == false }}
       publish_results: false
     secrets:
       repo_token: ${{ secrets.repo_token }}
@@ -92,44 +104,49 @@ jobs:
       checkout_token: ${{ secrets.checkout_token }}
 
   rescan:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    if: >-
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      toJSON(fromJSON(inputs.rescans)) != '[]'
     strategy:
       fail-fast: false
       matrix:
-        scan: ${{ fromJson(inputs.rescans) }}
+        scan: ${{ fromJSON(inputs.rescans) }}
     permissions:
       contents: read
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b7b9c0d582925e38fdb5a8258f9c2e2c8ea7c3da # 6.15.1
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b556d6490dd6470d3488b973c91545d43427a2ce # 6.16.0
     with:
       image: ${{ matrix.scan.image }}
-      scripts_ref: ${{ inputs.container_scripts_ref }}
+      scripts_ref: b556d6490dd6470d3488b973c91545d43427a2ce # 6.16.0
       pkg_types: ${{ matrix.scan.pkg_types }}
       ignorefile: ${{ matrix.scan.ignorefile }}
       results_artifact: ${{ matrix.scan.results_artifact }}
       sarif_category: ${{ matrix.scan.sarif_category }}
-      blocking: ${{ matrix.scan.blocking }}
+      blocking: ${{ inputs.blocking && matrix.scan.blocking }}
       verify_signature: ${{ matrix.scan.verify_signature == true }}
     secrets:
       scripts_token: ${{ secrets.scripts_token }}
 
   posture:
-    if: github.event_name != 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+    if: >-
+      github.event_name != 'pull_request' &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      toJSON(fromJSON(inputs.posture_rescans)) != '[]'
     strategy:
       fail-fast: false
       matrix:
-        scan: ${{ fromJson(inputs.posture_rescans) }}
+        scan: ${{ fromJSON(inputs.posture_rescans) }}
     permissions:
       contents: read
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b7b9c0d582925e38fdb5a8258f9c2e2c8ea7c3da # 6.15.1
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b556d6490dd6470d3488b973c91545d43427a2ce # 6.16.0
     with:
       image: ${{ matrix.scan.image }}
-      scripts_ref: ${{ inputs.container_scripts_ref }}
+      scripts_ref: b556d6490dd6470d3488b973c91545d43427a2ce # 6.16.0
       pkg_types: ${{ matrix.scan.pkg_types }}
       ignorefile: ${{ matrix.scan.ignorefile }}
       results_artifact: ${{ matrix.scan.results_artifact }}
