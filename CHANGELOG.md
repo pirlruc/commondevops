@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.18.1] - 2026-12-06
+
+### Changed
+
+- Reusable `ci-lint` and `ci-supply-chain` defaults, `devops-security.yml` rescans, and package docs pin the published 6.18.0 linux/amd64 digests (CI-062).
+- Published rescans verify the cosign 3 signatures (CMN-RESIGN-001).
+
+### Fixed
+
+- The package and Docker Hub "Verify a publish" examples match the signer identity `pirlruc/containerdevops/.github/workflows/container-publish.yml` and verify against `ghcr.io`, where the signatures are stored. The ci-supply-chain examples no longer point at the unsigned 5.6.1 digest.
+
 ## [6.18.0] - 2026-12-06
 
 ### Added
