@@ -101,33 +101,51 @@ jobs:
           from pathlib import Path
 
           from_re = re.compile(r"^from\s+(suppression_[A-Za-z0-9_]+)\s+import\b")
-          import_re = re.compile(r"^import\s+(suppression_[A-Za-z0-9_]+(?:\s*,\s*suppression_[A-Za-z0-9_]+)*)\b")
-          queue = [Path("scripts/check_suppressions.py")]
-          seen = set()
-          missing = []
-          while queue:
-              current = queue.pop(0)
-              for raw in current.read_text(encoding="utf-8").splitlines():
+          import_re = re.compile(
+              r"^import\s+(suppression_[A-Za-z0-9_]+(?:\s*,\s*suppression_[A-Za-z0-9_]+)*)\b"
+          )
+          known_deps = {
+              "suppression_gates": (
+                  "suppression_diff",
+                  "suppression_markers",
+                  "suppression_parse",
+                  "suppression_patterns",
+              ),
+              "suppression_markers": ("suppression_patterns",),
+              "suppression_rules": ("suppression_markers", "suppression_patterns"),
+          }
+
+          def parse_imports(path: Path) -> list[str]:
+              mods: list[str] = []
+              for raw in path.read_text(encoding="utf-8").splitlines():
                   line = raw.split("#", 1)[0]
                   from_match = from_re.match(line)
                   if from_match:
-                      mods = [from_match.group(1)]
-                  else:
-                      import_match = import_re.match(line)
-                      if not import_match:
-                          continue
-                      mods = [part.strip() for part in import_match.group(1).split(",")]
-                  for mod in mods:
-                      if mod in seen:
-                          continue
-                      seen.add(mod)
-                      target = Path(f"scripts/{mod}.py")
-                      if target.is_file():
-                          queue.append(target)
-                      else:
-                          missing.append(target.as_posix())
+                      mods.append(from_match.group(1))
+                      continue
+                  import_match = import_re.match(line)
+                  if import_match:
+                      mods.extend(
+                          part.strip() for part in import_match.group(1).split(",")
+                      )
+              return mods
+
+          queue = parse_imports(Path("scripts/check_suppressions.py"))
+          visited: set[str] = set()
+          missing: set[str] = set()
+          while queue:
+              mod = queue.pop(0)
+              if mod in visited:
+                  continue
+              visited.add(mod)
+              target = Path(f"scripts/{mod}.py")
+              if target.is_file():
+                  queue.extend(parse_imports(target))
+              else:
+                  missing.add(target.as_posix())
+                  queue.extend(known_deps.get(mod, ()))
           if missing:
-              for path in missing:
+              for path in sorted(missing):
                   print(
                       f"error: scripts/check_suppressions.py imports {path}, "
                       "which is not in this repository",
