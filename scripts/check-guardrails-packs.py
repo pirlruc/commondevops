@@ -116,6 +116,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _write(path: Path, text: str = "x\n") -> None:
+    """Create parent directories and write UTF-8 text to ``path``."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
 
@@ -129,37 +130,56 @@ def _expect(root: Path, names: list[str], detail: str) -> bool:
     return False
 
 
+_SELF_TEST_STEPS: tuple[tuple[dict[str, str], list[str], str], ...] = (
+    ({"src/a.cpp": "x\n"}, ["cpp"], "missing cpp pack"),
+    ({"docs/guardrails/cpp/guardrails.md": "# C++\n"}, [], "present cpp pack"),
+    (
+        {
+            "Proof.lean": "x\n",
+            "lakefile.toml": "x\n",
+            "lean-toolchain": "leanprover/lean4:v4.16.0\n",
+        },
+        ["lean"],
+        "missing lean pack",
+    ),
+    (
+        {
+            "docs/guardrails/lean/guardrails.md": "# Lean\n",
+            "model.mlx": "x\n",
+            "app.mlapp": "x\n",
+            "plant.slx": "x\n",
+        },
+        ["matlab"],
+        "missing matlab pack",
+    ),
+    (
+        {
+            "docs/guardrails/matlab/guardrails.md": "# MATLAB\n",
+            "stack.tofu": "x\n",
+        },
+        ["opentofu"],
+        "missing opentofu pack",
+    ),
+    (
+        {
+            "docs/guardrails/opentofu/guardrails.md": "# OpenTofu\n",
+            "specs/Clock.tla": "x\n",
+        },
+        [],
+        "a TLA+ model must not require a pack",
+    ),
+)
+
+
 def _self_test() -> int:
     """A language with no pack fails. A covered language and an empty tree pass."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        _write(root / "src" / "a.cpp")
-        if not _expect(root, ["cpp"], "missing cpp pack"):
-            return 1
-        _write(root / "docs" / "guardrails" / "cpp" / "guardrails.md", "# C++\n")
-        if not _expect(root, [], "present cpp pack"):
-            return 1
-        _write(root / "Proof.lean")
-        _write(root / "lakefile.toml")
-        _write(root / "lean-toolchain", "leanprover/lean4:v4.16.0\n")
-        if not _expect(root, ["lean"], "missing lean pack"):
-            return 1
-        _write(root / "docs" / "guardrails" / "lean" / "guardrails.md", "# Lean\n")
-        _write(root / "model.mlx")
-        _write(root / "app.mlapp")
-        _write(root / "plant.slx")
-        if not _expect(root, ["matlab"], "missing matlab pack"):
-            return 1
-        _write(root / "docs" / "guardrails" / "matlab" / "guardrails.md", "# MATLAB\n")
-        _write(root / "stack.tofu")
-        if not _expect(root, ["opentofu"], "missing opentofu pack"):
-            return 1
-        _write(
-            root / "docs" / "guardrails" / "opentofu" / "guardrails.md", "# OpenTofu\n"
-        )
-        _write(root / "specs" / "Clock.tla")
-        if not _expect(root, [], "a TLA+ model must not require a pack"):
-            return 1
+        for files, wanted, detail in _SELF_TEST_STEPS:
+            for rel, text in files.items():
+                _write(root / rel, text)
+            if not _expect(root, wanted, detail):
+                return 1
         empty = root / "empty"
         empty.mkdir()
         if not _expect(empty, [], "a tree with no language"):

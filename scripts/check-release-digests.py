@@ -26,6 +26,7 @@ def version_of(tag: str) -> str:
 
 
 def newest_image_release() -> str:
+    """Return the body of the newest non-draft release referencing a ghcr.io image."""
     raw = subprocess.check_output(
         [
             "gh",
@@ -50,14 +51,21 @@ def newest_image_release() -> str:
     return ""
 
 
+def _collect_published(body: str) -> dict[str, set[str]]:
+    """Map published image names to their base version tags."""
+    published: dict[str, set[str]] = {}
+    for name, tag in IMAGE.findall(body):
+        published.setdefault(name, set()).add(version_of(tag))
+    return published
+
+
 def main() -> int:
+    """Verify workflow digest pins match the newest published image release."""
     body = newest_image_release()
     if not body:
         print("no release names a ghcr.io image; nothing to compare")
         return 0
-    published: dict[str, set[str]] = {}
-    for name, tag in IMAGE.findall(body):
-        published.setdefault(name, set()).add(version_of(tag))
+    published = _collect_published(body)
     failures: list[str] = []
     root = Path(".github/workflows")
     for path in sorted(root.glob("*.yml")):

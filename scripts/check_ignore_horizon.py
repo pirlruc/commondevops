@@ -26,27 +26,29 @@ def horizon_days(thresholds: str) -> int:
     return int(match.group(1))
 
 
+def _apply_yaml_line(current: dict[str, str], raw: str) -> None:
+    """Record expired_at, paths, or deviation fields on ``current``."""
+    stripped = raw.strip()
+    if stripped.startswith("expired_at:"):
+        current["expired_at"] = raw.split(":", 1)[1].strip()
+    elif stripped.startswith("paths:") or (
+        stripped.startswith("- ") and "paths" in current
+    ):
+        current["paths"] = "yes"
+    elif "deviation:" in raw:
+        current["deviation"] = "yes"
+
+
 def _yaml_entries(text: str) -> list[dict[str, str]]:
+    """Parse Trivy YAML ignore entries into flat field dictionaries."""
     entries: list[dict[str, str]] = []
     current: dict[str, str] | None = None
     for raw in text.splitlines():
         if raw.startswith("  - id:"):
-            if current:
-                entries.append(current)
             current = {"id": raw.split(":", 1)[1].strip()}
-            continue
-        if current is None:
-            continue
-        if raw.strip().startswith("expired_at:"):
-            current["expired_at"] = raw.split(":", 1)[1].strip()
-        elif raw.strip().startswith("paths:") or (
-            raw.strip().startswith("- ") and "paths" in current
-        ):
-            current["paths"] = "yes"
-        elif "deviation:" in raw:
-            current["deviation"] = "yes"
-    if current:
-        entries.append(current)
+            entries.append(current)
+        elif current is not None:
+            _apply_yaml_line(current, raw)
     return entries
 
 
