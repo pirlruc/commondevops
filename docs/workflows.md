@@ -282,7 +282,8 @@ Both images publish Debian and Alpine variants with `tag_suffix` `-debian` and
 semgrep 1.179.0 has no musllinux wheel. Alpine still owns unsuffixed
 `ci-supply-chain`. Distinct `artifact_name` / `results_artifact` /
 `sarif_category` values keep parallel jobs from colliding (containerdevops ≥
-`2.3.0`).
+`2.3.0`). `ci-iac-image.yml` passes a deviation-backed 94.5% dive floor
+(`DOCKER-PERF-001`, `CMN-DIVE-001`) until the DHI base ships OpenSSL 3.5.10.
 
 ---
 
@@ -295,8 +296,8 @@ reusables against this repository (`scripts_ref: ${{ github.sha }}`).
 
 Weekly secrets/SAST, supply-chain, Scorecard, and registry rescans of the
 published linux/amd64 images through containerdevops
-`container-published-rescan.yml` at 6.13.0
-(`4f6994d9328bb159b9921b25177b8ffd2b9a94bc`). The rescan targets move
+`container-published-rescan.yml` at 6.14.0
+(`58b3c3ce7ba9c21222ee482530bc4329eb222084`). The rescan targets move
 with each image release. Image CI calls `container-scan.yml` at that
 same commit.
 
@@ -327,8 +328,8 @@ The same SHA is the sparse-checkout ref for this runner.
 
 ## Published-image rescan caller (CMN-RESCAN-001)
 
-Copy-ready job. Pin containerdevops **6.13.0**
-(`4f6994d9328bb159b9921b25177b8ffd2b9a94bc`) for both `uses:` and `scripts_ref`.
+Copy-ready job. Pin containerdevops **6.14.0**
+(`58b3c3ce7ba9c21222ee482530bc4329eb222084`) for both `uses:` and `scripts_ref`.
 Digest-pin the image (CI-026); do not float on `:latest`.
 
 ```yaml
@@ -338,10 +339,10 @@ Digest-pin the image (CI-026); do not float on `:latest`.
       contents: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@4f6994d9328bb159b9921b25177b8ffd2b9a94bc # 6.13.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@58b3c3ce7ba9c21222ee482530bc4329eb222084 # 6.14.0
     with:
       image: ghcr.io/pirlruc/<image>@sha256:<digest>
-      scripts_ref: 4f6994d9328bb159b9921b25177b8ffd2b9a94bc # 6.13.0
+      scripts_ref: 58b3c3ce7ba9c21222ee482530bc4329eb222084 # 6.14.0
       pkg_types: library
       ignorefile: docker/<image>/.trivyignore.yaml
       results_artifact: published-<image>-scan

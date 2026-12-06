@@ -16,6 +16,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - ci-lint and ci-iac package docs pin the published 6.16.0 linux/amd64 digests (CI-062).
 - `ops-repo-ci` runs `check_ignore_horizon.py` from the commondevops pin against the caller tree, and reads the pinned pack with the existing guardrails token (DOCKER-SEC-001).
 - `common-release-digests` runs inline with no checkout (removing `scripts/append-release-digests.sh`), fails closed outside `release: published` or `ghcr.io/<owner>/`, writes per-repository `## Image digests: <repo>` sections while stripping only owned and legacy bare `## Image digests` sections, and re-reads/retries after `gh release edit` to recover from concurrent writers (CMN-CHECKOUT-001, REL-PUB-005).
+- Image, Hub, and security workflows pin containerdevops 6.14.0 (`58b3c3ce7ba9c21222ee482530bc4329eb222084`) (CI-034).
+- `ci-iac-image.yml` passes `min_image_efficiency_percent: "94.5"` backed by `DOCKER-PERF-001` (`CMN-DIVE-001`) until the DHI base ships OpenSSL 3.5.10.
 
 ### Deprecated
 

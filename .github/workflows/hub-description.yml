@@ -23,7 +23,7 @@ jobs:
   ci-lint:
     permissions:
       contents: read
-    uses: pirlruc/containerdevops/.github/workflows/container-hub-description.yml@4f6994d9328bb159b9921b25177b8ffd2b9a94bc # 6.13.0
+    uses: pirlruc/containerdevops/.github/workflows/container-hub-description.yml@58b3c3ce7ba9c21222ee482530bc4329eb222084 # 6.14.0
     with:
       dockerhub_image: pirlruc/ci-lint
       dockerhub_readme: docs/docker-hub-ci-lint.md
@@ -36,7 +36,7 @@ jobs:
   ci-supply-chain:
     permissions:
       contents: read
-    uses: pirlruc/containerdevops/.github/workflows/container-hub-description.yml@4f6994d9328bb159b9921b25177b8ffd2b9a94bc # 6.13.0
+    uses: pirlruc/containerdevops/.github/workflows/container-hub-description.yml@58b3c3ce7ba9c21222ee482530bc4329eb222084 # 6.14.0
     with:
       dockerhub_image: pirlruc/ci-supply-chain
       dockerhub_readme: docs/docker-hub-ci-supply-chain.md
@@ -49,7 +49,7 @@ jobs:
   ci-iac:
     permissions:
       contents: read
-    uses: pirlruc/containerdevops/.github/workflows/container-hub-description.yml@4f6994d9328bb159b9921b25177b8ffd2b9a94bc # 6.13.0
+    uses: pirlruc/containerdevops/.github/workflows/container-hub-description.yml@58b3c3ce7ba9c21222ee482530bc4329eb222084 # 6.14.0
     with:
       dockerhub_image: pirlruc/ci-iac
       dockerhub_readme: docs/docker-hub-ci-iac.md

@@ -65,7 +65,7 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | guardrails submodule | tag **1.19.1** → `3d404035e428b60c5f1e942411cfd5058215aa2f` |
 | github-scaffold submodule | tag **1.18.0** → `a9a98af5448e5fafdb9965ab3c6677c86f3fdf39` |
 | methodologies (links only; not a submodule) | tag **1.15.0** |
-| containerdevops (image pipeline) | `5ede3219c123da3cb3ac7ea2b4be60bb24bcdba6`, after tag 6.12.1 |
+| containerdevops (all `uses:` and `scripts_ref`) | tag **6.14.0** → `58b3c3ce7ba9c21222ee482530bc4329eb222084` |
 | actions/checkout | `3d3c42e…` (v7.0.1) |
 | `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.16.0` index `sha256:0e8f65beb0823813d79c1c8e76fda8ffa4a8c331208b2cc03e26246aeb264b1b`. Actions amd64 `sha256:adb9419a5d43a57c6d58d47de5354e771166aee846d5bc5085a5ec9e1c9d9d69`. |
 | `ghcr.io/pirlruc/ci-lint` (alpine) | `6.16.0-alpine` index `sha256:98d9aa9056fd3358addf8dfb4942e065cfc9a4e1411ab8dc506459c3b0447fcf`. Actions amd64 `sha256:c72f737392cc5b4e8598bfb4f13b041e44d4daf794f9f9d980926fe1cfe83410`. |
@@ -111,6 +111,13 @@ python3 .github/scaffold/scripts/issues-sync.py \
   re-record DOCKER-PERF-001 deviations for ci-lint / ci-supply-chain.
   REL-CHG-001 is closed by root `CHANGELOG.md`. Unsigned private publish is
   recorded as SC-SIGN-001 / SC-PROV-001.
+- **ci-iac efficiency floor:** the in-image OpenSSL 3.5.10 upgrade leaves the
+  replaced base files in a lower layer, so ci-iac scores dive 94.70%.
+  `ci-iac-image.yml` passes `min_image_efficiency_percent: "94.5"`, which
+  containerdevops ≥ 6.14.0 accepts only while `docs/guardrail-deviations.yml`
+  holds the matching DOCKER-PERF-001 entry with an unexpired `review` (CMN-DIVE-001).
+  The input, `repo_value`, and `review` move together; a past review fails the
+  build. Remove all three with the OpenSSL upgrade when the DHI base ships 3.5.10.
 - **Caller permissions:** reusable workflows cannot escalate. Build callers must
   grant `packages: write` (ephemeral GHCR handoff) or the run dies at
   **startup_failure**. Scan callers of a `ghcr.io/` image must grant
@@ -286,4 +293,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-06 — Wave 6 workflow hardening in progress (`feature-ops-wave-6`). Image digests are 6.16.0. CMN-MCP-001 stays open. DOCKER-SEC-001 review 2026-12-19.*
+*Last updated: 2026-12-06 — Wave 6 workflow hardening in progress (`feature-ops-wave-6`), containerdevops pinned at 6.14.0. Image digests are 6.16.0. CMN-MCP-001 stays open. DOCKER-SEC-001 review 2026-12-19. DOCKER-PERF-001 (ci-iac 94.5%) review 2026-12-31.*
