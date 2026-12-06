@@ -19,7 +19,7 @@ matching `scripts_ref` + `checkout_token`. `common-doc-verify.yml` /
 `common-scaffold-verify.yml` ship in 4.1.0; older pins do not have them.
 
 Companion: [containerdevops](https://github.com/pirlruc/containerdevops)
-**6.15.1** (`b7b9c0d582925e38fdb5a8258f9c2e2c8ea7c3da`). Callers compose GHCR
+**6.16.0** (`b556d6490dd6470d3488b973c91545d43427a2ce`). Callers compose GHCR
 refs from `handoff_package` + `digest`.
 `common-doc-verify.yml` / `common-scaffold-verify.yml` shipped in **4.1.0**
 (`dcd9ca1c4eb8faedba170fef5dbecc61d7b284b3`) and remain. Callers must re-pin
@@ -57,7 +57,8 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | CMN-PERM-001 — no write scope on check workflows | Done (this wave; SARIF upload stays on supply-chain and scorecard) |
 | CMN-RUN-001 — `runs_on` on documentation callers | Done (already on the five workflows; recorded in `docs/workflows.md`) |
 | CMN-HYG-001 — doc hygiene check | Done (this wave; tag with 6.7.0) |
-| CMN-PY-001 — Python profile gate | Done on `feature-python-profile-gate` |
+| CMN-PY-001 — Python profile gate | Done (`6.19.0`) |
+| CMN-SECORCH-002 — Reusable security orchestrator + containerdevops 6.16.0 | T1/T2 done (`6.19.0`); T3 (owner stale code-scanning config delete) and T4 (live empty-list caller proof) open |
 
 ## Pins
 
@@ -66,7 +67,7 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | guardrails submodule | tag **1.19.1** → `3d404035e428b60c5f1e942411cfd5058215aa2f` |
 | github-scaffold submodule | tag **1.18.0** → `a9a98af5448e5fafdb9965ab3c6677c86f3fdf39` |
 | methodologies (links only; not a submodule) | tag **1.15.0** |
-| containerdevops (all `uses:` and `scripts_ref`) | tag **6.15.1** → `b7b9c0d582925e38fdb5a8258f9c2e2c8ea7c3da` |
+| containerdevops (all `uses:` and `scripts_ref`) | tag **6.16.0** → `b556d6490dd6470d3488b973c91545d43427a2ce` |
 | actions/checkout | `3d3c42e…` (v7.0.1) |
 | `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.18.0` index `sha256:e2f9f7746e39095d0d524ccd67d9d5c96edf5e1b93a89adb38bac46eac27ee5b`. Actions amd64 `sha256:32b4fca12dd64103d46505136c64c6880123168ef8eaf991269688ff4b7c3a4e`. |
 | `ghcr.io/pirlruc/ci-lint` (alpine) | `6.18.0-alpine` index `sha256:a412654bb5a0248435a02ecdf706e1529d6b3c1d03a6d2a11f3e614269e8f33a`. Actions amd64 `sha256:5968a067a5637d00e4752f5c76c5bb0da26efc8cf5b2fb867eee1d0a335df54f`. |
@@ -145,8 +146,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 - **ignorefile:** blocking scans pass per-image files under `docker/ci-*/`. Posture
   scans must set `ignorefile: none` (containerdevops ≥ 2.2.0) or the caller-root
   fallback silently filters findings. Root `.trivyignore.yaml` was removed.
-- **Variant jobs:** parallel debian/alpine builds need unique `artifact_name`,
-  `results_artifact`, and `sarif_category` (containerdevops ≥ 2.3.0).
+- **Variant jobs:** direct `container-build`/`container-scan` callers need unique `artifact_name`, `results_artifact`, and `sarif_category` (containerdevops ≥ 2.3.0). From containerdevops `6.16.0`, `container-image-pipeline.yml` derives those names from `image_name` (Debian unsuffixed, Alpine `-alpine`).
 - **Debian owns unsuffixed `ci-lint` tags.** Alpine ci-lint has no semgrep
   (no musllinux wheel). Parallel calls of `common-secrets-sast` or
   `common-infra-lint` in one run must pass a distinct `concurrency_suffix`
@@ -203,10 +203,13 @@ python3 .github/scaffold/scripts/issues-sync.py \
 1. CMN-MCP-001 stays open until semgrep allows mcp 1.30.0. DOCKER-SEC-001 review is 2026-12-19. Do not extend it without a new scan.
 2. Other ops repositories still pin older commondevops and containerdevops refs. Their adoption Epics are filed in each repository: androiddevops AND-OPS-001 (#85), cppdevops CPPD-WAVE6-001 (#228), nodedevops NDO-WAVE6-001 (#18), pydevops PDO-WAVE6-001 (#312), rustdevops RDO-CMN-001 (#22).
 3. No `schedule` event has landed since 2026-10-30 in commondevops or containerdevops. The cause is not known. It is not account-level: cppdevops and pydevops on the same account fired on 2026-12-05. Every scheduled workflow is `active`, the cron is valid, the file was re-pushed on 2026-12-05, and visibility, default branch, and archive state match the repositories that fire. The `schedule-liveness` job reports it on every push. Wave 3 and wave 4 stay out of `.plans/done/` until a schedule lands.
-4. The next image release must run on containerdevops ≥ 6.15.0, whose pipeline writes one `## Image digests: <repo>` section per image and runs `release-digests` when the Alpine publish is skipped. Close CMN-CHECKOUT-001-T2 after a multi-image release writes all three sections.
+4. The next image release must run on containerdevops ≥ 6.16.0, whose pipeline writes one `## Image digests: <repo>` section per image, runs `release-digests` when the Alpine publish is skipped, and derives artifact and SARIF names from `image_name`. Close CMN-CHECKOUT-001-T2 after a multi-image release writes all three sections.
+5. **CMN-SECORCH-002-T3 (owner action):** after default-branch uploads populate the renamed `trivy-image-*` / `trivy-posture-*` categories, delete the 11 stale Trivy configurations (`trivy-ci-lint-debian`, `trivy-ci-lint-posture-debian`, `trivy-ci-lint-alpine`, `trivy-ci-lint-posture-alpine`, `trivy-ci-supply-chain-alpine`, `trivy-ci-supply-chain-posture-alpine`, `trivy-ci-supply-chain-debian`, `trivy-ci-supply-chain-posture-debian`, `trivy-ci-iac`, `trivy-ci-lint`, `trivy-ci-supply-chain`) in Security → Code scanning → Tool status → Delete configuration (not via the analyses DELETE API).
+6. **CMN-SECORCH-002-T4:** run a live empty-list dispatch of `devops-security-orchestrator.yml` from an image-less sibling repo to confirm `rescan` and `posture` skip cleanly and `aggregate` passes.
 
 ## Recent history
 
+- 2026-12-06: **v6.19.0** (`feature-security-orchestrator-reuse`, `CMN-SECORCH-002`) makes `devops-security-orchestrator.yml` image lists optional (default `"[]"` with empty-list job guards and fail-closed `""`), deprecates `container_scripts_ref` in favor of literal containerdevops `scripts_ref` matching `uses:`, adds `blocking` (default `true`), forwards `checkout_token` to `secrets-sast` and `supply-chain`, pins containerdevops **6.16.0** (`b556d64`) across workflows and docs, renames `devops-security.yml` SARIF categories to match `container-image-pipeline` 6.16.0, documents the orchestrator in `docs/workflows.md`, and cuts 6.19.0 (including `CMN-PY-001`).
 - 2026-12-06: **CMN-PY-001** (`feature-python-profile-gate`) enforces the org Python quality profile (`PY-CPLX-001`, `PY-CPLX-002`, `PY-DOC-001`, `PY-TEST-002`) via `scripts/check-python-profile.sh` and hash-locked `scripts/requirements-quality.txt` in `devops-ci.yml` and `scripts/check-ci-local.sh`, splits `check_suppressions.py` and `lint-doc-links.py` into helper modules, and adds a vendored-module preflight to `common-suppression-diff.yml`.
 - 2026-12-06: **v6.18.2** pins containerdevops **6.15.1** (`b7b9c0d`) across all image, Hub, and security workflows and drops the deprecated `commondevops_ref` input on the three image callers (CI-034, REL-PUB-005). Workflow-only release (no `docker/` changes, no image republish).
 - 2026-12-06: **v6.18.1** writes back the published 6.18.0 linux/amd64 digests to reusable defaults, `devops-security.yml`, and package docs (CI-062), and enables `verify_signature: true` on all five published rescans now that 6.18.0 is signed with cosign 3 (CMN-RESIGN-001).
@@ -314,4 +317,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-06 — CMN-PY-001 Python profile gate and vendored suppression module preflight (`feature-python-profile-gate`). Release is v6.18.2 (containerdevops 6.15.1 `b7b9c0d`). Image digests are 6.18.0 (cosign 3 verified). CMN-MCP-001 stays open. DOCKER-SEC-001 review 2026-12-19. DOCKER-PERF-001 (ci-iac 94.5%) review 2026-12-31.*
+*Last updated: 2026-12-06 — CMN-SECORCH-002 reusable security orchestrator and containerdevops 6.16.0 (`b556d64`) on `feature-security-orchestrator-reuse` targeting v6.19.0. Image digests are 6.18.0 (cosign 3 verified). CMN-SECORCH-002-T3 (owner stale code-scanning config delete), CMN-SECORCH-002-T4 (live empty-list caller proof), and CMN-MCP-001 stay open. DOCKER-SEC-001 review 2026-12-19. DOCKER-PERF-001 (ci-iac 94.5%) review 2026-12-31.*
