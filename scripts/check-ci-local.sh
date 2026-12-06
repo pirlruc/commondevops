@@ -66,20 +66,44 @@ run_or_queue yamllint
 echo "==> doc hygiene tests"
 uv venv --allow-existing "${ROOT}/.venv"
 uv pip install --python "${ROOT}/.venv/bin/python" --require-hashes \
-	-r scripts/requirements-test.txt
+	-r scripts/requirements-test.txt \
+	-r scripts/requirements-quality.txt
 PYTHONPATH=scripts "${ROOT}/.venv/bin/pytest" \
-	scripts/test_check_doc_hygiene.py scripts/test_check_suppressions.py \
-	scripts/test_check_ignore_horizon.py scripts/test_check_concurrency_groups.py \
+	scripts/test_check_doc_hygiene.py \
+	scripts/test_check_suppressions.py \
+	scripts/test_check_suppressions_diff.py \
+	scripts/test_check_suppressions_markers.py \
+	scripts/test_check_suppressions_rules.py \
+	scripts/test_check_ignore_horizon.py \
+	scripts/test_check_concurrency_groups.py \
 	scripts/test_cron_schedule.py \
 	scripts/test_check_schedule_liveness.py \
 	scripts/test_check_schedule_liveness_http.py \
 	scripts/test_check_workflow_permissions.py \
 	scripts/test_check_workflow_permissions_cli.py \
-	--cov=check_doc_hygiene --cov=check_suppressions \
-	--cov=check_ignore_horizon --cov=check_concurrency_groups \
+	scripts/test_doc_links.py \
+	scripts/test_doc_links_root.py \
+	scripts/test_lint_doc_links_cli.py \
+	--cov=check_doc_hygiene \
+	--cov=check_suppressions \
+	--cov=suppression_patterns \
+	--cov=suppression_markers \
+	--cov=suppression_parse \
+	--cov=suppression_diff \
+	--cov=suppression_rules \
+	--cov=suppression_gates \
+	--cov=check_ignore_horizon \
+	--cov=check_concurrency_groups \
 	--cov=cron_schedule \
-	--cov=check_schedule_liveness --cov=check_workflow_permissions \
+	--cov=check_schedule_liveness \
+	--cov=check_workflow_permissions \
+	--cov=doc_links_fences \
+	--cov=doc_links_parse \
+	--cov=doc_links_root \
 	--cov-branch --cov-fail-under=95
+
+echo "==> python profile gate (PY-CPLX-001, PY-CPLX-002, PY-DOC-001)"
+PYTHON="${ROOT}/.venv/bin/python" sh scripts/check-python-profile.sh
 
 echo "==> concurrency groups (CI-058)"
 python3 scripts/check_concurrency_groups.py .github/workflows
