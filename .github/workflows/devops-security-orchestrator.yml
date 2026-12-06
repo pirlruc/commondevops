@@ -102,7 +102,7 @@ jobs:
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@5ede3219c123da3cb3ac7ea2b4be60bb24bcdba6
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@58b3c3ce7ba9c21222ee482530bc4329eb222084 # 6.14.0
     with:
       image: ${{ matrix.scan.image }}
       scripts_ref: ${{ inputs.container_scripts_ref }}
@@ -126,7 +126,7 @@ jobs:
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@5ede3219c123da3cb3ac7ea2b4be60bb24bcdba6
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@58b3c3ce7ba9c21222ee482530bc4329eb222084 # 6.14.0
     with:
       image: ${{ matrix.scan.image }}
       scripts_ref: ${{ inputs.container_scripts_ref }}

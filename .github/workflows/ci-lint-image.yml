@@ -1,7 +1,7 @@
 ---
 # Thin caller — publishes ghcr.io/pirlruc/ci-lint (+ Docker Hub when secrets set).
 # Debian owns unsuffixed tags. The job graph is container-image-pipeline.
-# containerdevops pin 5ede321 includes the variant inputs. 6.12.1 does not.
+# containerdevops pin is 6.14.0 (includes the variant inputs).
 name: CI Lint Image
 
 on:
@@ -84,7 +84,7 @@ jobs:
       security-events: write
       id-token: write
       attestations: write
-    uses: pirlruc/containerdevops/.github/workflows/container-image-pipeline.yml@5ede3219c123da3cb3ac7ea2b4be60bb24bcdba6
+    uses: pirlruc/containerdevops/.github/workflows/container-image-pipeline.yml@58b3c3ce7ba9c21222ee482530bc4329eb222084 # 6.14.0
     with:
       image_name: ci-lint
       context: docker/ci-lint
@@ -109,7 +109,7 @@ jobs:
       unsuffixed_owner: debian
       dhi_login: true
       tag_latest: ${{ github.event_name != 'release' || github.event.release.prerelease == false }}
-      scripts_ref: 5ede3219c123da3cb3ac7ea2b4be60bb24bcdba6
+      scripts_ref: 58b3c3ce7ba9c21222ee482530bc4329eb222084 # 6.14.0
       commondevops_ref: 9207fd4bf18f112fc2b9cc2e8abf1688d416c647
       blocking: ${{ github.event_name == 'workflow_dispatch' && inputs.blocking || github.event_name != 'workflow_dispatch' }}
       publish: ${{ github.event_name == 'release' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}

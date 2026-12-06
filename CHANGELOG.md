@@ -5,11 +5,31 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.18.0] - 2026-12-06
+
+### Added
+
+- `ops-repo-ci` adds opt-in `check_workflow_policy` (`workflow-policy` job) running `check_concurrency_groups.py` (CI-058) and `check_workflow_permissions.py` (CI-025) against caller workflows (CMN-PERM-002).
+- `ops-repo-ci` adds opt-in `check_schedule_liveness` (`schedule-liveness` job), which reports a scheduled workflow whose last `schedule` run is older than its cron allows (CMN-CRON-001).
+- Self-CI enables `check_workflow_policy` and adds a `script-tests` job running the hash-locked pytest suite (`scripts/requirements-test.txt`) with 95% branch coverage.
+
 ### Changed
 
 - Scaffold verify reads the vendored issue-sync script and the committed gitlink pins. It does not clone github-scaffold.
 - ci-lint and ci-iac package docs pin the published 6.16.0 linux/amd64 digests (CI-062).
 - `ops-repo-ci` runs `check_ignore_horizon.py` from the commondevops pin against the caller tree, and reads the pinned pack with the existing guardrails token (DOCKER-SEC-001).
+- `common-release-digests` runs inline with no checkout (removing `scripts/append-release-digests.sh`), fails closed outside `release: published` or `ghcr.io/<owner>/`, writes per-repository `## Image digests: <repo>` sections while stripping only owned and legacy bare `## Image digests` sections, and re-reads/retries after `gh release edit` to recover from concurrent writers (CMN-CHECKOUT-001, REL-PUB-005).
+- Image, Hub, and security workflows pin containerdevops 6.14.0 (`58b3c3ce7ba9c21222ee482530bc4329eb222084`) (CI-034).
+- `ci-iac-image.yml` passes `min_image_efficiency_percent: "94.5"` backed by `DOCKER-PERF-001` (`CMN-DIVE-001`) until the DHI base ships OpenSSL 3.5.10.
+
+### Deprecated
+
+- `common-release-digests` input `scripts_ref` is deprecated and ignored; passing a non-empty value emits a warning and the input will be removed in the next major release (CMN-CHECKOUT-001).
+
+### Fixed
+
+- `devops-security.yml` declares top-level `permissions: {}` and moves its five scopes onto the `security` job so OpenSSF Scorecard `Token-Permissions` scores 10 (CMN-PERM-002, CI-025).
+- ci-lint, ci-supply-chain, and ci-iac upgrade OpenSSL to 3.5.10 in the final stage (Debian `3.5.10-1~deb13u1`, Alpine `3.5.10-r2`) because the DHI bases still ship 3.5.9 (DOCKER-BUILD-006). This tag republishes all three images, signed with cosign 3 (CMN-RESIGN-001).
 
 ## [6.17.1] - 2026-12-05
 

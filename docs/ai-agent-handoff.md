@@ -65,7 +65,7 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | guardrails submodule | tag **1.19.1** → `3d404035e428b60c5f1e942411cfd5058215aa2f` |
 | github-scaffold submodule | tag **1.18.0** → `a9a98af5448e5fafdb9965ab3c6677c86f3fdf39` |
 | methodologies (links only; not a submodule) | tag **1.15.0** |
-| containerdevops (image pipeline) | `5ede3219c123da3cb3ac7ea2b4be60bb24bcdba6`, after tag 6.12.1 |
+| containerdevops (all `uses:` and `scripts_ref`) | tag **6.14.0** → `58b3c3ce7ba9c21222ee482530bc4329eb222084` |
 | actions/checkout | `3d3c42e…` (v7.0.1) |
 | `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.16.0` index `sha256:0e8f65beb0823813d79c1c8e76fda8ffa4a8c331208b2cc03e26246aeb264b1b`. Actions amd64 `sha256:adb9419a5d43a57c6d58d47de5354e771166aee846d5bc5085a5ec9e1c9d9d69`. |
 | `ghcr.io/pirlruc/ci-lint` (alpine) | `6.16.0-alpine` index `sha256:98d9aa9056fd3358addf8dfb4942e065cfc9a4e1411ab8dc506459c3b0447fcf`. Actions amd64 `sha256:c72f737392cc5b4e8598bfb4f13b041e44d4daf794f9f9d980926fe1cfe83410`. |
@@ -104,12 +104,20 @@ python3 .github/scaffold/scripts/issues-sync.py \
 ## Known pitfalls
 
 - **Reusable `github.sha`:** inside a called workflow, `github.sha` is the caller commit. A cross-repo caller passes `scripts_ref` equal to the `uses` pin (CI-034). The cosign verify container does not see the host docker login. Pass `REGISTRY_TOKEN`. Verify the signature after sign, and the attestation only after the provenance push.
-- **Release digest append:** `scripts/append-release-digests.sh` logs in to GHCR when `GH_TOKEN` is set. Anonymous `imagetools inspect` of `ci-lint` returns 401. Do not pass the index digest to awk as `-v index=`; gawk reserves `index`. `common-release-digests` checks out `pirlruc/commondevops` at `scripts_ref` (CI-034). `github.workflow_sha` is the caller, so it is not a checkout ref. A tag `v6.7.0` is inspected as `6.7.0` because the publish tags drop the leading `v`. `.grype.yaml` ignores GHSA-qx49-fqc8-xw99, the same mcp 1.29.0 CVE already in `.trivyignore`. 6.0.1 did not republish, so the 6.0.0 Release carries the 6.0.0 `ci-lint` digests. `ci-supply-chain` and `ci-iac` 6.0.0 scans failed, so those tags were not published.
+- **Release digest append:** `common-release-digests.yml` runs inline with no checkout (`scripts/append-release-digests.sh` was removed); `scripts_ref` is deprecated and ignored (emits a warning when non-empty) so the `uses:` pin is the only revision that runs. It logs in to GHCR with `GH_TOKEN` (`packages: read`) because anonymous `imagetools inspect` of `ci-lint` returns 401. Do not pass the index digest to awk as `-v index=`; gawk reserves `index`. A tag `v6.7.0` is inspected as `6.7.0` because the publish tags drop the leading `v`. Sections are keyed per image repository (`## Image digests: <repo>`) and the step re-reads and retries after `gh release edit` to recover from concurrent sibling writers. `.grype.yaml` ignores GHSA-qx49-fqc8-xw99, the same mcp 1.29.0 CVE already in `.trivyignore`. 6.0.1 did not republish, so the 6.0.0 Release carries the 6.0.0 `ci-lint` digests. `ci-supply-chain` and `ci-iac` 6.0.0 scans failed, so those tags were not published.
+- **CodeQL reusable workflow untrusted checkout:** in a reusable workflow whose only trigger is `workflow_call` and that has no in-repo caller, CodeQL resolves no trigger events, treats every `${{ }}` expression as untrusted, and treats the job as non-privileged. CodeQL also treats inputs or step outputs named `*ref*`, `*sha*`, or `*head*` feeding a checkout `ref:` as pull-request heads regardless of trigger. Even with an in-repo caller, a bare `ref: ${{ inputs.<*ref*|*head*|*branch*> }}` checkout is flagged as a PR-head checkout by heuristic, turning any later `python x.py` or `pip install -r` into a cache-poisoning/untrusted-checkout alert; use the compound form `inputs.scripts_ref || github.sha` (as `common-scaffold-verify.yml` does) so CodeQL traces `scripts_ref` through callers by data flow instead. Avoid expression-driven checkouts in callerless `workflow_call`-only reusables.
 - **Size class:** CI toolchain images pass `size_class: ci_toolchain` so
   container-build reads `ci_image_max_size_mb` (2000, DOCKER-PERF-002). Do not
   re-record DOCKER-PERF-001 deviations for ci-lint / ci-supply-chain.
   REL-CHG-001 is closed by root `CHANGELOG.md`. Unsigned private publish is
   recorded as SC-SIGN-001 / SC-PROV-001.
+- **ci-iac efficiency floor:** the in-image OpenSSL 3.5.10 upgrade leaves the
+  replaced base files in a lower layer, so ci-iac scores dive 94.70%.
+  `ci-iac-image.yml` passes `min_image_efficiency_percent: "94.5"`, which
+  containerdevops ≥ 6.14.0 accepts only while `docs/guardrail-deviations.yml`
+  holds the matching DOCKER-PERF-001 entry with an unexpired `review` (CMN-DIVE-001).
+  The input, `repo_value`, and `review` move together; a past review fails the
+  build. Remove all three with the OpenSSL upgrade when the DHI base ships 3.5.10.
 - **Caller permissions:** reusable workflows cannot escalate. Build callers must
   grant `packages: write` (ephemeral GHCR handoff) or the run dies at
   **startup_failure**. Scan callers of a `ghcr.io/` image must grant
@@ -183,6 +191,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Recent history
 
+- 2026-12-05: Wave 6 workflow hardening — `common-release-digests.yml` runs inline with no checkout, deprecates `scripts_ref`, writes per-repository `## Image digests: <repo>` sections with verify/retry (CMN-CHECKOUT-001); `devops-security.yml` moves permissions to the `security` job (CMN-PERM-002); `ops-repo-ci.yml` adds `check_workflow_policy` and `devops-ci.yml` runs `script-tests` on Python 3.13.
 - 2026-12-05: Package docs pin the 6.16.0 linux/amd64 digests. Self-CI runs the ignore-horizon check against the pinned pack with `GUARDRAILS_READ_TOKEN`.
 - 2026-12-05: **v6.17.1** passes `scripts_ref` and `verify_signature` through `devops-security-orchestrator`. **v6.17.0** adds that orchestrator and points the three image workflows at `container-image-pipeline`. The v6.17.0 tag skipped image publish. **v6.16.1** wrote the 6.16.0 digests back. **v6.16.0** replaced `github.com/blakesmith/ar` with the sbomify fork and cleared the expiring ignores.
 - 2026-12-05: **v6.15.0** (`13a470fa`) pins guardrails 1.19.1 and scaffold 1.18.0. Security and Hub callers pin containerdevops 6.11.0 (`b6626ab`). Image workflows stay on 6.10.0 (`ae9dbee`).
@@ -284,4 +293,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-05 — v6.17.1 (`7658715`). Main `03f0d03` reads the ignore horizon from the pinned pack. Image digests are 6.16.0. CMN-MCP-001 stays open. DOCKER-SEC-001 review 2026-12-19.*
+*Last updated: 2026-12-06 — Wave 6 workflow hardening in progress (`feature-ops-wave-6`), containerdevops pinned at 6.14.0. Image digests are 6.16.0. CMN-MCP-001 stays open. DOCKER-SEC-001 review 2026-12-19. DOCKER-PERF-001 (ci-iac 94.5%) review 2026-12-31.*

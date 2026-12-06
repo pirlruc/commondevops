@@ -70,12 +70,22 @@ uv pip install --python "${ROOT}/.venv/bin/python" --require-hashes \
 PYTHONPATH=scripts "${ROOT}/.venv/bin/pytest" \
 	scripts/test_check_doc_hygiene.py scripts/test_check_suppressions.py \
 	scripts/test_check_ignore_horizon.py scripts/test_check_concurrency_groups.py \
+	scripts/test_cron_schedule.py \
+	scripts/test_check_schedule_liveness.py \
+	scripts/test_check_schedule_liveness_http.py \
+	scripts/test_check_workflow_permissions.py \
+	scripts/test_check_workflow_permissions_cli.py \
 	--cov=check_doc_hygiene --cov=check_suppressions \
 	--cov=check_ignore_horizon --cov=check_concurrency_groups \
+	--cov=cron_schedule \
+	--cov=check_schedule_liveness --cov=check_workflow_permissions \
 	--cov-branch --cov-fail-under=95
 
 echo "==> concurrency groups (CI-058)"
 python3 scripts/check_concurrency_groups.py .github/workflows
+
+echo "==> workflow permissions (CI-025)"
+"${ROOT}/.venv/bin/python" scripts/check_workflow_permissions.py .github/workflows
 
 echo "==> scanner ignore horizon (DOCKER-SEC-001)"
 python3 scripts/check_ignore_horizon.py .

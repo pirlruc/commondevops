@@ -10,18 +10,19 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-  packages: read
-  actions: read
-  security-events: write
-  id-token: write
+permissions: {}
 
 jobs:
   security:
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+      security-events: write
+      id-token: write
     uses: ./.github/workflows/devops-security-orchestrator.yml
     with:
-      container_scripts_ref: 5ede3219c123da3cb3ac7ea2b4be60bb24bcdba6
+      container_scripts_ref: 58b3c3ce7ba9c21222ee482530bc4329eb222084 # 6.14.0
       rescans: |
         [
           {"image":"ghcr.io/pirlruc/ci-lint:6.16.0@sha256:adb9419a5d43a57c6d58d47de5354e771166aee846d5bc5085a5ec9e1c9d9d69","pkg_types":"library","ignorefile":"docker/ci-lint/.trivyignore.yaml","results_artifact":"published-ci-lint-scan","sarif_category":"trivy-ci-lint-debian","blocking":true},

@@ -19,3 +19,5 @@ milestones:
     description: Concurrency, ignore horizon, security aggregate, and self-CI composition
   - name: Wave 5 security
     description: Scheduled security orchestrator
+  - name: Wave 6
+    description: One containerdevops pin, token permissions, schedule liveness, cosign 3 images
