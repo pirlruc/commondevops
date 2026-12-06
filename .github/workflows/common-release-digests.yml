@@ -1,18 +1,18 @@
 name: Common Release Digests (reusable)
 
 # REL-PUB-005. Called after an image publish on release: published.
+# Callers grant contents: write and packages: read (CI-031). The script is
+# inline so the uses pin is the only revision that runs with this token.
 
 on:
   workflow_call:
     inputs:
       images:
-        description: Space-separated image refs to inspect
+        description: Space-separated ghcr.io image refs owned by the calling repository owner
         required: true
         type: string
       scripts_ref:
-        description: >-
-          commondevops revision that contains scripts/append-release-digests.sh.
-          A cross-repo caller must set this to the same SHA as uses (CI-034).
+        description: Deprecated and ignored. Removed in the next major release.
         required: false
         type: string
         default: ""
@@ -31,26 +31,154 @@ jobs:
       contents: write
       packages: read
     steps:
-      - name: Require scripts_ref from another repository
-        if: github.repository != 'pirlruc/commondevops' && inputs.scripts_ref == ''
-        run: |
-          echo "a cross-repo caller must pass scripts_ref equal to the uses pin (CI-034)" >&2
-          exit 1
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: pirlruc/commondevops
-          ref: ${{ inputs.scripts_ref != '' && inputs.scripts_ref || github.sha }}
-          persist-credentials: false
-          sparse-checkout: scripts/append-release-digests.sh
-          sparse-checkout-cone-mode: false
       - name: Append digest table
         env:
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
           TAG: ${{ github.event.release.tag_name }}
           REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
           IMAGES: ${{ inputs.images }}
+          DEPRECATED_SCRIPTS_REF: ${{ inputs.scripts_ref }}
           GH_TOKEN: ${{ github.token }}
           GHCR_USER: ${{ github.actor }}
         run: |
-          set -eu
-          # shellcheck disable=SC2086
-          sh scripts/append-release-digests.sh ${IMAGES}
+          set -euo pipefail
+          if [[ -n "${DEPRECATED_SCRIPTS_REF}" ]]; then
+            echo "::warning::scripts_ref is deprecated and ignored; the uses pin is the only revision that runs"
+          fi
+          if [[ "${EVENT}" != "release" || "${ACTION}" != "published" || -z "${TAG}" ]]; then
+            echo "::error::common-release-digests runs only on release: published (got ${EVENT}/${ACTION})"
+            exit 1
+          fi
+          read -r -a refs <<< "${IMAGES}"
+          if [[ "${#refs[@]}" -eq 0 ]]; then
+            echo "::error::pass at least one image ref"
+            exit 1
+          fi
+          repo_owner="${OWNER,,}"
+          for ref in "${refs[@]}"; do
+            if [[ ! "${ref}" =~ ^ghcr\.io/${repo_owner}/[a-z0-9._/-]+:[A-Za-z0-9._-]+$ ]]; then
+              echo "::error::${ref} is not a ghcr.io/${repo_owner} image tag"
+              exit 1
+            fi
+          done
+          # Anonymous imagetools inspect of a private package returns 401.
+          printf '%s' "${GH_TOKEN}" | docker login ghcr.io -u "${GHCR_USER}" --password-stdin
+
+          declare -a repos=()
+          declare -A seen_repo=()
+          declare -A rows_by_repo=()
+
+          for ref in "${refs[@]}"; do
+            # metadata-action semver tags drop a leading v. Release tag_name keeps it.
+            ref="$(sed -E 's/:v([0-9])/:\1/' <<< "${ref}")"
+            img_repo="${ref%:*}"
+            if [[ -z "${seen_repo[${img_repo}]+x}" ]]; then
+              seen_repo["${img_repo}"]=1
+              repos+=("${img_repo}")
+              rows_by_repo["${img_repo}"]=""
+            fi
+            index_digest="$(docker buildx imagetools inspect --format '{{json .Manifest.Digest}}' "${ref}" | tr -d '"')"
+            if [[ -z "${index_digest}" ]]; then
+              echo "::error::missing index digest for ${ref}"
+              exit 1
+            fi
+            platforms="$(docker buildx imagetools inspect --format '{{range .Manifest.Manifests}}{{.Platform.OS}}/{{.Platform.Architecture}} {{.Digest}}{{println}}{{end}}' "${ref}")"
+            if [[ -z "${platforms}" ]]; then
+              echo "::error::no platform manifests for ${ref}"
+              exit 1
+            fi
+            # gawk reserves index, so the digest is passed as index_digest.
+            rows="$(awk -v ref="${ref}" -v index_digest="${index_digest}" \
+              'NF { printf "| `%s` | `%s` | %s `%s` |\n", ref, index_digest, $1, $2 }' <<< "${platforms}")"
+            rows_by_repo["${img_repo}"]+="${rows}"$'\n'
+          done
+
+          : > release-digests.md
+          first=1
+          for img_repo in "${repos[@]}"; do
+            if [[ "${first}" -eq 0 ]]; then
+              printf '\n' >> release-digests.md
+            fi
+            first=0
+            {
+              printf '## Image digests: %s\n\n' "${img_repo}"
+              printf '%s\n' "| Image | Index | Platform |" "| --- | --- | --- |"
+              printf '%s' "${rows_by_repo[${img_repo}]}"
+            } >> release-digests.md
+          done
+
+          {
+            printf '%s\n' "## Image digests"
+            for img_repo in "${repos[@]}"; do
+              printf '## Image digests: %s\n' "${img_repo}"
+            done
+          } > owned-headings.txt
+
+          # Residual race: sibling workflows (ci-lint-image, ci-supply-chain-image,
+          # ci-iac-image) cannot share a concurrency group (CI-058) and can
+          # read-modify-write the release body concurrently. Re-reading after a
+          # settle delay detects clobbers from concurrent writers, but a writer
+          # that starts after the last verification window could still overwrite
+          # this run's sections.
+          max_attempts=5
+          verified=0
+          for (( attempt = 1; attempt <= max_attempts; attempt++ )); do
+            gh release view "${TAG}" --repo "${REPO}" --json body --jq '.body // ""' \
+              | awk '
+                  FILENAME == ARGV[1] { drop[$0] = 1; next }
+                  { sub(/\r$/, "") }
+                  ($0 in drop) { skip = 1; next }
+                  skip && /^## / { skip = 0 }
+                  !skip {
+                    if ($0 == "") {
+                      blanks++
+                    } else {
+                      if (printed) {
+                        for (i = 0; i < blanks; i++) print ""
+                      }
+                      blanks = 0
+                      print
+                      printed = 1
+                    }
+                  }
+                ' owned-headings.txt - > release-body.md
+            if [[ -s release-body.md ]]; then
+              printf '\n' >> release-body.md
+            fi
+            cat release-digests.md >> release-body.md
+            gh release edit "${TAG}" --repo "${REPO}" --notes-file release-body.md
+
+            sleep 20
+            gh release view "${TAG}" --repo "${REPO}" --json body --jq '.body // ""' > verify-body.md
+            if awk '
+                FILENAME == ARGV[1] {
+                  sub(/\r$/, "")
+                  if (/^## /) { cur = $0 }
+                  if (cur != "" && $0 != "") { have[cur "\034" $0] = 1 }
+                  next
+                }
+                {
+                  sub(/\r$/, "")
+                  if (/^## /) { cur = $0 }
+                  if (cur != "" && $0 != "" && !((cur "\034" $0) in have)) {
+                    missing = 1
+                  }
+                }
+                END { exit (missing ? 1 : 0) }
+              ' verify-body.md release-digests.md; then
+              verified=1
+              break
+            fi
+            if [[ "${attempt}" -lt "${max_attempts}" ]]; then
+              backoff=$(( (RANDOM % 10) + 1 ))
+              echo "digest section missing after attempt ${attempt}/${max_attempts}; retrying in ${backoff}s"
+              sleep "${backoff}"
+            fi
+          done
+          if [[ "${verified}" -ne 1 ]]; then
+            echo "::error::release ${TAG} body is still missing owned digest sections after ${max_attempts} attempts"
+            exit 1
+          fi
+          echo "updated ${TAG}"

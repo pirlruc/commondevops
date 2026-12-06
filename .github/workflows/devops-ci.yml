@@ -36,9 +36,11 @@ jobs:
       run_shfmt: true
       check_published_digests: true
       check_ignore_horizon: true
+      check_schedule_liveness: true
+      check_workflow_policy: true
       mount_runner_git: true
       scorecard_blocking: ${{ github.event.repository.private == false && (github.event_name != 'workflow_dispatch' || inputs.blocking) }}
-      ruff_paths: scripts/lint-doc-links.py scripts/validate-yaml.py scripts/license_gate.py scripts/generate_grant_config.py scripts/check-guardrails-packs.py scripts/check_doc_hygiene.py scripts/test_check_doc_hygiene.py scripts/check_suppressions.py scripts/test_check_suppressions.py scripts/check_ignore_horizon.py scripts/test_check_ignore_horizon.py scripts/check_concurrency_groups.py scripts/test_check_concurrency_groups.py
+      ruff_paths: scripts/lint-doc-links.py scripts/validate-yaml.py scripts/license_gate.py scripts/generate_grant_config.py scripts/check-guardrails-packs.py scripts/check_doc_hygiene.py scripts/test_check_doc_hygiene.py scripts/check_suppressions.py scripts/test_check_suppressions.py scripts/check_ignore_horizon.py scripts/test_check_ignore_horizon.py scripts/check_concurrency_groups.py scripts/test_check_concurrency_groups.py scripts/cron_schedule.py scripts/test_cron_schedule.py scripts/check_schedule_liveness.py scripts/test_check_schedule_liveness.py scripts/test_check_schedule_liveness_http.py scripts/check_workflow_permissions.py scripts/test_check_workflow_permissions.py scripts/test_check_workflow_permissions_cli.py
       yaml_files: docs/issues.yml docs/guardrail-deviations.yml .github/dependabot.yml
       yaml_globs: .github/workflows/*.yml
     secrets:
@@ -181,6 +183,42 @@ jobs:
     uses: ./.github/workflows/common-codeql.yml
     with:
       languages: actions
+
+  script-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Run script unit tests
+        run: |
+          set -euo pipefail
+          python3 -m venv .ci-venv
+          .ci-venv/bin/pip install -q --require-hashes -r scripts/requirements-test.txt
+          PYTHONPATH=scripts .ci-venv/bin/pytest \
+            scripts/test_check_doc_hygiene.py \
+            scripts/test_check_suppressions.py \
+            scripts/test_check_ignore_horizon.py \
+            scripts/test_check_concurrency_groups.py \
+            scripts/test_cron_schedule.py \
+            scripts/test_check_schedule_liveness.py \
+            scripts/test_check_schedule_liveness_http.py \
+            scripts/test_check_workflow_permissions.py \
+            scripts/test_check_workflow_permissions_cli.py \
+            --cov=check_doc_hygiene \
+            --cov=check_suppressions \
+            --cov=check_ignore_horizon \
+            --cov=check_concurrency_groups \
+            --cov=cron_schedule \
+            --cov=check_schedule_liveness \
+            --cov=check_workflow_permissions \
+            --cov-branch --cov-fail-under=95
 
   lint-dependabot:
     # Token-free merge signal (CI-024). No Actions secrets and no submodules.

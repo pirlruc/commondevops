@@ -69,6 +69,16 @@ on:
         required: false
         type: boolean
         default: false
+      check_schedule_liveness:
+        description: Warn when a scheduled workflow has not run for two periods plus 24 hours (advisory)
+        required: false
+        type: boolean
+        default: false
+      check_workflow_policy:
+        description: Fail on reusable concurrency-group or top-level permissions policy violations (CI-025, CI-058)
+        required: false
+        type: boolean
+        default: false
       ruff_paths:
         description: Paths for the doc-verify ruff check. Empty uses the doc-verify default.
         required: false
@@ -215,3 +225,67 @@ jobs:
           sparse-checkout-cone-mode: false
       - name: Check scanner ignore dates
         run: python3 tool/scripts/check_ignore_horizon.py caller
+
+  schedule-liveness:
+    if: inputs.check_schedule_liveness
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: caller
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ inputs.scripts_ref }}
+          path: tool
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/check_schedule_liveness.py
+            scripts/cron_schedule.py
+            scripts/scaffold-requirements.txt
+          sparse-checkout-cone-mode: false
+      - name: Check scheduled workflow liveness
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -m venv .ci-venv
+          .ci-venv/bin/pip install -q --require-hashes -r tool/scripts/scaffold-requirements.txt
+          .ci-venv/bin/python tool/scripts/check_schedule_liveness.py caller --repo "${GITHUB_REPOSITORY}"
+
+  workflow-policy:
+    if: inputs.check_workflow_policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: caller
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ inputs.scripts_ref }}
+          path: tool
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/check_concurrency_groups.py
+            scripts/check_workflow_permissions.py
+            scripts/scaffold-requirements.txt
+          sparse-checkout-cone-mode: false
+      - name: Check workflow concurrency groups and top-level permissions
+        run: |
+          set -euo pipefail
+          python3 -m venv .ci-venv
+          .ci-venv/bin/pip install -q --require-hashes -r tool/scripts/scaffold-requirements.txt
+          status=0
+          python3 tool/scripts/check_concurrency_groups.py caller/.github/workflows || status=$?
+          .ci-venv/bin/python tool/scripts/check_workflow_permissions.py caller/.github/workflows || status=$?
+          exit "${status}"
