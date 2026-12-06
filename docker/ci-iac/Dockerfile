@@ -99,6 +99,11 @@ ENV PATH="/usr/local/bin:${PATH}" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
+# Drop build-only headers/dev packages and the DHI status.d stubs that apt-get
+# purge leaves behind (Trivy otherwise reports phantom linux-libc-dev CVEs).
+# Upgrade OpenSSL to 3.5.10-1~deb13u1 (CVE-2026-107494, CVE-2026-124709) and
+# remove stale DHI status.d stubs; review when the DHI base ships 3.5.10
+# (DOCKER-BUILD-006).
 USER root
 RUN set -eu; \
     for p in linux-libc-dev libc6-dev libexpat1-dev libpython-3.13-dev \
@@ -106,6 +111,16 @@ RUN set -eu; \
       if dpkg-query -W "$p" >/dev/null 2>&1; then \
         apt-get purge -y --auto-remove "$p"; \
       fi; \
+      rm -f "/var/lib/dpkg/status.d/${p}" "/var/lib/dpkg/status.d/${p}.md5sums"; \
+    done; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends --only-upgrade \
+      libssl3t64=3.5.10-1~deb13u1 \
+      openssl=3.5.10-1~deb13u1 \
+      openssl-provider-legacy=3.5.10-1~deb13u1; \
+    for p in libssl3t64 openssl openssl-provider-legacy; do \
+      v="$(dpkg-query -W -f '${Version}' "$p")"; \
+      dpkg --compare-versions "$v" ge 3.5.10-1~deb13u1 || exit 1; \
       rm -f "/var/lib/dpkg/status.d/${p}" "/var/lib/dpkg/status.d/${p}.md5sums"; \
     done; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/*

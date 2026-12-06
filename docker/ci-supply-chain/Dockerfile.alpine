@@ -84,10 +84,22 @@ ENV PATH="/usr/local/bin:${PATH}" \
     PYTHONUNBUFFERED=1
 
 # Drop build-only headers/dev packages when present (apk equivalent of the debian purge).
+# Upgrade OpenSSL to 3.5.10-r2 (CVE-2026-107494, CVE-2026-124709); review when
+# the DHI base ships 3.5.10 (DOCKER-BUILD-006).
 USER root
 RUN set -eu; \
     for p in python3-dev musl-dev linux-headers zlib-dev expat-dev; do \
       if apk info -e "$p" >/dev/null 2>&1; then apk del --purge "$p"; fi; \
+    done; \
+    apk add --no-cache --upgrade \
+      libcrypto3=3.5.10-r2 \
+      libssl3=3.5.10-r2 \
+      openssl=3.5.10-r2; \
+    for p in libcrypto3 libssl3 openssl; do \
+      line="$(apk list --installed --manifest "$p")"; \
+      v="${line#"${p} "}"; \
+      test -n "$v" && test "$v" != "$line"; \
+      case "$(apk version -t "$v" 3.5.10-r2)" in "="|">") ;; *) exit 1 ;; esac; \
     done; \
     rm -rf /var/cache/apk/*
 
