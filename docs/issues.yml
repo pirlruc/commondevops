@@ -3301,8 +3301,9 @@ milestones:
         pull request.
       overview:
         problem: >-
-          suppression_patterns.py already counts nosec, nosemgrep, hadolint
-          ignore, and the scanner ignore files. It does not count NOSONAR or
+          suppression_patterns.py already counts the Bandit and Semgrep inline
+          markers, hadolint ignore, and the scanner ignore files. It does not
+          count NOSONAR or
           zizmor ignore comments, and an alert dismissed in the UI during the
           pull request leaves no trace in the diff.
         goal: >-
