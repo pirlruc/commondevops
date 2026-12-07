@@ -3251,3 +3251,229 @@ milestones:
         guardrail_refs:
         - CI-024
         - CI-058
+    - id: CMN-SELFPACK-001
+      status: open
+      title: Let the vendored issues-sync read Guardrail IDs from a pack outside docs/guardrails
+      decision: >-
+        In the context of the vendored scripts/issues_sync package, facing a
+        deviation check that assumes the pack sits at docs/guardrails, we
+        decided to port the --guardrails-root option and the top-level gitlink
+        lookup from github-scaffold 1.19.0, to achieve one behavior for both
+        copies, accepting a re-vendor of two modules.
+      overview:
+        problem: >-
+          deviation_check._uninitialized_gitlink runs git ls-tree HEAD
+          docs/guardrails from two parents above the pack root, so any other
+          pack location reports the wrong state. The CLI has no option to
+          name the pack root.
+        goal: >-
+          issues-sync accepts --guardrails-root and resolves the gitlink from
+          git rev-parse --show-toplevel, as in github-scaffold GS-SELFPACK-001
+          (https://github.com/pirlruc/github-scaffold/blob/1.19.0/scripts/issues_sync/deviation_check.py).
+      acceptance_criteria:
+      - issues-sync --validate-only --guardrails-root <dir> reads IDs from that directory
+      - An uninitialized gitlink at a non-default path prints the note instead of failing
+      - A test covers both cases with the branch floor the repo uses
+      guardrail_refs:
+      - CI-067
+      - PY-TEST-002
+      tasks:
+      - id: CMN-SELFPACK-001-T1
+        status: open
+        title: Port the pack root option and the gitlink lookup
+        instructions:
+          files:
+          - scripts/issues_sync/cli.py
+          - scripts/issues_sync/deviation_check.py
+        verification:
+        - python3 -m pytest scripts/ -k pack_root
+        guardrail_refs:
+        - CI-067
+    - id: CMN-SUPP-003
+      status: open
+      title: Count NOSONAR, zizmor ignore markers, and dismissed alerts as suppressions
+      decision: >-
+        In the context of the suppression diff, facing guardrails 1.20.0
+        CI-067 naming inline scanner markers and dismissed code-scanning
+        alerts as suppressions, we decided to add the two missing markers and
+        a dismissal check, to achieve one suppression record for every way a
+        finding is silenced, accepting a security-events read call on the
+        pull request.
+      overview:
+        problem: >-
+          suppression_patterns.py already counts the Bandit and Semgrep inline
+          markers, the Hadolint marker, and the scanner ignore files. It does not
+          count NOSONAR or
+          zizmor ignore comments, and an alert dismissed in the UI during the
+          pull request leaves no trace in the diff.
+        goal: >-
+          The two markers need a deviation citation like the others, and a
+          code-scanning alert dismissed since the base commit fails the job
+          unless a deviation names it.
+      acceptance_criteria:
+      - A new NOSONAR or zizmor ignore line without a deviation citation fails the check
+      - A dismissed alert with no deviation fails the check; with one it passes
+      - Tests cover each marker and the dismissal path
+      guardrail_refs:
+      - CI-067
+      tasks:
+      - id: CMN-SUPP-003-T1
+        status: open
+        title: Add the two inline markers to the suppression patterns
+        instructions:
+          files:
+          - scripts/suppression_patterns.py
+          - scripts/test_check_suppressions_markers.py
+        verification:
+        - python3 -m pytest scripts/test_check_suppressions_markers.py
+        guardrail_refs:
+        - CI-067
+      - id: CMN-SUPP-003-T2
+        status: open
+        title: Fail on an alert dismissed during the pull request without a deviation
+        instructions:
+          files:
+          - .github/workflows/common-suppression-diff.yml
+          - scripts/check_suppressions.py
+        verification:
+        - A fixture dismissal without a deviation fails and with one passes
+        guardrail_refs:
+        - CI-067
+    - id: CMN-ALERT-001
+      status: open
+      title: Fail a pull request that raises the open code-scanning alert count
+      decision: >-
+        In the context of devops-security-orchestrator, facing guardrails
+        1.20.0 CI-069 (a pull request does not raise the open alert count
+        without a deviation), we decided an opt-in job that compares the open
+        count on the pull request ref with the base, to achieve the
+        regression at review time, accepting a security-events read scope.
+      overview:
+        problem: No workflow compares open code-scanning alert counts, so a new alert merges unnoticed.
+        goal: >-
+          An opt-in job reads the open alert counts for the base and the pull
+          request ref and fails when the count rises without a deviation.
+      acceptance_criteria:
+      - A rise in the open count without a deviation fails the job
+      - An unchanged or lower count passes
+      - The job is opt-in and documented in docs/workflows.md
+      guardrail_refs:
+      - CI-069
+      - CI-067
+      tasks:
+      - id: CMN-ALERT-001-T1
+        status: open
+        title: Add the alert-count comparison job
+        instructions:
+          files:
+          - .github/workflows/devops-security-orchestrator.yml
+          - docs/workflows.md
+        verification:
+        - actionlint .github/workflows/devops-security-orchestrator.yml
+        - A dispatch on a branch with one new alert fails the job
+        guardrail_refs:
+        - CI-069
+    - id: CMN-SKIPNEEDS-001
+      status: open
+      title: Lint skip-needs jobs in ops repositories
+      decision: >-
+        In the context of ops-repo-ci, facing guardrails 1.20.0 CI-071 (a job
+        that needs a skippable job uses a status function and names the
+        accepted results), we decided to run the same check github-scaffold
+        ships in caller_lint, beside check_concurrency_groups.py, to achieve
+        the same gate for ops repositories, accepting one more script call.
+      overview:
+        problem: >-
+          Ops repositories do not run the scaffold caller lint, so a job that
+          is skipped because a needed job was skipped stays green.
+        goal: >-
+          ops-repo-ci runs the skip-needs check from
+          https://github.com/pirlruc/github-scaffold/blob/1.19.0/scripts/caller_lint/needs.py
+          against the caller workflows.
+      acceptance_criteria:
+      - ops-repo-ci fails a caller workflow with an unguarded dependent job
+      - A job using !cancelled() or always() with named results passes
+      - The check has tests at the repo branch floor
+      guardrail_refs:
+      - CI-071
+      - CI-044
+      tasks:
+      - id: CMN-SKIPNEEDS-001-T1
+        status: open
+        title: Add the skip-needs check to ops-repo-ci
+        instructions:
+          files:
+          - .github/workflows/ops-repo-ci.yml
+        verification:
+        - actionlint .github/workflows/ops-repo-ci.yml
+        - A fixture with an unguarded dependent job fails the check
+        guardrail_refs:
+        - CI-071
+    - id: CMN-CONC-003
+      status: open
+      title: Require a per-call discriminator in reusable concurrency groups
+      decision: >-
+        In the context of check_concurrency_groups.py, facing guardrails
+        1.20.0 CI-058 adding a per-call discriminator when one caller calls a
+        workflow more than once, we decided to flag a call-side group with no
+        inputs.* term on a workflow that declares a target or matrix input, to
+        achieve groups that do not cancel sibling calls, accepting a
+        heuristic on input names.
+      overview:
+        problem: >-
+          The lint checks github.workflow and the ref only. Two calls from one
+          caller with different targets share a group and cancel each other.
+        goal: >-
+          The lint also requires an inputs.* term in the call-side group when
+          the workflow declares a per-call input.
+      acceptance_criteria:
+      - A call-side group without an inputs term fails when the workflow has a per-call input
+      - Existing reusable workflows pass or are fixed in the same change
+      guardrail_refs:
+      - CI-058
+      tasks:
+      - id: CMN-CONC-003-T1
+        status: open
+        title: Extend the concurrency lint with the discriminator rule
+        instructions:
+          files:
+          - scripts/check_concurrency_groups.py
+          - scripts/test_check_concurrency_groups.py
+        verification:
+        - python3 -m pytest scripts/test_check_concurrency_groups.py
+        guardrail_refs:
+        - CI-058
+    - id: CMN-INREF-001
+      status: open
+      title: Audit reusable workflows for empty-ref fallback and privileged refs
+      decision: >-
+        In the context of the reusable workflows, facing guardrails 1.20.0
+        CI-034 (an empty ref input falls back to github.sha, and a privileged
+        job accepts only a SHA or tag), we decided to audit every ref input
+        and add a lint, to achieve the rule on all workflows rather than the
+        release-digests job CMN-CHECKOUT-001 fixed, accepting a one-time audit.
+      overview:
+        problem: >-
+          CMN-CHECKOUT-001 removed the caller-chosen checkout from
+          common-release-digests. The other reusable workflows with ref inputs
+          were not audited.
+        goal: >-
+          Every ref input falls back to github.sha when empty, and a job with
+          a write scope rejects a branch name.
+      acceptance_criteria:
+      - The audit lists each reusable workflow with a ref input and its result
+      - A lint fails a privileged job whose ref input is not a SHA or tag
+      guardrail_refs:
+      - CI-034
+      tasks:
+      - id: CMN-INREF-001-T1
+        status: open
+        title: Audit ref inputs and add the privileged-ref lint
+        instructions:
+          files:
+          - .github/workflows
+          - scripts/check_workflow_permissions.py
+        verification:
+        - The lint fails a fixture privileged job that takes a branch ref
+        guardrail_refs:
+        - CI-034
