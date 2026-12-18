@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.20.0] - 2026-12-18
+
+### Added
+
+- `common-sops-verify.yml` adds `require_files` (default `false`) and `concurrency_suffix` inputs, and `scripts/check-sops-ciphertext.sh` now validates YAML (`^sops:`), JSON (`"sops":`), INI (`[sops]`), and dotenv (`sops_...`) SOPS metadata headers (CMN-WF-006-T2).
+- `common-ansible-verify.yml` makes `scenarios` optional (skipping Molecule when empty) and `requirements_yml` skippable when empty, and adds `working_directory`, `concurrency_suffix`, `checkout_guardrails`, and secret `packs_token` (CMN-WF-006-T2).
+- `common-infra-lint.yml` adds `run_yamllint` (default `false`) and `yamllint_paths` (default `.`) inputs (CMN-WF-006-T2).
+- `common-tofu-verify.yml` adds `concurrency_suffix` and `test_directories` (newline-separated) inputs (CMN-WF-006-T2).
+
+### Changed
+
+- `docker/ci-lint/Dockerfile` and `docker/ci-lint/Dockerfile.alpine` rebuild `actionlint` and `gitleaks` on `dhi.io/golang:1.27-*` (Go 1.27.5) and `github.com/klauspost/compress@v1.20.5` to clear Go stdlib and `compress` CVEs (CMN-WF-006-T1).
+
 ## [6.19.0] - 2026-12-06
 
 Workflow and tooling release: no change under `docker/`, so `release-scope` does not republish images.

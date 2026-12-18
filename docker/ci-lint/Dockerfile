@@ -12,9 +12,9 @@
 # No HEALTHCHECK: short-lived CI toolchain (CLI job container), not a supervised
 # service (DOCKER-RUN-002 / DOCKER-RUN-006).
 
-# actionlint v1.7.12 rebuilt with Go 1.26.10. Stdlib fixes only; modules stay
+# actionlint v1.7.12 rebuilt with Go 1.27.5. Stdlib fixes only; modules stay
 # at the upstream go.sum (CMN-CVE-001).
-FROM dhi.io/golang:1.27-debian13-dev@sha256:9a8a57d2e4e8b8539d502f819a8fd9d2827b2fe9da344b0d9a10ecff708165cf AS actionlint-build
+FROM dhi.io/golang:1.27-debian13-dev@sha256:ce2101c7fba0ea14acfb058fb71429d0116d1b9ea847c5cec7dacc356584685f AS actionlint-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/rhysd/actionlint.git \
@@ -23,15 +23,15 @@ RUN git init \
  && test "$(git rev-parse HEAD)" = "914e7df21a07ef503a81201c76d2b11c789d3fca" \
  && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/actionlint ./cmd/actionlint
 
-# gitleaks v8.30.1 rebuilt with Go 1.26.10. The DHI donor is still Go 1.26.9.
-FROM dhi.io/golang:1.27-debian13-dev@sha256:9a8a57d2e4e8b8539d502f819a8fd9d2827b2fe9da344b0d9a10ecff708165cf AS gitleaks-build
+# gitleaks v8.30.1 rebuilt with Go 1.27.5.
+FROM dhi.io/golang:1.27-debian13-dev@sha256:ce2101c7fba0ea14acfb058fb71429d0116d1b9ea847c5cec7dacc356584685f AS gitleaks-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/gitleaks/gitleaks.git \
  && git fetch --depth 1 origin 83d9cd684c87d95d656c1458ef04895a7f1cbd8e \
  && git checkout --detach FETCH_HEAD \
  && test "$(git rev-parse HEAD)" = "83d9cd684c87d95d656c1458ef04895a7f1cbd8e" \
- && go get golang.org/x/crypto@v0.55.0 golang.org/x/text@v0.41.0 github.com/klauspost/compress@v1.18.7 \
+ && go get golang.org/x/crypto@v0.55.0 golang.org/x/text@v0.41.0 github.com/klauspost/compress@v1.20.5 \
  && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/gitleaks .
 
 # ---------------------------------------------------------------------------

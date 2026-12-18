@@ -3,6 +3,7 @@
 set -eu
 
 ROOT="${1:-.}"
+REQUIRE_FILES="${2:-${REQUIRE_FILES:-false}}"
 cd "${ROOT}"
 
 if [ -n "${SOPS_AGE_KEY:-}${AGE_SECRET_KEY:-}${SOPS_AGE_KEY_FILE:-}" ]; then
@@ -14,6 +15,11 @@ files="$(find . -type f -name '*.sops.*' ! -name '.sops.yaml' ! -name '.sops.yml
 config=""
 if [ -f .sops.yaml ]; then
 	config=".sops.yaml"
+fi
+
+if [ -z "${files}" ] && [ "${REQUIRE_FILES}" = "true" ]; then
+	echo "SOPS-SEC-001: require_files is true but no *.sops.* files were found" >&2
+	exit 1
 fi
 
 if [ -z "${files}" ] && [ -z "${config}" ]; then
@@ -39,7 +45,7 @@ fi
 
 while IFS= read -r file; do
 	[ -n "${file}" ] || continue
-	if ! grep -E -q '^sops:' "${file}"; then
+	if ! grep -E -q '(^sops:|"sops"[[:space:]]*:|^\[sops\]|^sops_(version=|mac=|lastmodified=|age=|pgp=|kms=|gcp_kms=|azure_kv=))' "${file}"; then
 		echo "SOPS-SEC-001: ${file} has no sops metadata" >&2
 		exit 1
 	fi

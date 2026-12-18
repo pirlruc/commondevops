@@ -33,6 +33,16 @@ on:
         required: false
         type: boolean
         default: false
+      run_yamllint:
+        description: Run yamllint on yamllint_paths (off by default)
+        required: false
+        type: boolean
+        default: false
+      yamllint_paths:
+        description: Space-separated paths for yamllint
+        required: false
+        type: string
+        default: "."
       concurrency_suffix:
         description: Distinguishes parallel calls of this workflow in one run
         required: false
@@ -94,6 +104,12 @@ on:
       scripts_ref:
         type: string
         default: ""
+      run_yamllint:
+        type: boolean
+        default: false
+      yamllint_paths:
+        type: string
+        default: "."
       concurrency_suffix:
         type: string
         default: ""
@@ -318,6 +334,17 @@ jobs:
             echo "No workflows for zizmor"
           fi
 
+      - name: yamllint
+        id: yamllint
+        if: inputs.run_yamllint
+        continue-on-error: true
+        env:
+          YAMLLINT_PATHS: ${{ inputs.yamllint_paths }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2086
+          yamllint ${YAMLLINT_PATHS}
+
       - name: Gate — lint
         if: always()
         working-directory: ${{ github.workspace }}
@@ -328,6 +355,7 @@ jobs:
           HADOLINT: ${{ steps.hadolint.outcome }}
           ZIZMOR: ${{ steps.zizmor.outcome }}
           SHFMT: ${{ steps.shfmt.outcome }}
+          YAMLLINT: ${{ steps.yamllint.outcome }}
         run: |
           set -euo pipefail
           bash _commondevops/scripts/gate-aggregate.sh \
@@ -335,4 +363,5 @@ jobs:
             shellcheck="${SHELLCHECK}" \
             hadolint="${HADOLINT}" \
             zizmor="${ZIZMOR}" \
-            shfmt="${SHFMT}"
+            shfmt="${SHFMT}" \
+            yamllint="${YAMLLINT}"
