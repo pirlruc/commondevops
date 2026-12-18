@@ -3477,3 +3477,71 @@ milestones:
         - The lint fails a fixture privileged job that takes a branch ref
         guardrail_refs:
         - CI-034
+    - id: CMN-CLIENT-001
+      status: open
+      title: Diff a regenerated OpenAPI client
+      decision: >-
+        In the context of a generated API client, facing a hand-written
+        client that drifts from the OpenAPI document, we decided a reusable
+        job should regenerate the TypeScript or Kotlin client and fail on a
+        diff, to achieve one drift gate, accepting that the caller still
+        owns the generator command.
+      overview:
+        problem: >-
+          An OpenAPI document can change while the committed client stays
+          stale. Callers reimplement the regenerate-and-diff step.
+        goal: >-
+          A reusable workflow regenerates the caller client and fails when
+          the diff is not empty.
+      acceptance_criteria:
+      - The job accepts a generator command and a client path
+      - A dirty client tree fails the job
+      - A clean tree passes
+      guardrail_refs:
+      - CI-008
+      tasks:
+      - id: CMN-CLIENT-001-T1
+        status: open
+        title: Add the generated-client drift workflow
+        instructions:
+          files:
+          - .github/workflows
+          - CHANGELOG.md
+        verification:
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - CI-008
+    - id: CMN-PARITY-002
+      status: open
+      title: Run a caller ops workflow locally from the pinned SHA
+      decision: >-
+        In the context of local CI, facing callers that reimplement doc,
+        ignore-horizon, and workflow-policy steps, we decided a runner
+        should execute the caller's ops jobs from the pinned commondevops
+        SHA, to achieve one local parity path, accepting that the caller
+        still names which jobs to run.
+      overview:
+        problem: >-
+          Each caller copies the local steps for docs, ignore-horizon, and
+          workflow policy. The copies drift from the pinned SHA.
+        goal: >-
+          One script checks out the pinned SHA and runs the caller's ops
+          jobs.
+      acceptance_criteria:
+      - The script takes the pinned SHA and the caller workflow file
+      - It runs the doc, ignore-horizon, and workflow-policy steps from that SHA
+      - A caller does not reimplement those steps
+      guardrail_refs:
+      - CI-008
+      tasks:
+      - id: CMN-PARITY-002-T1
+        status: open
+        title: Add the pinned local ops runner
+        instructions:
+          files:
+          - scripts
+          - CHANGELOG.md
+        verification:
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - CI-008
