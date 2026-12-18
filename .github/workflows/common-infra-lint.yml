@@ -342,8 +342,8 @@ jobs:
           YAMLLINT_PATHS: ${{ inputs.yamllint_paths }}
         run: |
           set -euo pipefail
-          # shellcheck disable=SC2086
-          yamllint ${YAMLLINT_PATHS}
+          read -ra YP <<< "${YAMLLINT_PATHS}"
+          yamllint "${YP[@]}"
 
       - name: Gate — lint
         if: always()
