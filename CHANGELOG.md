@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.20.1] - 2026-12-18
+
+Workflow and documentation release: no change under `docker/`, so `release-scope` does not republish images.
+
+### Changed
+
+- Write back published `ci-lint` `6.20.0` `linux/amd64` digests (`2d96d343…` Debian, `65bb571a…` Alpine) to reusable defaults, `devops-security.yml`, `scripts/check-ci-docker.sh`, and package docs (CMN-WF-006).
+
 ## [6.20.0] - 2026-12-18
 
 ### Added
