@@ -71,6 +71,8 @@ commands inside `ghcr.io/pirlruc/ci-lint` for version lockstep.
 |-------|---------|-------|
 | `shell_scripts` | `""` | Space-separated / glob; empty → `scripts/*.sh` |
 | `dockerfiles` | `""` | Empty → `docker/**/Dockerfile` |
+| `run_yamllint` | `false` | Run `yamllint` on `yamllint_paths` |
+| `yamllint_paths` | `"."` | Space-separated paths for `yamllint` |
 
 ---
 
@@ -418,7 +420,8 @@ and the image workflows.
 Runs `scripts/check-tofu.sh` inside the caller-supplied `ci-iac` image:
 `tofu fmt -check -recursive`, `tflint --recursive`, and `tofu init
 -backend=false` plus `tofu validate` in every directory that commits a
-`.terraform.lock.hcl`. `test_directory` also runs `tofu test` there. The
+`.terraform.lock.hcl`. `test_directory` and newline-separated `test_directories`
+also run `tofu test` there. `concurrency_suffix` distinguishes parallel calls. The
 job does not plan or apply. Pass `image` as a digest. `container_username`
 and `container_token` log in to GHCR; empty values use `github.actor` and
 `github.token`. `blocking` defaults to true. A repository with no `.tf`
@@ -427,14 +430,16 @@ files succeeds.
 ## `common-sops-verify.yml`
 
 Runs `scripts/check-sops-ciphertext.sh`. A `*.sops.*` file must contain
-`sops:` metadata and `ENC[AES256_GCM` ciphertext, and must not contain a
+SOPS metadata (`sops:` YAML, `"sops":` JSON, `[sops]` INI, or `sops_` dotenv)
+and `ENC[AES256_GCM` ciphertext, and must not contain a
 private key block. `.sops.yaml` must name a real Age recipient. Paths under
 `vendor/`, `docs/guardrails/`, and `.github/scaffold/` are skipped.
 `host_mode: true` runs the script on the runner and does not pull an image.
 Otherwise the job uses the `ci-iac` image. `container_username` and
 `container_token` log in to GHCR. The workflow requests no Age private key
-and does not decrypt. `blocking` defaults to true. A repository with no
-SOPS files succeeds.
+and does not decrypt. `blocking` defaults to true. `require_files: true` fails
+when no `*.sops.*` files exist; otherwise a repository with no SOPS files
+succeeds. `concurrency_suffix` distinguishes parallel calls.
 
 ## `common-dependency-review.yml`
 

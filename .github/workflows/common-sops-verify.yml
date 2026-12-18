@@ -39,6 +39,16 @@ on:
         required: false
         type: boolean
         default: false
+      require_files:
+        description: Fail when no *.sops.* files are present
+        required: false
+        type: boolean
+        default: false
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
       runs_on:
         description: >-
           JSON value for runs-on. The default is the GitHub-hosted
@@ -73,6 +83,12 @@ on:
       host_mode:
         type: boolean
         default: false
+      require_files:
+        type: boolean
+        default: false
+      concurrency_suffix:
+        type: string
+        default: ""
 
       runs_on:
         description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
@@ -84,7 +100,7 @@ concurrency:
   group: >-
     ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common SOPS Verify (reusable)'
         && format('dispatch-{0}-{1}', github.workflow, github.ref)
-        || format('call-sops-{0}-{1}', github.workflow, github.ref) }}
+        || format('call-sops-{0}-{1}-{2}', github.workflow, github.ref, inputs.concurrency_suffix) }}
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common SOPS Verify (reusable)' }}
 
 jobs:
@@ -137,16 +153,17 @@ jobs:
           IMAGE: ${{ inputs.image }}
           WORKDIR: ${{ inputs.working_directory }}
           HOST_MODE: ${{ inputs.host_mode }}
+          REQUIRE_FILES: ${{ inputs.require_files }}
         run: |
           set -eu
           if [ "${HOST_MODE}" = "true" ]; then
-            sh "${GITHUB_WORKSPACE}/_commondevops/scripts/check-sops-ciphertext.sh" "${GITHUB_WORKSPACE}/${WORKDIR}"
+            sh "${GITHUB_WORKSPACE}/_commondevops/scripts/check-sops-ciphertext.sh" "${GITHUB_WORKSPACE}/${WORKDIR}" "${REQUIRE_FILES}"
           else
             if [ -z "${IMAGE}" ]; then
               echo "image is required when host_mode is false" >&2
               exit 1
             fi
-            sh "${GITHUB_WORKSPACE}/_commondevops/scripts/run-in-ci-iac.sh" "${IMAGE}" sh /workspace/_commondevops/scripts/check-sops-ciphertext.sh "/workspace/${WORKDIR}"
+            sh "${GITHUB_WORKSPACE}/_commondevops/scripts/run-in-ci-iac.sh" "${IMAGE}" sh /workspace/_commondevops/scripts/check-sops-ciphertext.sh "/workspace/${WORKDIR}" "${REQUIRE_FILES}"
           fi
 
       - name: Gate — SOPS

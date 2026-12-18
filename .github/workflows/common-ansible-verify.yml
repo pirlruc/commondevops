@@ -8,9 +8,25 @@ on:
   workflow_call:
     inputs:
       scenarios:
-        description: Newline-separated Molecule scenario names
-        required: true
+        description: Newline-separated Molecule scenario names. Empty skips Molecule.
+        required: false
         type: string
+        default: ""
+      working_directory:
+        description: Repo subdirectory to check
+        required: false
+        type: string
+        default: "."
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
+      checkout_guardrails:
+        description: Checkout docs/guardrails at its gitlink using packs_token before check_script
+        required: false
+        type: boolean
+        default: false
       requirements_txt:
         description: pip requirements file
         required: false
@@ -53,11 +69,25 @@ on:
         required: false
         type: string
         default: '"ubuntu-24.04"'
+    secrets:
+      packs_token:
+        description: Token that can read the private guardrails pin when checkout_guardrails is true
+        required: false
   workflow_dispatch:
     inputs:
       scenarios:
         type: string
-        required: true
+        required: false
+        default: ""
+      working_directory:
+        type: string
+        default: "."
+      concurrency_suffix:
+        type: string
+        default: ""
+      checkout_guardrails:
+        type: boolean
+        default: false
       requirements_txt:
         type: string
         default: requirements.txt
@@ -90,7 +120,7 @@ concurrency:
   group: >-
     ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Ansible Verify (reusable)'
         && format('dispatch-{0}-{1}', github.workflow, github.ref)
-        || format('call-ansible-{0}-{1}', github.workflow, github.ref) }}
+        || format('call-ansible-{0}-{1}-{2}', github.workflow, github.ref, inputs.concurrency_suffix) }}
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Ansible Verify (reusable)' }}
 
 
@@ -137,7 +167,29 @@ jobs:
             git submodule update --init "${path}"
           done <<< "${PUBLIC_SUBMODULES}"
 
+      - name: Clear the guardrails gitlink
+        if: inputs.checkout_guardrails && github.event.pull_request.user.login != 'dependabot[bot]'
+        run: rm -rf docs/guardrails
+
+      - name: Guardrails gitlink
+        id: gitlinks
+        if: inputs.checkout_guardrails && github.event.pull_request.user.login != 'dependabot[bot]'
+        run: |
+          guardrails="$(git rev-parse 'HEAD:docs/guardrails' 2>/dev/null || true)"
+          echo "guardrails=${guardrails}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout docs/guardrails at the gitlink
+        if: inputs.checkout_guardrails && github.event.pull_request.user.login != 'dependabot[bot]' && steps.gitlinks.outputs.guardrails != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/guardrails
+          ref: ${{ steps.gitlinks.outputs.guardrails }}
+          token: ${{ secrets.packs_token }}
+          persist-credentials: false
+          path: docs/guardrails
+
       - name: Install Ansible toolchain
+        working-directory: ${{ inputs.working_directory }}
         env:
           REQUIREMENTS_TXT: ${{ inputs.requirements_txt }}
         run: |
@@ -153,6 +205,8 @@ jobs:
           python3 -m pip install --require-hashes -r "${REQUIREMENTS_TXT}"
 
       - name: Install collections
+        if: inputs.requirements_yml != ''
+        working-directory: ${{ inputs.working_directory }}
         env:
           REQUIREMENTS_YML: ${{ inputs.requirements_yml }}
         run: |
@@ -166,6 +220,7 @@ jobs:
       - name: Caller guardrail script
         id: check
         continue-on-error: true
+        working-directory: ${{ inputs.working_directory }}
         env:
           CHECK_SCRIPT: ${{ inputs.check_script }}
         run: |
@@ -180,6 +235,7 @@ jobs:
         id: syntax
         if: inputs.playbooks != ''
         continue-on-error: true
+        working-directory: ${{ inputs.working_directory }}
         env:
           PLAYBOOKS: ${{ inputs.playbooks }}
         run: |
@@ -194,24 +250,24 @@ jobs:
       - name: yamllint
         id: yamllint
         continue-on-error: true
+        working-directory: ${{ inputs.working_directory }}
         run: yamllint .
 
       - name: ansible-lint
         id: ansible_lint
         continue-on-error: true
+        working-directory: ${{ inputs.working_directory }}
         run: ansible-lint
 
       - name: molecule
         id: molecule
+        if: inputs.scenarios != ''
         continue-on-error: true
+        working-directory: ${{ inputs.working_directory }}
         env:
           SCENARIOS: ${{ inputs.scenarios }}
         run: |
           set -euo pipefail
-          if [[ -z "${SCENARIOS}" ]]; then
-            echo "error: scenarios input is empty" >&2
-            exit 1
-          fi
           while IFS= read -r scenario; do
             scenario="${scenario#"${scenario%%[![:space:]]*}"}"
             [[ -z "${scenario}" || "${scenario}" == \#* ]] && continue

@@ -37,6 +37,16 @@ on:
         required: false
         type: string
         default: ""
+      test_directories:
+        description: Newline-separated directories for tofu init -backend=false and tofu test.
+        required: false
+        type: string
+        default: ""
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
       runs_on:
         description: >-
           JSON value for runs-on. The default is the GitHub-hosted
@@ -71,6 +81,12 @@ on:
       test_directory:
         type: string
         default: ""
+      test_directories:
+        type: string
+        default: ""
+      concurrency_suffix:
+        type: string
+        default: ""
 
       runs_on:
         description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
@@ -82,7 +98,7 @@ concurrency:
   group: >-
     ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common OpenTofu Verify (reusable)'
         && format('dispatch-{0}-{1}', github.workflow, github.ref)
-        || format('call-tofu-{0}-{1}', github.workflow, github.ref) }}
+        || format('call-tofu-{0}-{1}-{2}', github.workflow, github.ref, inputs.concurrency_suffix) }}
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common OpenTofu Verify (reusable)' }}
 
 jobs:
@@ -137,12 +153,28 @@ jobs:
 
       - name: OpenTofu test
         id: tofu_test
-        if: inputs.test_directory != ''
+        if: inputs.test_directory != '' || inputs.test_directories != ''
         continue-on-error: true
         env:
           IMAGE: ${{ inputs.image }}
           TEST_DIR: ${{ inputs.test_directory }}
-        run: sh "${GITHUB_WORKSPACE}/_commondevops/scripts/run-in-ci-iac.sh" "${IMAGE}" sh -c "cd \"/workspace/${TEST_DIR}\" && tofu init -backend=false -input=false && tofu test"
+          TEST_DIRS: ${{ inputs.test_directories }}
+        run: |
+          set -eu
+          dirs="${TEST_DIR}"
+          if [ -n "${TEST_DIRS}" ]; then
+            dirs="${dirs}
+          ${TEST_DIRS}"
+          fi
+          printf '%s\n' "${dirs}" | while IFS= read -r dir; do
+            dir="$(printf '%s' "${dir}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+            [ -n "${dir}" ] || continue
+            case "${dir}" in
+              \#*) continue ;;
+            esac
+            echo "tofu test ${dir}"
+            sh "${GITHUB_WORKSPACE}/_commondevops/scripts/run-in-ci-iac.sh" "${IMAGE}" sh -c "cd \"/workspace/${dir}\" && tofu init -backend=false -input=false && tofu test"
+          done
 
       - name: Gate — OpenTofu
         if: always()

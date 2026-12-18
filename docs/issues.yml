@@ -3545,3 +3545,67 @@ milestones:
         - sh scripts/check-ci-local.sh
         guardrail_refs:
         - CI-008
+    - id: CMN-WF-006
+      status: open
+      title: Refresh ci-lint Go toolchain and extend SOPS, Ansible, Infra-Lint, and OpenTofu reusable workflows
+      decision: >-
+        In the context of shared CI workflows and toolchain images, facing Go
+        1.27.4 CVEs in ci-lint and rigid inputs in SOPS, Ansible, Infra-Lint,
+        and OpenTofu callers, we decided to rebuild ci-lint on Go 1.27.5 with
+        klauspost/compress v1.20.5 and extend those four reusable workflows
+        with non-breaking optional inputs, to achieve green image rescans and
+        broader caller reuse without duplicate inline jobs, accepting a minor
+        version bump to v6.20.0.
+      overview:
+        problem: >-
+          Published ci-lint binaries carry Go 1.27.4 stdlib and
+          klauspost/compress v1.18.7 CVEs, check-sops-ciphertext.sh only
+          matches YAML ^sops: headers, and common-ansible-verify,
+          common-infra-lint, and common-tofu-verify lack optional inputs needed
+          by multi-tool infrastructure callers.
+        goal: >-
+          ci-lint builds with zero HIGH/CRITICAL CVEs and the four reusable
+          workflows support JSON/INI/ENV SOPS files, optional Molecule
+          scenarios and guardrails checkout, optional yamllint, and
+          concurrency_suffix / multi-root tofu test directories.
+      acceptance_criteria:
+      - ci-lint Debian and Alpine images pass Trivy HIGH/CRITICAL library scan
+      - check-sops-ciphertext.sh validates YAML, JSON, INI, and ENV SOPS files and optional require_files
+      - common-ansible-verify supports empty scenarios, optional requirements_yml, working_directory, concurrency_suffix, and checkout_guardrails
+      - common-infra-lint supports optional run_yamllint and common-tofu-verify supports concurrency_suffix and test_directories
+      guardrail_refs:
+      - DOCKER-BUILD-006
+      - SOPS-SEC-001
+      - CI-034
+      - CI-058
+      tasks:
+      - id: CMN-WF-006-T1
+        status: open
+        title: Rebuild ci-lint (Debian & Alpine) on Go 1.27.5 and klauspost/compress v1.20.5
+        instructions:
+          files:
+          - docker/ci-lint/Dockerfile
+          - docker/ci-lint/Dockerfile.alpine
+          - CHANGELOG.md
+        verification:
+        - docker build and trivy image scan on Debian and Alpine ci-lint variants
+        guardrail_refs:
+        - DOCKER-BUILD-006
+      - id: CMN-WF-006-T2
+        status: open
+        title: Extend check-sops-ciphertext.sh, common-sops-verify, common-ansible-verify, common-infra-lint, and common-tofu-verify
+        instructions:
+          files:
+          - scripts/check-sops-ciphertext.sh
+          - .github/workflows/common-sops-verify.yml
+          - .github/workflows/common-ansible-verify.yml
+          - .github/workflows/common-infra-lint.yml
+          - .github/workflows/common-tofu-verify.yml
+          - docs/workflows.md
+          - CHANGELOG.md
+        verification:
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - SOPS-SEC-001
+        - CI-034
+        - CI-058
