@@ -3546,7 +3546,7 @@ milestones:
         guardrail_refs:
         - CI-008
     - id: CMN-WF-006
-      status: open
+      status: done
       title: Refresh ci-lint Go toolchain and extend SOPS, Ansible, Infra-Lint, and OpenTofu reusable workflows
       decision: >-
         In the context of shared CI workflows and toolchain images, facing Go
@@ -3580,7 +3580,7 @@ milestones:
       - CI-058
       tasks:
       - id: CMN-WF-006-T1
-        status: open
+        status: done
         title: Rebuild ci-lint (Debian & Alpine) on Go 1.27.5 and klauspost/compress v1.20.5
         instructions:
           files:
@@ -3592,7 +3592,7 @@ milestones:
         guardrail_refs:
         - DOCKER-BUILD-006
       - id: CMN-WF-006-T2
-        status: open
+        status: done
         title: Extend check-sops-ciphertext.sh, common-sops-verify, common-ansible-verify, common-infra-lint, and common-tofu-verify
         instructions:
           files:

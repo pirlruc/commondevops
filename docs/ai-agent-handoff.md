@@ -69,8 +69,8 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | methodologies (links only; not a submodule) | tag **1.15.0** |
 | containerdevops (all `uses:` and `scripts_ref`) | tag **6.16.0** → `b556d6490dd6470d3488b973c91545d43427a2ce` |
 | actions/checkout | `3d3c42e…` (v7.0.1) |
-| `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.18.0` index `sha256:e2f9f7746e39095d0d524ccd67d9d5c96edf5e1b93a89adb38bac46eac27ee5b`. Actions amd64 `sha256:32b4fca12dd64103d46505136c64c6880123168ef8eaf991269688ff4b7c3a4e`. |
-| `ghcr.io/pirlruc/ci-lint` (alpine) | `6.18.0-alpine` index `sha256:a412654bb5a0248435a02ecdf706e1529d6b3c1d03a6d2a11f3e614269e8f33a`. Actions amd64 `sha256:5968a067a5637d00e4752f5c76c5bb0da26efc8cf5b2fb867eee1d0a335df54f`. |
+| `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.20.0` index `sha256:0bd7424e2203321d33d892379bd37bf89582415cd57d69ef2df8a97874b9444f`. Actions amd64 `sha256:2d96d3435bfc63ef1dbf786bef4229bc24999f0a9fbea7aba49e7f67fd5c9e06`. |
+| `ghcr.io/pirlruc/ci-lint` (alpine) | `6.20.0-alpine` index `sha256:d01252c99be1996e2e92b4f1e84bdb7151b81ec0ce2cb24c6eff11d8410488b7`. Actions amd64 `sha256:65bb571a098fe957d89a346790617f21b774c4ec58f1e642291dd757fb1828c6`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.18.0` index `sha256:87e470100b0c8c126237e00680c88499b0547627e15956754003fad1930948f9`. Actions amd64 `sha256:cf55e1446788acad73a3e84437ce7515594430820f31f598c6469e05de9590e6`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.18.0-debian` index `sha256:53b8e5d8bd4abca930e50de690151e6b9b8587cb389296ae7e6bf63192322fae`. Actions amd64 `sha256:48bdef07dabec0849b97d1c282832b9102ab197384f037c7dab1a43ec91b6be9`. |
 | `ghcr.io/pirlruc/ci-iac` | `6.18.0` index `sha256:342e7bd6e25debb1b0ce3044ba4d8875609130fbe1f4a952b5052fbc4cd72b86`. Actions amd64 `sha256:0b5cf3cf49b97adf8d7f2061d1096ef6398734db53823b994a7c53db33797ad2`. |
@@ -210,6 +210,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Recent history
 
+- 2026-12-18: **v6.20.1** writes back `ci-lint` `6.20.0` digests (`2d96d343…` Debian, `65bb571a…` Alpine). **v6.20.0** (`91b2d06`, `CMN-WF-006`) rebuilt `ci-lint` on Go 1.27.5 + `klauspost/compress v1.20.5` and extended `check-sops-ciphertext.sh` / `common-sops-verify`, `common-ansible-verify`, `common-infra-lint`, and `common-tofu-verify`.
 - 2026-12-07: `docs(issues)` files the wave-6 enforcement Epics for guardrails 1.20.0 (manifest only, no tag).
 - 2026-12-06: **v6.19.0** (`feature-security-orchestrator-reuse`, `CMN-SECORCH-002`) makes `devops-security-orchestrator.yml` image lists optional (default `"[]"` with empty-list job guards and fail-closed `""`), deprecates `container_scripts_ref` in favor of literal containerdevops `scripts_ref` matching `uses:`, adds `blocking` (default `true`), forwards `checkout_token` to `secrets-sast` and `supply-chain`, pins containerdevops **6.16.0** (`b556d64`) across workflows and docs, renames `devops-security.yml` SARIF categories to match `container-image-pipeline` 6.16.0, documents the orchestrator in `docs/workflows.md`, and cuts 6.19.0 (including `CMN-PY-001`).
 - 2026-12-06: **CMN-PY-001** (`feature-python-profile-gate`) enforces the org Python quality profile (`PY-CPLX-001`, `PY-CPLX-002`, `PY-DOC-001`, `PY-TEST-002`) via `scripts/check-python-profile.sh` and hash-locked `scripts/requirements-quality.txt` in `devops-ci.yml` and `scripts/check-ci-local.sh`, splits `check_suppressions.py` and `lint-doc-links.py` into helper modules, and adds a vendored-module preflight to `common-suppression-diff.yml`.
@@ -319,4 +320,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-07 — wave-6 enforcement Epics filed (CMN-SELFPACK-001, CMN-SUPP-003, CMN-ALERT-001, CMN-SKIPNEEDS-001, CMN-CONC-003, CMN-INREF-001). Earlier: v6.19.0; CMN-SECORCH-002-T3/T4 and CMN-MCP-001 stay open. DOCKER-SEC-001 review 2026-12-19. DOCKER-PERF-001 review 2026-12-31.*
+*Last updated: 2026-12-18 — v6.20.0 / v6.20.1 (CMN-WF-006). Earlier: v6.19.0; CMN-SECORCH-002-T3/T4 and CMN-MCP-001 stay open. DOCKER-SEC-001 review 2026-12-19. DOCKER-PERF-001 review 2026-12-31.*
