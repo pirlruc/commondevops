@@ -3609,3 +3609,88 @@ milestones:
         - SOPS-SEC-001
         - CI-034
         - CI-058
+    - id: CMN-CFG-001
+      status: open
+      title: Add reusable structured-config lint workflow (common-config-lint.yml)
+      decision: >-
+        In the context of polyglot and infrastructure repositories that ship
+        YAML, JSON, TOML, reverse-proxy, and systemd configuration files,
+        facing ad-hoc per-repository lint steps or unvalidated config files,
+        we decided to propose a reusable common-config-lint.yml workflow,
+        to achieve consistent syntax and schema validation with pinned tools,
+        accepting one additional reusable workflow to maintain.
+      overview:
+        problem: >-
+          Repositories carrying structured configuration files (YAML, JSON,
+          TOML, nginx/Traefik/Caddy reverse-proxy configs, or systemd unit
+          templates) either duplicate inline lint steps or leave configs
+          unvalidated until runtime.
+        goal: >-
+          Provide an opt-in reusable workflow_call workflow that runs
+          yamllint, jq/JSON Schema validation, taplo TOML checks, and
+          optional reverse-proxy/systemd syntax validation with configurable
+          paths and blocking mode.
+      acceptance_criteria:
+      - Reusable workflow accepts paths, tool toggles, concurrency_suffix, scripts_ref, and blocking inputs
+      - Validates YAML, JSON, and TOML files using digest-pinned tooling
+      - Documented in docs/workflows.md with caller examples
+      guardrail_refs:
+      - CI-018
+      - CI-034
+      - CI-058
+      tasks:
+      - id: CMN-CFG-001-T1
+        status: open
+        title: Author common-config-lint.yml and document caller inputs
+        instructions:
+          files:
+          - .github/workflows/common-config-lint.yml
+          - docs/workflows.md
+        verification:
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - CI-018
+        - CI-034
+    - id: CMN-PYTEST-001
+      status: open
+      title: Add reusable lightweight Python helper-script test workflow (common-python-scripts-test.yml)
+      decision: >-
+        In the context of non-Python and infrastructure repositories that
+        contain small Python helper scripts and stdlib unittest suites,
+        facing repeated inline actions/setup-python plus unittest jobs,
+        we decided to propose a reusable common-python-scripts-test.yml
+        workflow, to achieve uniform helper-script testing and optional ruff
+        linting without requiring a full Python package pipeline, accepting
+        one additional lightweight reusable workflow.
+      overview:
+        problem: >-
+          Infrastructure and polyglot repositories with a handful of Python
+          helper scripts duplicate inline setup-python and unittest runner
+          jobs because a full Python package build/coverage workflow is
+          excessive for standalone scripts.
+        goal: >-
+          Provide a lightweight reusable workflow_call workflow running
+          stdlib unittest (or optional pytest) and optional ruff lint on a
+          configurable scripts/tests directory with pinned Python version
+          and concurrency_suffix.
+      acceptance_criteria:
+      - Reusable workflow runs unittest discovery on a configurable test directory with optional ruff check
+      - Supports python_version, scripts_ref, concurrency_suffix, and blocking inputs
+      - Documented in docs/workflows.md
+      guardrail_refs:
+      - CI-018
+      - CI-034
+      - CI-058
+      tasks:
+      - id: CMN-PYTEST-001-T1
+        status: open
+        title: Author common-python-scripts-test.yml and document caller inputs
+        instructions:
+          files:
+          - .github/workflows/common-python-scripts-test.yml
+          - docs/workflows.md
+        verification:
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - CI-018
+        - CI-034
