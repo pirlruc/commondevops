@@ -100,7 +100,6 @@ jobs:
       verify_command: /bin/true
       include_alpine: false
       debian_tag_suffix: ""
-      min_image_efficiency_percent: "94.5" # deviation: DOCKER-PERF-001 (CMN-DIVE-001)
       dhi_login: true
       tag_latest: ${{ github.event_name != 'release' || github.event.release.prerelease == false }}
       scripts_ref: b556d6490dd6470d3488b973c91545d43427a2ce # 6.16.0

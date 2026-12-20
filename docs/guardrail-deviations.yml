@@ -24,23 +24,10 @@ deviations:
       in mcp 1.30.0. docker/ci-lint/.trivyignore.yaml ignores that id without
       a path, because Trivy reports it as package metadata. .grype.yaml
       ignores GHSA-qx49-fqc8-xw99. The fail level stays high. Review when
-      semgrep allows mcp>=1.30.0 and the other two pins move.
+      semgrep allows mcp>=1.30.0 and the other two pins move. Renewed on
+      2026-12-20 after a new scan: semgrep 1.190.0 still requires
+      mcp==1.29.0, and Trivy (library scope) and Grype report no other
+      high Python finding in ci-lint 6.20.0.
     owner: pirlruc
     approved_by: pirlruc
-    review: 2026-12-19
-  - id: DOCKER-PERF-001
-    key: min_image_efficiency_percent
-    org_default: 95
-    repo_value: 94.5
-    epic: CMN-DIVE-001
-    why: >-
-      ci-iac only. The DHI python:3.13-debian13-dev base still ships OpenSSL
-      3.5.9-1~deb13u1+dhi2. The final stage upgrades it to 3.5.10-1~deb13u1
-      for CVE-2026-107494 and CVE-2026-124709, which leaves the replaced
-      libcrypto, libssl, openssl, and legacy provider files (about 18 MB) in
-      the base layer. ci-iac is the smallest image, so dive drops to 94.70%.
-      ci-lint and ci-supply-chain stay at the org default. Remove the
-      override and the in-image upgrade when the DHI base ships 3.5.10.
-    owner: pirlruc
-    approved_by: pirlruc
-    review: 2026-12-31
+    review: 2027-01-19

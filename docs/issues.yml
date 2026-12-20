@@ -3106,20 +3106,69 @@ milestones:
         guardrail_refs:
         - DOCKER-PERF-001
       - id: CMN-DIVE-001-T2
-        status: open
+        status: done
         title: Remove the override when the DHI base ships OpenSSL 3.5.10
         instructions:
           files:
           - .github/workflows/ci-iac-image.yml
           - docker/ci-iac/Dockerfile
-          - docker/ci-lint/Dockerfile
-          - docker/ci-supply-chain/Dockerfile
           - docs/guardrail-deviations.yml
         verification:
         - dive --ci --json on ci-iac reports at least 95%
         guardrail_refs:
         - DOCKER-PERF-001
         - DOCKER-BUILD-006
+      - id: CMN-DIVE-001-T3
+        status: open
+        title: Drop the in-image OpenSSL upgrade from ci-lint and ci-supply-chain
+        instructions:
+          files:
+          - docker/ci-lint/Dockerfile
+          - docker/ci-supply-chain/Dockerfile
+        verification:
+        - dpkg-query in each image reports OpenSSL 3.5.10 from the base
+        - dive --ci --json on each image reports at least 95%
+        guardrail_refs:
+        - DOCKER-BUILD-006
+    - id: CMN-GITLEAKS-001
+      status: open
+      title: Rebuild gitleaks in ci-lint with a fixed brotli module
+      decision: >-
+        In the context of the ci-lint image, facing GO-2026-6888 (Critical)
+        in the brotli module that gitleaks v8.30.1 still requires, we
+        decided to override that one module with -modfile when gitleaks is
+        rebuilt, to achieve a binary without the advisory before upstream
+        releases, accepting a dependency version that upstream has not
+        tested.
+      overview:
+        problem: >-
+          Grype reports GO-2026-6888 in /usr/local/bin/gitleaks of ci-lint
+          6.20.0 (github.com/andybalholm/brotli
+          v1.1.2-0.20250424173009-453214e765f3, fixed in 1.2.7). gitleaks
+          v8.30.1 is the newest release and still requires that version.
+          The scan of 2026-12-20 found it; no ignore covers it.
+        goal: >-
+          The gitleaks stage builds with brotli 1.2.7 or later, records the
+          tag version, and the image scan reports no GO-2026-6888.
+      acceptance_criteria:
+      - The gitleaks stage uses -modfile, as the ci-iac stages do, so the binary records the tag
+      - Grype reports no GO-2026-6888 on the rebuilt ci-lint
+      - gitleaks detect still passes the container-structure-test
+      guardrail_refs:
+      - DOCKER-SEC-001
+      - SC-TRIAGE-002
+      tasks:
+      - id: CMN-GITLEAKS-001-T1
+        status: open
+        title: Override brotli in the gitleaks build stage
+        instructions:
+          files:
+          - docker/ci-lint/Dockerfile
+        verification:
+        - grype on the rebuilt image lists no GO-2026-6888
+        - go version -m /usr/local/bin/gitleaks shows brotli 1.2.7 or later
+        guardrail_refs:
+        - SC-TRIAGE-002
     - id: CMN-PY-001
       status: done
       title: Gate the repository's Python scripts on the org Python profile

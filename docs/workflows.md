@@ -290,8 +290,7 @@ derives `artifact_name` (`container-image-<image_name>[-alpine]`),
 (`trivy-image-<image_name>[-alpine]` and `trivy-posture-<image_name>[-alpine]`)
 from `image_name` (Debian unsuffixed, Alpine `-alpine`), keeping parallel image
 workflows and variants distinct without caller overrides. `ci-iac-image.yml`
-passes a deviation-backed 94.5% dive floor (`DOCKER-PERF-001`, `CMN-DIVE-001`)
-until the DHI base ships OpenSSL 3.5.10.
+uses the default 95% dive floor (`DOCKER-PERF-001`).
 
 ---
 

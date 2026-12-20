@@ -128,13 +128,11 @@ python3 .github/scaffold/scripts/issues-sync.py \
   signatures, so verify Hub pulls against `ghcr.io`. The signer identity is
   containerdevops `container-publish.yml`, not a commondevops workflow. The packages
   are private, so an anonymous local `cosign verify` returns 401.
-- **ci-iac efficiency floor:** the in-image OpenSSL 3.5.10 upgrade leaves the
-  replaced base files in a lower layer, so ci-iac scores dive 94.70%.
-  `ci-iac-image.yml` passes `min_image_efficiency_percent: "94.5"`, which
-  containerdevops ≥ 6.14.0 accepts only while `docs/guardrail-deviations.yml`
-  holds the matching DOCKER-PERF-001 entry with an unexpired `review` (CMN-DIVE-001).
-  The input, `repo_value`, and `review` move together; a past review fails the
-  build. Remove all three with the OpenSSL upgrade when the DHI base ships 3.5.10.
+- **ci-iac efficiency floor:** the DHI base ships OpenSSL 3.5.10 since
+  2026-12-20, so ci-iac no longer upgrades it in the image and meets the 95%
+  dive floor (96.93% local). The override and DOCKER-PERF-001 are gone. ci-lint
+  and ci-supply-chain still carry the upgrade (CMN-DIVE-001-T3). The published
+  ci-iac changes at the next release that touches `docker/ci-iac/`.
 - **Caller permissions:** reusable workflows cannot escalate. Build callers must
   grant `packages: write` (ephemeral GHCR handoff) or the run dies at
   **startup_failure**. Scan callers of a `ghcr.io/` image must grant
@@ -200,7 +198,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Suggested next work
 
-1. CMN-MCP-001 stays open until semgrep allows mcp 1.30.0. DOCKER-SEC-001 review is 2026-12-19. Do not extend it without a new scan.
+1. CMN-MCP-001 stays open until semgrep allows mcp 1.30.0. DOCKER-SEC-001 review is 2027-01-19 (renewed 2026-12-20 after a Trivy and Grype scan of ci-lint 6.20.0). Do not extend it without a new scan. The same scan found GO-2026-6888 (brotli, Critical) in the gitleaks binary; it is tracked separately.
 2. Other ops repositories still pin older commondevops and containerdevops refs. Their adoption Epics are filed in each repository: androiddevops AND-OPS-001 (#85), cppdevops CPPD-WAVE6-001 (#228), nodedevops NDO-WAVE6-001 (#18), pydevops PDO-WAVE6-001 (#312), rustdevops RDO-CMN-001 (#22).
 3. No `schedule` event has landed since 2026-10-30 in commondevops or containerdevops. The cause is not known. It is not account-level: cppdevops and pydevops on the same account fired on 2026-12-05. Every scheduled workflow is `active`, the cron is valid, the file was re-pushed on 2026-12-05, and visibility, default branch, and archive state match the repositories that fire. The `schedule-liveness` job reports it on every push. Wave 3 and wave 4 stay out of `.plans/done/` until a schedule lands.
 4. The next image release must run on containerdevops ≥ 6.16.0, whose pipeline writes one `## Image digests: <repo>` section per image, runs `release-digests` when the Alpine publish is skipped, and derives artifact and SARIF names from `image_name`. Close CMN-CHECKOUT-001-T2 after a multi-image release writes all three sections.
@@ -320,4 +318,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-18 — v6.20.0 / v6.20.1 (CMN-WF-006). Earlier: v6.19.0; CMN-SECORCH-002-T3/T4 and CMN-MCP-001 stay open. DOCKER-SEC-001 review 2026-12-19. DOCKER-PERF-001 review 2026-12-31.*
+*Last updated: 2026-12-20 — DOCKER-SEC-001 renewed to 2027-01-19; DOCKER-PERF-001 removed (CMN-DIVE-001-T2). Earlier: v6.20.0 / v6.20.1 (CMN-WF-006); CMN-SECORCH-002-T3/T4 and CMN-MCP-001 stay open.*

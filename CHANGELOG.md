@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- `ci-iac` builds on the DHI `python:3.13-debian13-dev` base that ships OpenSSL 3.5.10, so the in-image upgrade is gone. dive measures 96.93% on a local build, so the 94.5% override and the DOCKER-PERF-001 deviation are removed (CMN-DIVE-001-T2).
+- The DOCKER-SEC-001 scanner ignores and their deviation are renewed to 2027-01-19. A new scan of ci-lint 6.20.0 finds the same mcp 1.29.0 advisory and no other high Python finding. semgrep 1.190.0 still requires `mcp==1.29.0` (CMN-MCP-001).
+
 ## [6.20.1] - 2026-12-18
 
 Workflow and documentation release: no change under `docker/`, so `release-scope` does not republish images.
