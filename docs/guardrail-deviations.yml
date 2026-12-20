@@ -24,10 +24,13 @@ deviations:
       in mcp 1.30.0. docker/ci-lint/.trivyignore.yaml ignores that id without
       a path, because Trivy reports it as package metadata. .grype.yaml
       ignores GHSA-qx49-fqc8-xw99. The fail level stays high. Review when
-      semgrep allows mcp>=1.30.0 and the other two pins move.
+      semgrep allows mcp>=1.30.0 and the other two pins move. Renewed on
+      2026-12-20 after a new scan: semgrep 1.190.0 still requires
+      mcp==1.29.0, and Trivy (library scope) and Grype report no other
+      high Python finding in ci-lint 6.20.0.
     owner: pirlruc
     approved_by: pirlruc
-    review: 2026-12-19
+    review: 2027-01-03
   - id: DOCKER-PERF-001
     key: min_image_efficiency_percent
     org_default: 95
