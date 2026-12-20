@@ -128,11 +128,13 @@ python3 .github/scaffold/scripts/issues-sync.py \
   signatures, so verify Hub pulls against `ghcr.io`. The signer identity is
   containerdevops `container-publish.yml`, not a commondevops workflow. The packages
   are private, so an anonymous local `cosign verify` returns 401.
-- **ci-iac efficiency floor:** the DHI base ships OpenSSL 3.5.10 since
-  2026-12-20, so ci-iac no longer upgrades it in the image and meets the 95%
-  dive floor (96.93% local). The override and DOCKER-PERF-001 are gone. ci-lint
-  and ci-supply-chain still carry the upgrade (CMN-DIVE-001-T3). The published
-  ci-iac changes at the next release that touches `docker/ci-iac/`.
+- **ci-iac efficiency floor:** the in-image OpenSSL 3.5.10 upgrade leaves the
+  replaced base files in a lower layer, so ci-iac scores dive 94.70%.
+  `ci-iac-image.yml` passes `min_image_efficiency_percent: "94.5"`, which
+  containerdevops ≥ 6.14.0 accepts only while `docs/guardrail-deviations.yml`
+  holds the matching DOCKER-PERF-001 entry with an unexpired `review` (CMN-DIVE-001).
+  The input, `repo_value`, and `review` move together; a past review fails the
+  build. Remove all three with the OpenSSL upgrade when the DHI base ships 3.5.10.
 - **Caller permissions:** reusable workflows cannot escalate. Build callers must
   grant `packages: write` (ephemeral GHCR handoff) or the run dies at
   **startup_failure**. Scan callers of a `ghcr.io/` image must grant
@@ -318,4 +320,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-20 — DOCKER-SEC-001 renewed to 2027-01-03; DOCKER-PERF-001 removed (CMN-DIVE-001-T2). Earlier: v6.20.0 / v6.20.1 (CMN-WF-006); CMN-SECORCH-002-T3/T4 and CMN-MCP-001 stay open.*
+*Last updated: 2026-12-20 — DOCKER-SEC-001 renewed to 2027-01-03; CMN-GITLEAKS-001 and CMN-IACGO-001 filed. DOCKER-PERF-001 review 2026-12-31. Earlier: v6.20.0 / v6.20.1 (CMN-WF-006); CMN-SECORCH-002-T3/T4 and CMN-MCP-001 stay open.*

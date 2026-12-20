@@ -60,7 +60,7 @@ RUN git init \
  && CGO_ENABLED=0 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/tflint . \
  && test -z "$(git status --porcelain)"
 
-FROM dhi.io/python:3.13-debian13-dev@sha256:18f6171c15cd8c20ee977114a210b65d699485d62f5b63961a96b8f8f44bd647 AS pybuild
+FROM dhi.io/python:3.13-debian13-dev@sha256:4faac7ac990d828d0903e3045b8b4a76acc8823d8484f6c086ae6e4cb061ed77 AS pybuild
 COPY --from=ghcr.io/astral-sh/uv:0.12.0@sha256:606e70c71c852d03f611b1e56a195d08648507018a7057fab82c4974c4eae105 \
   /uv /usr/local/bin/uv
 ENV UV_SYSTEM_PYTHON=1 \
@@ -70,7 +70,7 @@ COPY requirements.txt /tmp/requirements.txt
 RUN uv pip install --system --no-cache --require-hashes -r /tmp/requirements.txt \
  && rm -f /tmp/requirements.txt
 
-FROM dhi.io/python:3.13-debian13-dev@sha256:18f6171c15cd8c20ee977114a210b65d699485d62f5b63961a96b8f8f44bd647
+FROM dhi.io/python:3.13-debian13-dev@sha256:4faac7ac990d828d0903e3045b8b4a76acc8823d8484f6c086ae6e4cb061ed77
 
 LABEL org.opencontainers.image.title="ci-iac" \
       org.opencontainers.image.description="Short-lived CI image for OpenTofu, tflint, sops, age, and ansible-lint. Non-root 1000:1000, linux/amd64." \
@@ -101,8 +101,9 @@ ENV PATH="/usr/local/bin:${PATH}" \
 
 # Drop build-only headers/dev packages and the DHI status.d stubs that apt-get
 # purge leaves behind (Trivy otherwise reports phantom linux-libc-dev CVEs).
-# The DHI base ships OpenSSL 3.5.10 (CVE-2026-107494, CVE-2026-124709). The
-# build fails if a base older than that comes back (DOCKER-BUILD-006).
+# Upgrade OpenSSL to 3.5.10-1~deb13u1 (CVE-2026-107494, CVE-2026-124709) and
+# remove stale DHI status.d stubs; review when the DHI base ships 3.5.10
+# (DOCKER-BUILD-006).
 USER root
 RUN set -eu; \
     for p in linux-libc-dev libc6-dev libexpat1-dev libpython-3.13-dev \
@@ -112,9 +113,15 @@ RUN set -eu; \
       fi; \
       rm -f "/var/lib/dpkg/status.d/${p}" "/var/lib/dpkg/status.d/${p}.md5sums"; \
     done; \
-    for p in libssl3t64 openssl; do \
+    apt-get update; \
+    apt-get install -y --no-install-recommends --only-upgrade \
+      libssl3t64=3.5.10-1~deb13u1 \
+      openssl=3.5.10-1~deb13u1 \
+      openssl-provider-legacy=3.5.10-1~deb13u1; \
+    for p in libssl3t64 openssl openssl-provider-legacy; do \
       v="$(dpkg-query -W -f '${Version}' "$p")"; \
       dpkg --compare-versions "$v" ge 3.5.10-1~deb13u1 || exit 1; \
+      rm -f "/var/lib/dpkg/status.d/${p}" "/var/lib/dpkg/status.d/${p}.md5sums"; \
     done; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/*
 

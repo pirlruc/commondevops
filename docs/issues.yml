@@ -3106,29 +3106,19 @@ milestones:
         guardrail_refs:
         - DOCKER-PERF-001
       - id: CMN-DIVE-001-T2
-        status: done
+        status: open
         title: Remove the override when the DHI base ships OpenSSL 3.5.10
         instructions:
           files:
           - .github/workflows/ci-iac-image.yml
           - docker/ci-iac/Dockerfile
+          - docker/ci-lint/Dockerfile
+          - docker/ci-supply-chain/Dockerfile
           - docs/guardrail-deviations.yml
         verification:
         - dive --ci --json on ci-iac reports at least 95%
         guardrail_refs:
         - DOCKER-PERF-001
-        - DOCKER-BUILD-006
-      - id: CMN-DIVE-001-T3
-        status: open
-        title: Drop the in-image OpenSSL upgrade from ci-lint and ci-supply-chain
-        instructions:
-          files:
-          - docker/ci-lint/Dockerfile
-          - docker/ci-supply-chain/Dockerfile
-        verification:
-        - dpkg-query in each image reports OpenSSL 3.5.10 from the base
-        - dive --ci --json on each image reports at least 95%
-        guardrail_refs:
         - DOCKER-BUILD-006
     - id: CMN-GITLEAKS-001
       status: open
@@ -3168,6 +3158,51 @@ milestones:
         - grype on the rebuilt image lists no GO-2026-6888
         - go version -m /usr/local/bin/gitleaks shows brotli 1.2.7 or later
         guardrail_refs:
+        - SC-TRIAGE-002
+    - id: CMN-IACGO-001
+      status: open
+      title: Rebuild ci-iac on Go 1.27.5 without the open module advisories
+      decision: >-
+        In the context of the ci-iac image, facing Go stdlib and module
+        advisories that fail any rebuild, we decided to move the Go stages to
+        the Go 1.27.5 base and raise the module overrides, and to wait for a
+        tflint release for the one module it cannot take, to achieve a
+        rebuild that passes the scan and lets CMN-DIVE-001-T2 drop the
+        efficiency override, accepting that the published image keeps the
+        findings until then.
+      overview:
+        problem: >-
+          On 2026-12-20 a ci-iac rebuild failed the scan: the stdlib of
+          Go 1.27.4 has CVE-2026-97044 to CVE-2026-97053 (fixed in 1.27.5);
+          sops, tflint, and tofu carry golang.org/x/net v0.62.0
+          (CVE-2026-97044 and CVE-2026-97047, fixed in 0.64.0); tofu carries
+          github.com/klauspost/compress v1.19.2 (CVE-2026-116591, fixed in
+          1.20.2). x/net 0.64.0 needs x/crypto 0.60.0, which no longer has
+          the openpgp package that tflint v0.65.0 imports.
+        goal: >-
+          ci-iac builds on the Go 1.27.5 base and the DHI python base with
+          OpenSSL 3.5.10, the library scan is clean at high, and dive passes
+          95% without the override.
+      acceptance_criteria:
+      - Trivy with pkg-types library reports no high finding on the rebuilt ci-iac
+      - tflint builds without a new scanner ignore, or the ignore has its own deviation
+      - CMN-DIVE-001-T2 can remove the 94.5% override in the same change
+      guardrail_refs:
+      - DOCKER-SEC-001
+      - DOCKER-PERF-001
+      - SC-TRIAGE-002
+      tasks:
+      - id: CMN-IACGO-001-T1
+        status: open
+        title: Move the Go stages to 1.27.5 and raise the module overrides
+        instructions:
+          files:
+          - docker/ci-iac/Dockerfile
+        verification:
+        - A local build passes trivy --pkg-types library --severity HIGH,CRITICAL
+        - dive --lowestEfficiency 0.95 passes on the local build (96.93% measured on 2026-12-20 for the python base change alone)
+        guardrail_refs:
+        - DOCKER-SEC-001
         - SC-TRIAGE-002
     - id: CMN-PY-001
       status: done
