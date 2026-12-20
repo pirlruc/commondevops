@@ -320,4 +320,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-20 — DOCKER-SEC-001 renewed to 2027-01-03; CMN-GITLEAKS-001 and CMN-IACGO-001 filed. DOCKER-PERF-001 review 2026-12-31. Earlier: v6.20.0 / v6.20.1 (CMN-WF-006); CMN-SECORCH-002-T3/T4 and CMN-MCP-001 stay open.*
+*Last updated: 2026-12-20 — `docs/issues.yml` now lists the 11 open Epics that existed only on GitHub (#436 to #438, #456 to #463). They are proposals and are not implemented. DOCKER-SEC-001 renewed to 2027-01-03; CMN-GITLEAKS-001 and CMN-IACGO-001 filed. DOCKER-PERF-001 review 2026-12-31. Earlier: v6.20.0 / v6.20.1 (CMN-WF-006); CMN-SECORCH-002-T3/T4 and CMN-MCP-001 stay open.*
