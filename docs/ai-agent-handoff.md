@@ -200,7 +200,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Suggested next work
 
-1. CMN-MCP-001 stays open until semgrep allows mcp 1.30.0. DOCKER-SEC-001 review is 2026-12-19. Do not extend it without a new scan.
+1. CMN-MCP-001 stays open until semgrep allows mcp 1.30.0. DOCKER-SEC-001 review is 2027-01-03 (renewed 2026-12-20 after a Trivy and Grype scan of ci-lint 6.20.0). Do not extend it without a new scan, and never more than 14 days ahead: `check_suppressions.py` rejects a cited review beyond `lint_exception_max_days`, and the local script does not run that check (CMN-PARITY-002). The same scan found GO-2026-6888 (brotli, Critical) in the gitleaks binary; it is tracked separately.
 2. Other ops repositories still pin older commondevops and containerdevops refs. Their adoption Epics are filed in each repository: androiddevops AND-OPS-001 (#85), cppdevops CPPD-WAVE6-001 (#228), nodedevops NDO-WAVE6-001 (#18), pydevops PDO-WAVE6-001 (#312), rustdevops RDO-CMN-001 (#22).
 3. No `schedule` event has landed since 2026-10-30 in commondevops or containerdevops. The cause is not known. It is not account-level: cppdevops and pydevops on the same account fired on 2026-12-05. Every scheduled workflow is `active`, the cron is valid, the file was re-pushed on 2026-12-05, and visibility, default branch, and archive state match the repositories that fire. The `schedule-liveness` job reports it on every push. Wave 3 and wave 4 stay out of `.plans/done/` until a schedule lands.
 4. The next image release must run on containerdevops ≥ 6.16.0, whose pipeline writes one `## Image digests: <repo>` section per image, runs `release-digests` when the Alpine publish is skipped, and derives artifact and SARIF names from `image_name`. Close CMN-CHECKOUT-001-T2 after a multi-image release writes all three sections.
@@ -320,4 +320,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-18 — v6.20.0 / v6.20.1 (CMN-WF-006). Earlier: v6.19.0; CMN-SECORCH-002-T3/T4 and CMN-MCP-001 stay open. DOCKER-SEC-001 review 2026-12-19. DOCKER-PERF-001 review 2026-12-31.*
+*Last updated: 2026-12-20 — DOCKER-SEC-001 renewed to 2027-01-03; CMN-GITLEAKS-001 and CMN-IACGO-001 filed. DOCKER-PERF-001 review 2026-12-31. Earlier: v6.20.0 / v6.20.1 (CMN-WF-006); CMN-SECORCH-002-T3/T4 and CMN-MCP-001 stay open.*
