@@ -4008,3 +4008,86 @@ milestones:
         guardrail_refs:
         - SC-DEP-004
         - CI-025
+    - id: CMN-LIVE-001
+      status: open
+      title: Check schedule liveness from any repository with one reusable job
+      decision: >-
+        In the context of repositories that run scheduled workflows, facing
+        a liveness check that only ops-repo-ci offers and that other callers
+        copy as a wrapper script, we decided to propose a standalone
+        reusable workflow that runs check_schedule_liveness.py from the SHA
+        of the called workflow, to achieve one pin to update, accepting one
+        more small workflow here.
+      overview:
+        problem: >-
+          guardrails, methodologies, and github-scaffold each carry the same
+          check-schedule-liveness.sh. It reads the common-doc-verify pin from
+          ci.yml, fetches commondevops at that SHA, and runs
+          check_schedule_liveness.py and cron_schedule.py. ops-repo-ci has a
+          check_schedule_liveness input, but a repository that is not an ops
+          repository does not call ops-repo-ci.
+        goal: >-
+          A caller adds one uses line with actions read permission, and
+          deletes its wrapper.
+      acceptance_criteria:
+      - The scripts come from the SHA of the called workflow, not from an input
+      - The job needs only contents read and actions read
+      - The job warns until a new schedule has fired once, as ops-repo-ci does
+      guardrail_refs:
+      - CI-072
+      - CI-034
+      - CI-025
+      tasks:
+      - id: CMN-LIVE-001-T1
+        status: open
+        title: Add common-schedule-liveness.yml and document its caller
+        instructions:
+          files:
+          - .github/workflows/common-schedule-liveness.yml
+          - docs/workflows.md
+        verification:
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - CI-072
+    - id: CMN-LINKLINT-001
+      status: open
+      title: Run the markdown link linter from the pinned commondevops SHA
+      decision: >-
+        In the context of common-doc-verify, facing a link linter that every
+        caller vendors and that drifts between copies, we decided to propose
+        running one linter from the SHA of the called workflow when the
+        caller asks for it, to achieve one implementation of the skip set
+        and the root rules, accepting that a caller loses local edits to
+        its copy.
+      overview:
+        problem: >-
+          run_link_lint runs scripts/lint-doc-links.py from the caller. On
+          2026-12-20 a workspace held about 25 copies with 8 different
+          hashes. A fix that skips a virtual environment under any name
+          reached guardrails and methodologies but not the github-scaffold
+          copy or its template, so a tool tree with broken README links
+          could fail some callers and not others.
+        goal: >-
+          A caller can choose the linter of the pinned commondevops SHA.
+          The vendored copy stays possible for local runs.
+      acceptance_criteria:
+      - An input selects the pinned linter, and the default keeps today's behaviour
+      - The pinned linter skips the same trees as methodologies common/scripts/lint-doc-links.py
+      - docs/workflows.md says how a caller runs the same linter locally
+      guardrail_refs:
+      - DOC-LINT-001
+      - CI-008
+      - CI-034
+      tasks:
+      - id: CMN-LINKLINT-001-T1
+        status: open
+        title: Add a pinned link linter to common-doc-verify
+        instructions:
+          files:
+          - .github/workflows/common-doc-verify.yml
+          - scripts/lint-doc-links.py
+          - docs/workflows.md
+        verification:
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - DOC-LINT-001

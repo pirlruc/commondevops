@@ -12,6 +12,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 
 - Epics CMN-GITLEAKS-001 (GO-2026-6888 in the gitleaks binary of ci-lint) and CMN-IACGO-001 (Go stdlib and module advisories that fail a ci-iac rebuild).
+- `docs/issues.yml` proposes CMN-LIVE-001 (a reusable schedule liveness job) and CMN-LINKLINT-001 (the link linter from the pinned SHA). No workflow changes.
 - `docs/issues.yml` proposes six reusable checks: threshold comparison, hermetic tests, tenant outsider test, contract lock, version sources, and the private guardrails checkout. No workflow changes.
 
 ## [6.20.1] - 2026-12-18
