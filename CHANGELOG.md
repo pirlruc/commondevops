@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- `docs/issues.yml` proposes six reusable checks: threshold comparison, hermetic tests, tenant outsider test, contract lock, version sources, and the private guardrails checkout. No workflow changes.
+
 ## [6.20.1] - 2026-12-18
 
 Workflow and documentation release: no change under `docker/`, so `release-scope` does not republish images.

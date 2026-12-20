@@ -3694,3 +3694,233 @@ milestones:
         guardrail_refs:
         - CI-018
         - CI-034
+    - id: CMN-DRIFT-002
+      status: open
+      title: Compare every vendored threshold with the pinned pack
+      decision: >-
+        In the context of repositories that vendor threshold files, facing a
+        reusable workflow that runs a script each caller writes, we decided on
+        one shared script that compares every key of each vendored pack, to
+        achieve a check that cannot pass without comparing, accepting that a
+        caller lists its own extra keys.
+      overview:
+        problem: >-
+          common-threshold-drift.yml runs a script from the caller. The script
+          in this repository names each file and key by hand, so a new pack or
+          key is not compared. A list value is not compared. The proposal came
+          from github-scaffold issue 488, where no such script exists.
+        goal: >-
+          The workflow compares all keys of all vendored packs without a
+          caller script.
+      acceptance_criteria:
+      - Every vendored profile.thresholds.yml key is compared with the pinned pack, list values included
+      - A run that compared no key fails
+      - A caller names its extension keys, and an unknown extra key fails
+      - A caller that passes drift_script keeps its present behavior
+      guardrail_refs:
+      - CI-022
+      - CI-035
+      tasks:
+      - id: CMN-DRIFT-002-T1
+        status: open
+        title: Add the shared comparison script and make drift_script optional
+        instructions:
+          files:
+          - scripts/check_threshold_drift.py
+          - .github/workflows/common-threshold-drift.yml
+          - docs/workflows.md
+        verification:
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - CI-022
+        - CI-035
+    - id: CMN-HERMETIC-001
+      status: open
+      title: Run a test command without network and with a moved clock
+      decision: >-
+        In the context of test suites that pass only online or only today,
+        facing a rule in guardrails 1.22.0 (APP-TEST-001, APP-TEST-002) that
+        no job enforces, we decided on a reusable job that runs the caller
+        test command offline and with a moved clock, to achieve one check for
+        any language, accepting a second test run.
+      overview:
+        problem: >-
+          A test that reaches the network or reads the real date fails later,
+          without a code change. CMN-PYTEST-001 runs helper tests but does not
+          isolate them.
+        goal: >-
+          A reusable workflow runs a caller command in a container with no
+          network, and again with a shifted date.
+      acceptance_criteria:
+      - The caller supplies the image digest, the setup command, and the test command
+      - Setup runs online, and the test command runs with the network off
+      - A second run moves the clock by a caller number of days
+      - The log says which of the two runs failed
+      guardrail_refs:
+      - CI-035
+      - CI-018
+      tasks:
+      - id: CMN-HERMETIC-001-T1
+        status: open
+        title: Add the hermetic test workflow
+        instructions:
+          files:
+          - .github/workflows/common-hermetic-test.yml
+          - docs/workflows.md
+        verification:
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - CI-035
+        - CI-018
+    - id: CMN-TENANT-001
+      status: open
+      title: Test every route of an API as an outsider
+      decision: >-
+        In the context of APIs that hold data for more than one tenant, facing
+        a new route that nobody adds to the access tests, we decided on a job
+        that reads the routes from the OpenAPI document, to achieve a test
+        that a new route cannot miss, accepting that the caller supplies the
+        seed data and the tokens of a test stack.
+      overview:
+        problem: >-
+          A missing tenant check on one route exposes the data of another
+          customer. A hand-written list of routes does not show the route that
+          is missing. Guardrails 1.22.0 asks for this test (APP-TENANT-001,
+          APP-TENANT-002).
+        goal: >-
+          A reusable job calls each documented route as an outsider and fails
+          when one answers with data.
+      acceptance_criteria:
+      - The routes come from the OpenAPI document, not from a list
+      - An outsider gets 403 or 404 on every tenant route
+      - A route with no seed identifier fails the job instead of being skipped
+      - A public route is named by the caller with a reason
+      guardrail_refs:
+      - APP-HTTP-001
+      - CI-035
+      tasks:
+      - id: CMN-TENANT-001-T1
+        status: open
+        title: Add the outsider test workflow
+        instructions:
+          files:
+          - .github/workflows/common-tenant-outsider.yml
+          - scripts/check_tenant_outsider.py
+          - docs/workflows.md
+        verification:
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - APP-HTTP-001
+        - CI-035
+    - id: CMN-CONTRACT-001
+      status: open
+      title: Verify the contract lock of a client repository
+      decision: >-
+        In the context of a client that pins the contract of a service, facing
+        a lock that only a local run reads, we decided on a thin reusable job
+        around the github-scaffold script, to achieve one check for each
+        client, accepting a token that can read the service release.
+      overview:
+        problem: >-
+          github-scaffold 1.21.0 ships scripts/contract_lock.py. Each client
+          has to write its own job to run it, and a private service needs a
+          token.
+        goal: >-
+          One uses line checks that the vendored contract files match the
+          locked release.
+      acceptance_criteria:
+      - The job runs the check command of the script at a pinned scaffold commit
+      - A file that differs from its locked digest fails
+      - A lock older than the newest service release is reported
+      - A missing token names the secret
+      guardrail_refs:
+      - CI-018
+      - CI-034
+      tasks:
+      - id: CMN-CONTRACT-001-T1
+        status: open
+        title: Add the contract lock workflow
+        instructions:
+          files:
+          - .github/workflows/common-contract-lock.yml
+          - docs/workflows.md
+        verification:
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - CI-018
+        - CI-034
+    - id: CMN-VERSION-001
+      status: open
+      title: Check that a tag and each version source agree
+      decision: >-
+        In the context of repositories that name their version in several
+        files, facing a release that ships the old number, we decided on a
+        reusable check of the caller version sources against the tag, to
+        achieve one place for the rule, accepting that the caller lists its
+        sources.
+      overview:
+        problem: >-
+          The methodologies repository has its own tag-check.yml. Other
+          repositories compare by hand, and the github-scaffold package stayed
+          at 1.2.0 until release 1.21.0.
+        goal: >-
+          A reusable job compares the tag with the manifest, the README, and
+          the newest changelog heading.
+      acceptance_criteria:
+      - The caller lists each file with a pattern that has one version group
+      - A pattern that matches nothing fails
+      - On a pull request the sources are compared with each other, and on a tag with the tag
+      guardrail_refs:
+      - REL-VER-003
+      - CI-035
+      tasks:
+      - id: CMN-VERSION-001-T1
+        status: open
+        title: Add the version check workflow
+        instructions:
+          files:
+          - .github/workflows/common-version-check.yml
+          - docs/workflows.md
+        verification:
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - REL-VER-003
+        - CI-035
+    - id: CMN-GRCHECKOUT-001
+      status: open
+      title: Check out the private guardrails pin with one action
+      decision: >-
+        In the context of callers that need the private guardrails submodule,
+        facing a token fetch that each caller writes by hand, we decided on
+        one composite action that checks out the gitlink commit, to achieve
+        one reviewed use of the token, accepting an action that callers pin by
+        SHA.
+      overview:
+        problem: >-
+          The fetch with GUARDRAILS_READ_TOKEN is about 20 lines. github-
+          scaffold, guardrails consumers, and common-threshold-drift.yml each
+          have a copy.
+        goal: >-
+          One step checks out docs/guardrails at the gitlink commit and keeps
+          no credentials.
+      acceptance_criteria:
+      - The action reads the commit from the gitlink, not from an input
+      - The token is not written to git config or to the log
+      - A missing token names the secret and the Dependabot case
+      - common-threshold-drift.yml uses the action
+      guardrail_refs:
+      - SC-DEP-004
+      - CI-025
+      tasks:
+      - id: CMN-GRCHECKOUT-001-T1
+        status: open
+        title: Add the composite action
+        instructions:
+          files:
+          - .github/actions/checkout-guardrails/action.yml
+          - docs/workflows.md
+        verification:
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - SC-DEP-004
+        - CI-025
