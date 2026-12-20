@@ -1689,6 +1689,321 @@ milestones:
               - A release with no docker/ change does not publish an image
             guardrail_refs:
               - REL-PUB-003
+      - id: CMN-REL-001
+        status: open
+        title: Align common-release-sign and common-release-digests triggers and token ergonomics
+        overview:
+          problem: >-
+            Calling both `common-release-sign.yml` and
+            `common-release-digests.yml` in one `release.yml` fails
+            either with `release already exists` (on `release:
+            published`) or `runs only on release: published` (on
+            `push: tags`).
+          goal: >-
+            Allow both reusable workflows to compose cleanly in a
+            single release pipeline using `GITHUB_TOKEN`.
+        decision: >-
+          In the context of repositories that publish both signed
+          release artifacts (`common-release-sign.yml`) and container
+          image digest tables (`common-release-digests.yml`), facing
+          a trigger contradiction where `common-release-sign` creates
+          the GitHub Release on `push: tags` (failing if the release
+          already exists) while `common-release-digests` requires
+          `release: published`, we decided to propose supporting
+          `push: tags` or an `update_existing` / `append_digests`
+          mode, to achieve single-workflow release automation without
+          requiring a PAT `release_token`, accepting
+          backward-compatible input additions.
+      - id: CMN-OPENAPI-001
+        status: open
+        title: Add reusable OpenAPI breaking-change diff workflow
+        overview:
+          problem: >-
+            Consumer API repos duplicate `oasdiff` setup and
+            breaking-change comparison logic.
+          goal: >-
+            Extract a reusable `workflow_call` workflow accepting
+            `spec_path` and `base_ref`.
+        decision: >-
+          In the context of API services publishing `openapi.json`,
+          facing repeated per-repo `oasdiff` job definitions in
+          `ci.yml`, we decided to propose a reusable
+          `common-openapi-diff.yml` workflow, to achieve uniform API
+          compatibility gating and digest-pinned tooling, accepting
+          one additional reusable workflow in `commondevops`.
+      - id: CMN-REL-002
+        status: open
+        title: Support direct static file attachments and optional SBOM generation in common-release-sign
+        overview:
+          problem: >-
+            Releases that ship static repository files, such as
+            OpenAPI specs or schemas, need a manual staging step,
+            and `common-release-sign.yml` attaches no repository
+            SBOM.
+          goal: >-
+            A caller attaches tracked files and an optional SBOM to
+            the signed release bundle without a staging job.
+        description: >-
+          Proposal only, not yet scheduled for implementation.
+        decision: >-
+          In the context of releases that ship static repository
+          files (such as OpenAPI specs or schemas) alongside build
+          artifacts, facing manual staging steps and missing
+          repo-level SBOM attachments in `common-release-sign.yml`,
+          we decided to propose inputs for attaching static repo
+          files directly and optionally generating/attaching a
+          CycloneDX/SPDX SBOM via `syft`, to achieve turnkey signed
+          release bundles with provenance, accepting optional SBOM
+          generation overhead when enabled.
+        acceptance_criteria:
+          - An optional `static_files` input includes tracked repo files in the signed release bundle without a pre-staging job
+          - An optional `generate_sbom` input (using `.syft.yaml` when present) generates, checksums, and signs a repository SBOM on release
+        guardrail_refs:
+          - SC-PROV-001
+          - SC-SBOM-001
+      - id: CMN-CANARY-001
+        status: open
+        title: Add a scheduled live-contract canary workflow
+        overview:
+          problem: >-
+            A client of an external service is tested offline
+            against saved answers. When the service changes, the
+            tests stay green and the client returns nothing. Nobody
+            notices, because an empty answer is not an error.
+          goal: >-
+            A scheduled reusable workflow runs a command of the
+            caller against the live service and reports a drop to
+            zero.
+        decision: >-
+          In the context of code that reads external pages and APIs,
+          facing changes that offline tests cannot see, we decided on
+          a scheduled canary workflow that runs a caller command and
+          compares its counts with a floor, to achieve an early
+          warning, accepting a job that can fail for reasons outside
+          the repository and so never blocks a merge.
+        acceptance_criteria:
+          - "`workflow_call` takes a command and a path to a JSON file of counts per target"
+          - A target below its floor fails the scheduled run and names the target
+          - The workflow runs on a schedule or by hand, and not on a pull request
+          - One request rate and one total time limit apply, so the canary cannot overload a service
+          - A target that is expected to be empty can say so in the file
+        guardrail_refs:
+          - CI-034
+          - CI-008
+      - id: CMN-MIGRATE-001
+        status: open
+        title: Add a database migration round-trip workflow
+        overview:
+          problem: >-
+            Tests usually create a database at the latest schema.
+            They do not show that an upgrade keeps existing rows,
+            that a downgrade works, or that a fix inside an old
+            migration still replays.
+          goal: >-
+            A reusable workflow upgrades a database from the last
+            release, checks the rows, and replays the new
+            migrations down and up.
+        decision: >-
+          In the context of services with versioned migrations,
+          facing failures that appear only on a database with rows,
+          we decided on a reusable round-trip workflow that starts
+          from the last release tag, to achieve one check before a
+          release, accepting that the caller supplies the migration
+          and seed commands.
+        acceptance_criteria:
+          - The caller supplies the upgrade, downgrade, and seed commands, so the workflow does not depend on one migration tool
+          - The database starts at the schema of the last release tag, with seeded rows
+          - Row counts per table are equal before and after the upgrade, except for tables that the caller lists
+          - The new migrations replay down and up
+          - A repository without a release tag starts from an empty database and says so
+        guardrail_refs:
+          - APP-SQL-001
+          - CI-034
+      - id: CMN-POLICY-001
+        status: open
+        title: Add reusable ignore-horizon and workflow-policy jobs
+        overview:
+          problem: >-
+            Callers have no reusable workflow for two checks that
+            the packs require: the expiry of scanner ignores, and
+            the policy for workflow files. Each caller copies about
+            60 lines with three checkouts, a placeholder removal
+            for the private guardrails submodule, and a pinned
+            script path. Every release of the scripts means the
+            same edit in every caller.
+          goal: >-
+            One `uses:` line runs both checks from the pinned
+            release.
+        decision: >-
+          In the context of callers that run the same policy checks,
+          facing copied jobs that drift and a fragile order of
+          checkouts, we decided on one reusable workflow for
+          ignore-horizon and workflow-policy, to achieve one pin to
+          update, accepting one more workflow to maintain here.
+        acceptance_criteria:
+          - "`workflow_call` runs `check_ignore_horizon.py` and the workflow policy script against the caller"
+          - The scripts come from the SHA of the called workflow, not from an input that can drift
+          - The private guardrails submodule is read with an optional token secret, and a missing token gives a clear error
+          - No checkout keeps credentials
+          - A caller job with the 60 copied lines is replaced by one `uses:` line in the documentation
+        guardrail_refs:
+          - DOCKER-SEC-001
+          - CI-034
+          - CI-008
+      - id: CMN-LEAK-001
+        status: open
+        title: Add a check that marked personal data never reaches the server
+        overview:
+          problem: >-
+            A system that promises to store no readable personal
+            data has no gate for that promise. A new log field, a
+            mail template, or a job payload can break it, and every
+            functional test stays green.
+          goal: >-
+            A reusable check runs a caller's end-to-end test with
+            marked, made-up values, and then searches everything
+            that the server kept.
+        decision: >-
+          In the context of applications that must not store readable
+          personal data, facing leaks that no functional test can
+          see, we decided on a check that enters unique marked values
+          and searches the database dump, logs, and captured mail for
+          them, to achieve proof for each change, accepting that it
+          finds only the encodings it knows.
+        acceptance_criteria:
+          - The caller supplies a command that fills the marked values, and a list of those values
+          - The check searches a database dump, all container logs, and captured mail
+          - It looks for the plain value and for its hexadecimal and base64 forms
+          - It reports the number of bytes it read, and fails when a source is empty
+          - A self-test plants each form once and expects a failure
+          - A match names the source and the marker, and does not print the surrounding data
+        guardrail_refs:
+          - APP-LOG-001
+          - CI-008
+      - id: CMN-PREFLIGHT-001
+        status: open
+        title: Stop a release before its first side effect
+        overview:
+          problem: >-
+            A release can fail after part of it is public. Two
+            causes are known before any work starts: the tag
+            differs from the package version, and a GitHub Release
+            for the tag already exists. Each caller writes its own
+            check, or has none.
+          goal: >-
+            A reusable job runs first in a release workflow and
+            stops on both causes.
+        description: >-
+          Proposal only. Not scheduled.
+        decision: >-
+          In the context of releases that start from a tag, facing
+          runs that fail after an image or a package is already
+          published, we decided on a reusable preflight job, to
+          achieve a failure before the first side effect, accepting
+          one more short job per release.
+        acceptance_criteria:
+          - The caller names the file and the key that hold the version, for example `pyproject.toml` or `package.json`
+          - The job fails when the tag and that version differ, and the message shows both values
+          - The job fails when a GitHub Release for the tag exists, unless the caller allows an update
+          - "The job needs only `contents: read`"
+          - A self-test covers a match, a mismatch, and an existing release
+        guardrail_refs:
+          - REL-VER-003
+          - REL-PUB-001
+          - CI-018
+      - id: CMN-RELCHECK-001
+        status: open
+        title: Verify the assets of a published release
+        overview:
+          problem: >-
+            A release can exist without its signatures. A tag run
+            that stops halfway leaves a release that looks complete
+            on the releases page. Nobody sees the gap until a
+            consumer verifies an asset.
+          goal: >-
+            A reusable job compares a published release with the
+            list of assets that the caller expects, and verifies
+            them.
+        description: >-
+          Proposal only. Not scheduled.
+        decision: >-
+          In the context of signed releases, facing a release without
+          its checksums or signatures, we decided on a reusable check
+          that downloads and verifies the published assets, to
+          achieve proof from the consumer side, accepting a download
+          of every asset after each release.
+        acceptance_criteria:
+          - The caller lists the expected assets
+          - The job fails when an asset, its checksum, or its signature bundle is missing
+          - The job verifies each checksum and each signature with the identity of the signing workflow
+          - An optional input checks that each image digest in the release notes resolves in the registry
+          - The job also runs on demand for an older tag
+        guardrail_refs:
+          - SC-SIGN-001
+          - SC-PROV-001
+          - REL-PUB-001
+      - id: CMN-REHEARSE-001
+        status: open
+        title: Rehearse a release without publishing
+        overview:
+          problem: >-
+            Release steps run for the first time on a real tag. A
+            mistake needs a new patch version, because a published
+            tag does not move. Several versions in a row can exist
+            only to repair the release workflow.
+          goal: >-
+            The reusable release workflows accept a rehearsal mode
+            that runs every step and publishes nothing.
+        description: >-
+          Proposal only. Not scheduled.
+        decision: >-
+          In the context of release workflows that only a tag starts,
+          facing patch versions that only repair the workflow, we
+          decided on a rehearsal input for the reusable release
+          workflows, to achieve a tested release path on a pull
+          request, accepting that signing uses a throwaway target in
+          this mode.
+        acceptance_criteria:
+          - The rehearsal builds, packs, makes checksums, and renders the release notes
+          - It creates no release, pushes no image to the release name, and writes no transparency-log entry for a release identity
+          - It uploads the result as a workflow artifact with a short retention
+          - The summary lists each step that the rehearsal cannot cover
+          - The job runs with read permissions only
+        guardrail_refs:
+          - REL-PUB-001
+          - CI-025
+          - CI-041
+      - id: CMN-ACTEST-001
+        status: open
+        title: Run a composite action against a mock server
+        overview:
+          problem: >-
+            A composite action often talks to a service: it asks
+            for a token, sends a file, and retries. A lint job and
+            unit tests do not show that the `action.yml` wiring
+            works. Retry paths are the least tested, and they fail
+            first in production.
+          goal: >-
+            A reusable workflow runs a composite action from the
+            checkout against a local mock server.
+        description: >-
+          Proposal only. Not scheduled.
+        decision: >-
+          In the context of repositories that publish composite
+          actions, facing wiring and retry defects that unit tests do
+          not reach, we decided on a reusable self-test that starts a
+          mock server and runs the action, to achieve an end-to-end
+          check without an external service, accepting that the
+          caller supplies the server script and the assertions.
+        acceptance_criteria:
+          - The caller supplies the action path, its inputs, the mock server command, and an assertion command
+          - The mock can drop the first response and can answer 429 with `Retry-After`
+          - A failure of the action does not hide the server log
+          - The job needs no secret and works for pull requests from forks
+        guardrail_refs:
+          - CI-018
+          - CI-034
+          - APP-PIPE-001
 
   - name: Documentation follow-up
     epics:
