@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.22.0] - 2026-12-21
+
+Image release: `ci-lint`, `ci-supply-chain`, and `ci-iac` are republished, and no scan needs an ignore entry. Two changes can report new findings to a caller: the newer tools on the runner, and `common-supply-chain`, which now scans `scripts/requirements.txt`.
+
 ### Changed
 
 - The three images build on Go 1.27.5 and the current DHI bases, which ship OpenSSL 3.5.10. The in-image OpenSSL upgrade is gone, and ci-iac scores 96.93% in dive, so its 94.5% floor and the DOCKER-PERF-001 deviation are gone too (CMN-DIVE-001, CMN-IACGO-001).

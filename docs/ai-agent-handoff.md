@@ -76,7 +76,7 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.18.0` index `sha256:87e470100b0c8c126237e00680c88499b0547627e15956754003fad1930948f9`. Actions amd64 `sha256:cf55e1446788acad73a3e84437ce7515594430820f31f598c6469e05de9590e6`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.18.0-debian` index `sha256:53b8e5d8bd4abca930e50de690151e6b9b8587cb389296ae7e6bf63192322fae`. Actions amd64 `sha256:48bdef07dabec0849b97d1c282832b9102ab197384f037c7dab1a43ec91b6be9`. |
 | `ghcr.io/pirlruc/ci-iac` | `6.18.0` index `sha256:342e7bd6e25debb1b0ce3044ba4d8875609130fbe1f4a952b5052fbc4cd72b86`. Actions amd64 `sha256:0b5cf3cf49b97adf8d7f2061d1096ef6398734db53823b994a7c53db33797ad2`. |
-| Release (reusables) | **v6.21.0**. Read the commit with `git rev-list -n1 v6.21.0`. |
+| Release (reusables) | **v6.22.0**. Read the commit with `git rev-list -n1 v6.22.0`. |
 | Release (images) | ci-lint **6.21.0**; ci-supply-chain and ci-iac **6.18.0**. All signed with cosign 3. |
 
 ## Local image sizes / posture (2026-08-12, `du -sxm /`)
