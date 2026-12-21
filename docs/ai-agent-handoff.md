@@ -113,7 +113,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Known pitfalls
 
-- **Commit of a called workflow:** `github.workflow_sha` is the caller. `job.workflow_sha` is the called file. actionlint 1.7.12 does not know that key, so the workflows read it from `toJSON(job)`.
+- **Commit of a called workflow:** `github.workflow_sha` is the caller. `job.workflow_sha` is the called file. actionlint 1.7.12 does not know that key, so the workflows read it from `toJSON(job)` into the step output `pin`. With `sha`, `head`, `commit`, or `ref` in the name, also in a `fromJSON` path, CodeQL reports an untrusted checkout. To see its findings before a push, unpack the `codeql-bundle-linux64` release of github/codeql-action into a cache folder, then run `codeql database create` with `--language=actions` and analyze with `actions-security-extended.qls` (about 15 seconds).
 - **Own action in a reusable:** actionlint rejects `$/path`, and zizmor rejects `./path`. Pin the action by commit. After a change to an action, commit it first and then move the pins in the workflows.
 - **Local jobs and a private image:** each local job has its own home, and the credential helper of Docker Desktop does not work there. Mark such a harness call `github_only`.
 - **Harness inputs:** give one call of each reusable a value with a slash. The 6.24.0 harness used plain words only and missed a wrong artifact name.

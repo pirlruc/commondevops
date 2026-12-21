@@ -146,24 +146,23 @@ jobs:
       # github.workflow_sha is the caller. The job context has the commit of this file.
       - name: Read the commit of this workflow (CI-034)
         id: self
-        if: inputs.release_artifact != ''
         env:
           JOB: ${{ toJSON(job) }}
         run: |
           set -euo pipefail
-          sha="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
-          if [[ ! "${sha}" =~ ^[0-9a-f]{40}$ ]]; then
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::GitHub did not name the commit of this workflow"
             exit 1
           fi
-          echo "sha=${sha}" >> "${GITHUB_OUTPUT}"
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
 
       - name: Checkout the scripts of this workflow
         if: inputs.release_artifact != ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pirlruc/commondevops
-          ref: ${{ steps.self.outputs.sha }}
+          ref: ${{ steps.self.outputs.pin }}
           persist-credentials: false
           path: _commondevops
           sparse-checkout: |

@@ -43,3 +43,10 @@ jobs:
       repo_token: ${{ secrets.SCORECARD_TOKEN }}
       guardrails_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
       checkout_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
+
+  # One issue for each deviation that is close to its review date (CMN-REVIEWDUE-001).
+  deviations:
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/common-deviation-reminder.yml

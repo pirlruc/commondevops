@@ -53,6 +53,11 @@ on:
         required: false
         type: string
         default: ""
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
       runs_on:
         description: >-
           JSON value for runs-on. The default is the GitHub-hosted
@@ -61,16 +66,70 @@ on:
         required: false
         type: string
         default: '"ubuntu-24.04"'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag that the release will have. It must have the right form and must not exist yet. Empty skips the check.
+        type: string
+        default: ""
+      attach_sbom:
+        description: Attach SBOM artifacts from a prior common-supply-chain run if present
+        type: boolean
+        default: false
+      static_files:
+        description: >-
+          Newline-separated paths of tracked files to publish from the tag,
+          such as an OpenAPI document. Each one also gets a .sha256 asset.
+        type: string
+        default: ""
+      generate_sbom:
+        description: >-
+          Create sbom-cdx.json and sbom-spdx.json from the tag with syft, which
+          reads .syft.yaml. Cannot be combined with attach_sbom.
+        type: boolean
+        default: false
+      sbom_artifact:
+        description: Artifact name containing SBOM files when attach_sbom is true
+        type: string
+        default: common-supply-chain-results
+      release_artifact:
+        description: >-
+          Name of an artifact uploaded earlier in this workflow run. Empty
+          skips the download. Each attached file also gets a .sha256 asset.
+        type: string
+        default: ""
+      release_files:
+        description: >-
+          Newline-separated paths or basenames inside release_artifact.
+          Empty attaches every file. A name that is missing fails the job.
+          Existing .sha256 files in the artifact are ignored; checksums are
+          regenerated.
+        type: string
+        default: ""
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        type: string
+        default: '"ubuntu-24.04"'
 
 permissions: {}
 
 concurrency:
-  group: call-release-rehearsal-${{ github.workflow }}-${{ github.ref }}-${{ inputs.release_artifact }}
+  group: >-
+    ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Release Rehearsal (reusable)'
+        && format('dispatch-{0}-{1}', github.workflow, github.ref)
+        || format('call-release-rehearsal-{0}-{1}-{2}-{3}', github.workflow, github.ref, inputs.release_artifact, inputs.concurrency_suffix) }}
   cancel-in-progress: true
 
 jobs:
   rehearse:
-    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -113,18 +172,18 @@ jobs:
           JOB: ${{ toJSON(job) }}
         run: |
           set -euo pipefail
-          sha="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
-          if [[ ! "${sha}" =~ ^[0-9a-f]{40}$ ]]; then
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::GitHub did not name the commit of this workflow"
             exit 1
           fi
-          echo "sha=${sha}" >> "${GITHUB_OUTPUT}"
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
 
       - name: Checkout the scripts of this workflow
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pirlruc/commondevops
-          ref: ${{ steps.self.outputs.sha }}
+          ref: ${{ steps.self.outputs.pin }}
           persist-credentials: false
           path: _commondevops
           sparse-checkout: |
@@ -212,10 +271,22 @@ jobs:
             echo "- the notes that GitHub generates, the release itself, and the workflows that start on it"
           } | tee release-notes.md >> "${GITHUB_STEP_SUMMARY}"
 
+      # An artifact name cannot hold a slash, and a caller can pass a path (CI-058).
+      - name: Name the results
+        id: names
+        env:
+          SUFFIX: ${{ inputs.concurrency_suffix }}
+          RELEASE_ARTIFACT: ${{ inputs.release_artifact }}
+        run: |
+          set -euo pipefail
+          suffix="$(printf '%s' "${SUFFIX}" | tr -c 'A-Za-z0-9._-' '-')"
+          name="release-rehearsal${RELEASE_ARTIFACT:+-${RELEASE_ARTIFACT}}${suffix:+-${suffix}}"
+          echo "artifact=${name}" >> "${GITHUB_OUTPUT}"
+
       - name: Keep the result
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-rehearsal${{ inputs.release_artifact && format('-{0}', inputs.release_artifact) || '' }}
+          name: ${{ steps.names.outputs.artifact }}
           path: |
             release-out/
             sbom-attach/

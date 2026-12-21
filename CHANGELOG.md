@@ -26,6 +26,7 @@ Workflow release: no image is republished.
 ### Changed
 
 - Every containerdevops caller pins 6.21.0. The `ci-lint` caller passes `dockle_accept_files: settings.py`, because containerdevops no longer exempts an image by default.
+- The weekly security run keeps one issue open for each deviation that is close to its review date.
 - The posture scans use the statements of the image vendor (`vendor_vex`), and list each finding that they hide.
 - `common-release` and `common-release-sign` select the files and write the checksums with one script. The script comes from the commit of the called workflow.
 - `scripts_ref` of `common-release-sign` is deprecated and ignored.

@@ -672,6 +672,7 @@ scripts come from the commit of the called workflow, so there is no
 | `run_workflow_policy` | `true` | Fail on a concurrency group or a top-level permission that breaks the policy (CI-025, CI-058) |
 | `run_workflow_jobs` | `true` | Fail on a job skipped through its `needs`, a branch as the ref of a privileged job, or a shared result name (CI-034, CI-058, CI-071) |
 | `run_schedule_liveness` | `true` | Warn when a schedule has not run for two periods plus 24 hours (CI-072) |
+| `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
 
 ```yaml
   policy:
@@ -751,7 +752,8 @@ makes and drops, so the public transparency log gets no entry.
 
 It takes `static_files`, `generate_sbom`, `attach_sbom`, `sbom_artifact`,
 `release_artifact`, `release_files`, and `runs_on` as `common-release-sign.yml`
-does. `tag` is the planned tag: it fails on a wrong form or an existing tag. The
+does. `concurrency_suffix` separates two calls in one workflow, and is part of the
+artifact name. `tag` is the planned tag: it fails on a wrong form or an existing tag. The
 files and the summary are kept for one day as the artifact `release-rehearsal`.
 The summary names what only a real release can do: the keyless signature, the
 provenance attestation, the generated notes, and the release itself.

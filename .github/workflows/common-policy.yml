@@ -27,6 +27,11 @@ on:
         required: false
         type: boolean
         default: true
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
       runs_on:
         description: >-
           JSON value for runs-on. The default is the GitHub-hosted
@@ -39,18 +44,50 @@ on:
       guardrails_token:
         description: Reads the private guardrails submodule for run_ignore_horizon
         required: false
+  workflow_dispatch:
+    inputs:
+      run_ignore_horizon:
+        description: Fail when a scanner ignore is past vuln_ignore_max_days (DOCKER-SEC-001). Needs the guardrails submodule and guardrails_token.
+        type: boolean
+        default: true
+      run_workflow_policy:
+        description: Fail on a concurrency group or a top-level permission that breaks the policy (CI-025, CI-058)
+        type: boolean
+        default: true
+      run_workflow_jobs:
+        description: Fail on a job skipped through its needs, a branch as the ref of a privileged job, or a shared result name (CI-034, CI-058, CI-071)
+        type: boolean
+        default: true
+      run_schedule_liveness:
+        description: Warn when a schedule has not run for two periods plus 24 hours (CI-072)
+        type: boolean
+        default: true
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        type: string
+        default: '"ubuntu-24.04"'
 
 permissions: {}
 
 concurrency:
-  group: call-policy-${{ github.workflow }}-${{ github.ref }}
+  group: >-
+    ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Policy (reusable)'
+        && format('dispatch-{0}-{1}', github.workflow, github.ref)
+        || format('call-policy-{0}-{1}-{2}', github.workflow, github.ref, inputs.concurrency_suffix) }}
   cancel-in-progress: true
 
 jobs:
   policy:
     # The guardrails token is not a Dependabot secret (CI-024).
     if: github.event.pull_request.user.login != 'dependabot[bot]'
-    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -67,18 +104,18 @@ jobs:
           JOB: ${{ toJSON(job) }}
         run: |
           set -euo pipefail
-          sha="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
-          if [[ ! "${sha}" =~ ^[0-9a-f]{40}$ ]]; then
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::GitHub did not name the commit of this workflow"
             exit 1
           fi
-          echo "sha=${sha}" >> "${GITHUB_OUTPUT}"
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
 
       - name: Checkout the scripts of this workflow
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pirlruc/commondevops
-          ref: ${{ steps.self.outputs.sha }}
+          ref: ${{ steps.self.outputs.pin }}
           persist-credentials: false
           path: _commondevops
           sparse-checkout: |

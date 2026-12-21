@@ -73,7 +73,7 @@ def test_the_scripts_come_from_the_commit_of_the_workflow(work: Path, flow: str,
     output = work / "output"
     output.write_text("")
     result, _ = run(work, step(flow, name, "Read the commit of this workflow"), JOB=job, GITHUB_OUTPUT=str(output))
-    assert (result, output.read_text()) == (code, "" if code else f"sha={'a' * 40}\n")
+    assert (result, output.read_text()) == (code, "" if code else f"pin={'a' * 40}\n")
 
 
 @pytest.mark.parametrize(("attest", "calls"), [("true", 1), ("false", 0)])

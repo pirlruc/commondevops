@@ -148,14 +148,14 @@ cases:
     pass: {results: '{"a": {"result": "success"}}', concurrency_suffix: pass}
     fail: {results: '{"a": {"result": "failure"}}', concurrency_suffix: fail}
   common-policy:
-    pass: {run_ignore_horizon: false}
-    fail: {}
+    pass: {run_ignore_horizon: false, concurrency_suffix: pass}
+    fail: {concurrency_suffix: fail}
   common-version-preflight:
     pass: {sources: "version/package.json#version\nversion/pyproject.toml#project.version"}
     fail: {sources: "version/package.json#version\nversion/old.json#version"}
   common-release-rehearsal:
-    pass: {tag: v99.0.0, static_files: README.md, generate_sbom: true}
-    fail: {static_files: missing.txt}
+    pass: {tag: v99.0.0, static_files: README.md, generate_sbom: true, concurrency_suffix: ./pass}
+    fail: {static_files: missing.txt, concurrency_suffix: ./fail}
   common-release-verify:
     pass: {tag: 6.19.0, check_images: true}
     github_only: [pass]  # The image is private, and a local job has no registry login.
