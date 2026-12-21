@@ -5,7 +5,6 @@ from __future__ import annotations
 import http.client
 import json
 import threading
-import time
 from pathlib import Path
 
 import mock_api
@@ -26,16 +25,12 @@ PLAN = {
 }
 
 
-def start(tmp_path: Path) -> tuple[Path, int]:
-    """Run the server the way the action does."""
-    (tmp_path / "plan.json").write_text(json.dumps(PLAN))
-    paths = ["--plan", str(tmp_path / "plan.json"), "--log", str(tmp_path / "log"), "--url-file", str(tmp_path / "url")]
-    threading.Thread(target=mock_api.main, args=(["serve", *paths],), daemon=True).start()
-    for _ in range(100):
-        if (tmp_path / "url").exists() and (tmp_path / "url").read_text().endswith("\n"):
-            break
-        time.sleep(0.02)
-    return tmp_path, int((tmp_path / "url").read_text().strip().rsplit(":", 1)[1])
+def start(folder: Path) -> tuple[Path, int]:
+    """Start the server and return the folder and the port, which is open at once."""
+    (folder / "plan.json").write_text(json.dumps(PLAN))
+    server = mock_api.Server(0, mock_api.read_plan(folder / "plan.json"), folder / "log")
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return folder, server.server_port
 
 
 def ask(port: int, method: str, path: str, body: str | None = None) -> tuple[int, str]:

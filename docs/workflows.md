@@ -821,7 +821,7 @@ The stack has to run on the runner, because the outsider also calls `DELETE`.
 |-------|---------|-------|
 | `spec` | required | Path of the OpenAPI document. The start command may write it. |
 | `start_command` | required | Command that starts the stack, waits until it is ready, and writes the seed file |
-| `base_url` | required | URL of the stack on this runner, such as http://127.0.0.1:8080 |
+| `base_url` | required | URL of the stack on this runner, such as `http://127.0.0.1:8080` |
 | `seeds` | required | Path of the JSON seed file with the headers of the outsider and of the member, and the identifiers for the path parameters |
 | `open_routes` | `""` | Routes that an outsider may read, one 'METHOD /path: reason' per line. A route without a tenant belongs here too. |
 | `timeout_minutes` | `20` | Time limit of the job |

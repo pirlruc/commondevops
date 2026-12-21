@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import gzip
+from collections.abc import Callable
 from pathlib import Path
 
 import check_secret_leak as leak
@@ -43,7 +44,9 @@ def test_a_clean_source_passes_and_reports_its_size(work: Path, capsys: pytest.C
         ("plain", gzip.compress),
     ],
 )
-def test_each_form_is_found(work: Path, capsys: pytest.CaptureFixture[str], shift: int, form: str, encode) -> None:  # type: ignore[no-untyped-def]
+def test_each_form_is_found(
+    work: Path, capsys: pytest.CaptureFixture[str], shift: int, form: str, encode: Callable[[bytes], bytes]
+) -> None:
     """Base64 looks different at each of its three positions."""
     (work / "logs" / "deep").mkdir(parents=True)
     (work / "logs" / "deep" / "app.log").write_bytes(encode(b"x" * shift + VALUE.encode() + b" secret-context"))

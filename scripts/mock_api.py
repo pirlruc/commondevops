@@ -28,6 +28,7 @@ from typing import Any
 
 # A client may round the wait down to whole seconds and clocks differ a little.
 TOLERANCE = 0.05
+clock = time.monotonic
 
 
 def _usable(responses: list[dict[str, Any]]) -> bool:
@@ -73,7 +74,7 @@ class Server(ThreadingHTTPServer):
         with self.lock:
             index = self.calls.get(name, 0)
             self.calls[name] = index + 1
-            entry = {"at": time.monotonic(), "route": name, "call": index + 1, "body": body.decode(errors="replace")}
+            entry = {"at": clock(), "route": name, "call": index + 1, "body": body.decode(errors="replace")}
             with self.log.open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps(entry) + "\n")
         responses = self.plan.get(name, [{"status": 404}])
