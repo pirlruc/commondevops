@@ -1029,7 +1029,7 @@ permissions).
 | `check_ignore_horizon` | `false` | Fail when a scanner ignore is past `vuln_ignore_max_days` (DOCKER-SEC-001); needs `guardrails_token` |
 | `check_schedule_liveness` | `false` | Warn when a scheduled workflow has not run for two periods plus 24 hours (advisory, CI-063). Requires `actions: read` on the caller job |
 | `check_workflow_policy` | `false` | Fail on reusable concurrency-group (CI-058) or top-level permissions (CI-025) policy violations. A reusable with a target input names an input in its group, and a dispatch branch compares `github.workflow` with its own name. Requires `contents: read` on the caller job |
-| `check_workflow_jobs` | `false` | Fail when a job depends on a skippable job without a status function and the named results (CI-071), when an optional ref input has no `github.sha` fallback, when a job with a write scope accepts a branch as its ref input (CI-034), or when a call of `common-required-jobs` does not need every other job of its workflow (CI-044) |
+| `check_workflow_jobs` | `false` | Fail when a job depends on a skippable job without a status function and the named results (CI-071), when an optional ref input has no `github.sha` fallback, when a job with a write scope accepts a branch as its ref input (CI-034), or when the job `required` calls `common-required-jobs` and does not need every other job of its workflow (CI-044). A job that only a schedule starts can be left out |
 | `pinned_link_lint` | `false` | Run the link linter of the pinned commondevops revision (see `common-doc-verify.yml`) |
 | `ruff_paths` | `""` | Paths for the doc-verify ruff check |
 | `yaml_files` | `""` | YAML files for the doc-verify parser |

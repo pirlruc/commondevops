@@ -113,7 +113,8 @@ files:
         do_DELETE = do_GET
     http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), Api).serve_forever()
   tenant/start.sh: |
-    nohup python3 tenant/server.py "$1" "$2" > /dev/null 2>&1 < /dev/null &
+    ! curl -s -o /dev/null "http://127.0.0.1:$1" || { echo "port $1 is in use" >&2; exit 1; }
+    nohup timeout 120 python3 tenant/server.py "$1" "$2" > /dev/null 2>&1 < /dev/null &
     for _ in $(seq 50); do curl -s -o /dev/null "http://127.0.0.1:$1" && exit 0; sleep 0.1; done
     exit 1
   tenant/openapi.yaml: |
@@ -189,8 +190,8 @@ cases:
     pass: {generator_command: bash client/generate.sh, client_path: client/out, concurrency_suffix: pass}
     fail: {generator_command: bash client/generate.sh, client_path: client/old, concurrency_suffix: fail}
   common-tenant-outsider:
-    pass: &tenant {spec: tenant/openapi.yaml, seeds: tenant/seeds.json, base_url: "http://127.0.0.1:18471", start_command: bash tenant/start.sh 18471 closed, concurrency_suffix: pass}
-    fail: {<<: *tenant, base_url: "http://127.0.0.1:18472", start_command: bash tenant/start.sh 18472 open, concurrency_suffix: fail}
+    pass: &tenant {spec: tenant/openapi.yaml, seeds: tenant/seeds.json, base_url: "http://127.0.0.1:18473", start_command: bash tenant/start.sh 18473 closed, concurrency_suffix: pass}
+    fail: {<<: *tenant, base_url: "http://127.0.0.1:18474", start_command: bash tenant/start.sh 18474 open, concurrency_suffix: fail}
   common-hermetic-tests:
     pass: &hermetic {image: "docker.io/library/python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534", setup_command: apt-get -qq update && apt-get -qqy install faketime, test_command: python -c "import datetime; print(datetime.date.today())", concurrency_suffix: pass}
     fail: {<<: *hermetic, test_command: python -c "import datetime; assert datetime.date.today().year < 2028", shift_days: 1500, concurrency_suffix: fail}

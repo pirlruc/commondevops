@@ -48,7 +48,13 @@ def test_other_checkouts_are_ignored() -> None:
 
 def test_the_required_job_needs_every_other_job() -> None:
     """A test job that fails skips the build after it, and skipped passes."""
-    jobs: dict[str, Any] = {"test": {}, "build": {"needs": "test"}, "all": {"needs": "build", "uses": "o/r/common-required-jobs.yml@v1"}}
-    assert cwj.required_job_errors(jobs) == ["all: does not need test, so a failure there does not count (CI-044)"]
-    jobs["all"]["needs"] = ["build", "test"]
+    jobs: dict[str, Any] = {"test": {}, "build": {"needs": "test"}, "required": {"needs": "build", "uses": "o/r/common-required-jobs.yml@v1"}}
+    assert cwj.required_job_errors(jobs) == ["required: does not need test, so a failure there does not count (CI-044)"]
+    jobs["required"]["needs"] = ["build", "test"]
+    assert cwj.required_job_errors(jobs) == []
+    jobs["nightly"] = {"if": "github.event_name == 'schedule'"}
+    assert cwj.required_job_errors(jobs) == []
+    jobs["nightly"] = {"if": "github.event_name == 'schedule' || inputs.all"}
+    assert len(cwj.required_job_errors(jobs)) == 1
+    del jobs["required"]
     assert cwj.required_job_errors(jobs) == []

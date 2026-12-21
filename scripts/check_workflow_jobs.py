@@ -20,6 +20,7 @@ from workflow_result_names import result_name_errors
 from workflow_skip_needs import skip_needs_errors
 
 _INPUT = re.compile(r"\binputs\.([A-Za-z0-9_-]+)")
+_SCHEDULED = re.compile(r"(\$\{\{\s*)?github\.event_name == 'schedule'(\s*\}\})?")
 _IMMUTABLE = re.compile(r"refs/tags/|\[0-9a-f\]\{40\}")
 
 
@@ -112,23 +113,28 @@ def ref_input_errors(workflow: dict[str, Any]) -> list[str]:
 
 
 def required_job_errors(jobs: dict[str, Any]) -> list[str]:
-    """Return the jobs that a call of ``common-required-jobs`` does not need.
+    """Return the jobs that the job ``required`` does not need.
 
     The list has to be direct. When a needed job depends on a failed one, it is
-    skipped, and the call accepts that.
+    skipped, and ``common-required-jobs`` accepts that. A job that only a schedule
+    starts never runs on a pull request, so it can be left out.
 
     Args:
         jobs: The ``jobs`` of one workflow.
     """
-    problems: list[str] = []
-    for name, job in jobs.items():
-        if "/common-required-jobs.yml" not in str(job.get("uses", "")):
-            continue
-        needs = job.get("needs") or []
-        listed = {needs} if isinstance(needs, str) else set(needs)
-        if missing := sorted(set(jobs) - listed - {name}):
-            problems.append(f"{name}: does not need {', '.join(missing)}, so a failure there does not count (CI-044)")
-    return problems
+    job = jobs.get("required") or {}
+    if "/common-required-jobs.yml" not in str(job.get("uses", "")):
+        return []
+    needs = job.get("needs") or []
+    listed = {"required", *([needs] if isinstance(needs, str) else needs)}
+    missing = [name for name, other in jobs.items() if name not in listed and not _only_scheduled(other)]
+    text = "required: does not need {}, so a failure there does not count (CI-044)"
+    return [text.format(", ".join(sorted(missing)))] if missing else []
+
+
+def _only_scheduled(job: dict[str, Any]) -> bool:
+    """Return whether the condition of a job is the schedule event and nothing else."""
+    return bool(_SCHEDULED.fullmatch(str(job.get("if", "")).strip()))
 
 
 def _triggers(workflow: dict[Any, Any]) -> dict[str, Any]:

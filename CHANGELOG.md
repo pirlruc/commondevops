@@ -12,7 +12,7 @@ Workflow release: no image is republished.
 ### Stricter gates
 
 - `common-tenant-outsider`: a path item that is a `$ref` fails, because its routes were skipped. A POST, PUT, PATCH, or DELETE fails when no GET proves its identifiers to the member, because a made-up identifier also answers 404. Name a route without such a GET in the new input `unproven_routes` (CMN-TENANT-002).
-- `ops-repo-ci` with `check_workflow_jobs`: a call of `common-required-jobs` has to need every other job of its workflow (CI-044, CMN-REQUIRED-001).
+- `ops-repo-ci` with `check_workflow_jobs`, and `common-policy`: a job `required` that calls `common-required-jobs` has to need every other job of its workflow, except one that only a schedule starts (CI-044, CMN-REQUIRED-001).
 - `devops-security-orchestrator`: an entry with `release_image` scans `latest` when a scheduled build moved it after the newest release (CI-029, CMN-RESCANREF-002).
 - shfmt 3.15.0 and lychee 0.24.2 on the runner. The new shfmt can report a script that 3.11.0 accepted (CMN-TOOLPIN-002).
 
