@@ -1801,7 +1801,7 @@ milestones:
           - SC-PROV-001
           - SC-SBOM-001
       - id: CMN-CANARY-001
-        status: open
+        status: done
         title: Add a scheduled live-contract canary workflow
         overview:
           problem: >-
@@ -1830,7 +1830,7 @@ milestones:
           - CI-034
           - CI-008
       - id: CMN-MIGRATE-001
-        status: open
+        status: done
         title: Add a database migration round-trip workflow
         overview:
           problem: >-
@@ -1890,7 +1890,7 @@ milestones:
           - CI-034
           - CI-008
       - id: CMN-LEAK-001
-        status: open
+        status: done
         title: Add a check that marked personal data never reaches the server
         overview:
           problem: >-
@@ -2013,7 +2013,7 @@ milestones:
           - CI-025
           - CI-041
       - id: CMN-ACTEST-001
-        status: open
+        status: done
         title: Run a composite action against a mock server
         overview:
           problem: >-
@@ -2023,19 +2023,19 @@ milestones:
             works. Retry paths are the least tested, and they fail
             first in production.
           goal: >-
-            A reusable workflow runs a composite action from the
-            checkout against a local mock server.
-        description: >-
-          Proposal only. Not scheduled.
+            A composite action starts a local mock server, and checks
+            afterwards that the action under test retried.
         decision: >-
           In the context of repositories that publish composite
           actions, facing wiring and retry defects that unit tests do
-          not reach, we decided on a reusable self-test that starts a
-          mock server and runs the action, to achieve an end-to-end
-          check without an external service, accepting that the
-          caller supplies the server script and the assertions.
+          not reach, we decided on a `mock-api` action that starts a
+          planned server and verifies its requests, to achieve an
+          end-to-end check without an external service, accepting that
+          the caller writes the job, because a reusable workflow cannot
+          take the action to run as an input.
         acceptance_criteria:
-          - The caller supplies the action path, its inputs, the mock server command, and an assertion command
+          - The caller supplies a JSON plan with the responses of each route
+          - The check fails when the client stops early, or comes back before `Retry-After`
           - The mock can drop the first response and can answer 429 with `Retry-After`
           - A failure of the action does not hide the server log
           - The job needs no secret and works for pull requests from forks
@@ -3942,7 +3942,7 @@ milestones:
         guardrail_refs:
         - CI-034
     - id: CMN-CLIENT-001
-      status: open
+      status: done
       title: Diff a regenerated OpenAPI client
       decision: >-
         In the context of a generated API client, facing a hand-written
@@ -3965,7 +3965,7 @@ milestones:
       - CI-008
       tasks:
       - id: CMN-CLIENT-001-T1
-        status: open
+        status: done
         title: Add the generated-client drift workflow
         instructions:
           files:
@@ -4074,7 +4074,7 @@ milestones:
         - CI-034
         - CI-058
     - id: CMN-CFG-001
-      status: open
+      status: done
       title: Add reusable structured-config lint workflow (common-config-lint.yml)
       decision: >-
         In the context of polyglot and infrastructure repositories that ship
@@ -4091,11 +4091,11 @@ milestones:
           unvalidated until runtime.
         goal: >-
           Provide an opt-in reusable workflow_call workflow that runs
-          yamllint, jq/JSON Schema validation, taplo TOML checks, and
-          optional reverse-proxy/systemd syntax validation with configurable
-          paths and blocking mode.
+          YAML, JSON, TOML, and JSON Schema checks with hash-locked Python
+          tools, and the syntax checks of nginx, Caddy, and systemd.
+          common-infra-lint keeps the style check of yamllint.
       acceptance_criteria:
-      - Reusable workflow accepts paths, tool toggles, concurrency_suffix, scripts_ref, and blocking inputs
+      - Reusable workflow accepts paths for each kind of file, concurrency_suffix, and blocking inputs
       - Validates YAML, JSON, and TOML files using digest-pinned tooling
       - Documented in docs/workflows.md with caller examples
       guardrail_refs:
@@ -4104,7 +4104,7 @@ milestones:
       - CI-058
       tasks:
       - id: CMN-CFG-001-T1
-        status: open
+        status: done
         title: Author common-config-lint.yml and document caller inputs
         instructions:
           files:
@@ -4116,7 +4116,7 @@ milestones:
         - CI-018
         - CI-034
     - id: CMN-PYTEST-001
-      status: open
+      status: done
       title: Add reusable lightweight Python helper-script test workflow (common-python-scripts-test.yml)
       decision: >-
         In the context of non-Python and infrastructure repositories that
@@ -4147,7 +4147,7 @@ milestones:
       - CI-058
       tasks:
       - id: CMN-PYTEST-001-T1
-        status: open
+        status: done
         title: Author common-python-scripts-test.yml and document caller inputs
         instructions:
           files:
@@ -4254,7 +4254,7 @@ milestones:
         - CI-022
         - CI-035
     - id: CMN-HERMETIC-001
-      status: open
+      status: done
       title: Run a test command without network and with a moved clock
       decision: >-
         In the context of test suites that pass only online or only today,
@@ -4280,11 +4280,11 @@ milestones:
       - CI-018
       tasks:
       - id: CMN-HERMETIC-001-T1
-        status: open
+        status: done
         title: Add the hermetic test workflow
         instructions:
           files:
-          - .github/workflows/common-hermetic-test.yml
+          - .github/workflows/common-hermetic-tests.yml
           - docs/workflows.md
         verification:
         - sh scripts/check-ci-local.sh
@@ -4292,7 +4292,7 @@ milestones:
         - CI-035
         - CI-018
     - id: CMN-TENANT-001
-      status: open
+      status: done
       title: Test every route of an API as an outsider
       decision: >-
         In the context of APIs that hold data for more than one tenant, facing
@@ -4319,7 +4319,7 @@ milestones:
       - CI-035
       tasks:
       - id: CMN-TENANT-001-T1
-        status: open
+        status: done
         title: Add the outsider test workflow
         instructions:
           files:
@@ -4332,7 +4332,7 @@ milestones:
         - APP-HTTP-001
         - CI-035
     - id: CMN-CONTRACT-001
-      status: open
+      status: done
       title: Verify the contract lock of a client repository
       decision: >-
         In the context of a client that pins the contract of a service, facing
@@ -4357,11 +4357,11 @@ milestones:
       - CI-034
       tasks:
       - id: CMN-CONTRACT-001-T1
-        status: open
+        status: done
         title: Add the contract lock workflow
         instructions:
           files:
-          - .github/workflows/common-contract-lock.yml
+          - .github/workflows/common-client-contract.yml
           - docs/workflows.md
         verification:
         - sh scripts/check-ci-local.sh

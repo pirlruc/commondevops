@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.26.0] - 2026-12-21
+
+Workflow release: no image is republished. No existing gate changes.
+
+### Added
+
+- `common-client-contract`: the contract lock is current, and the committed client is the generated one (CMN-CONTRACT-001, CMN-CLIENT-001).
+- `common-tenant-outsider`: every documented route answers a user of another tenant with 403 or 404 (CMN-TENANT-001).
+- `common-hermetic-tests`: tests run without a network, and again with a moved clock (CMN-HERMETIC-001).
+- `common-secret-leak`: marked values of a test are not in the database dump, the container logs, or the mail (CMN-LEAK-001).
+- `common-migration`: a database with rows upgrades from the last release, and the new migrations replay down and up (CMN-MIGRATE-001).
+- `common-canary`: counts of a live service stay above a floor, on a schedule (CMN-CANARY-001).
+- `common-python-scripts-test`: tests, coverage, and ruff for a few Python helper scripts (CMN-PYTEST-001).
+- `common-config-lint`: YAML, JSON, TOML, JSON Schema, nginx, Caddy, and systemd files (CMN-CFG-001).
+- `.github/actions/mock-api`: a server that drops connections and answers 429, for the retry path of an action or a client (CMN-ACTEST-001).
+
 ## [6.25.0] - 2026-12-21
 
 Workflow release: no image is republished.

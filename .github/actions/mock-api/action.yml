@@ -1,0 +1,72 @@
+name: Mock API
+description: >-
+  Start a local HTTP server that drops connections and answers 429 as planned, and
+  check afterwards that the client under test retried (APP-PIPE-001). Use it twice:
+  first with mode start, and at the end with mode verify and if always().
+
+inputs:
+  mode:
+    description: start or verify
+    required: true
+  plan:
+    description: Path of the JSON plan with the responses of each route
+    required: true
+
+outputs:
+  url:
+    description: Base URL of the server, after mode start
+    value: ${{ steps.start.outputs.url }}
+  log:
+    description: File with one JSON line per request
+    value: ${{ steps.start.outputs.log }}
+
+runs:
+  using: composite
+  steps:
+    - name: Start the server
+      id: start
+      if: inputs.mode == 'start'
+      shell: bash
+      env:
+        PLAN: ${{ inputs.plan }}
+        SCRIPT: ${{ github.action_path }}/../../../scripts/mock_api.py
+      run: |
+        set -euo pipefail
+        folder="${RUNNER_TEMP}/mock-api"
+        rm -rf "${folder}"
+        mkdir -p "${folder}"
+        nohup python3 "${SCRIPT}" serve --plan "${PLAN}" --log "${folder}/log" \
+          --url-file "${folder}/url" > "${folder}/output" 2>&1 < /dev/null &
+        echo "$!" > "${folder}/pid"
+        for _ in $(seq 50); do
+          [[ -s "${folder}/url" ]] && break
+          sleep 0.1
+        done
+        if [[ ! -s "${folder}/url" ]]; then
+          cat "${folder}/output"
+          echo "::error::the mock server did not start"
+          exit 1
+        fi
+        echo "url=$(cat "${folder}/url")" >> "${GITHUB_OUTPUT}"
+        echo "log=${folder}/log" >> "${GITHUB_OUTPUT}"
+
+    - name: Check the requests
+      if: inputs.mode == 'verify'
+      shell: bash
+      env:
+        PLAN: ${{ inputs.plan }}
+        SCRIPT: ${{ github.action_path }}/../../../scripts/mock_api.py
+      run: |
+        set -euo pipefail
+        folder="${RUNNER_TEMP}/mock-api"
+        [[ ! -f "${folder}/pid" ]] || kill "$(cat "${folder}/pid")" 2>/dev/null || true
+        echo "--- requests"
+        cat "${folder}/log" 2>/dev/null || echo "none"
+        python3 "${SCRIPT}" verify --plan "${PLAN}" --log "${folder}/log"
+
+    - name: Reject another mode
+      if: inputs.mode != 'start' && inputs.mode != 'verify'
+      shell: bash
+      run: |
+        echo "::error::mode is start or verify"
+        exit 1

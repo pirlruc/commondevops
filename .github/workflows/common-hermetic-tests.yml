@@ -1,0 +1,148 @@
+name: Common Hermetic Tests (reusable)
+
+# Runs a test command in a container without a network, and again with a moved clock
+# (APP-TEST-001, APP-TEST-002). Callers grant contents: read.
+
+on:
+  workflow_call:
+    inputs:
+      image:
+        description: Image with a digest that runs the tests
+        required: true
+        type: string
+      test_command:
+        description: Command that runs the tests. It has to work without a network.
+        required: true
+        type: string
+      setup_command:
+        description: >-
+          Command that runs online first, in the same container. It installs the
+          dependencies, and libfaketime when the image does not have it.
+        required: false
+        type: string
+        default: ""
+      clock_probe:
+        description: >-
+          Command that prints the seconds since 1970 as the program under test sees
+          them. The job fails when that clock does not move.
+        required: false
+        type: string
+        default: date +%s
+      shift_days:
+        description: Days that the second run moves the clock. 0 skips the second run.
+        required: false
+        type: number
+        default: 400
+      timeout_minutes:
+        description: Time limit of the job
+        required: false
+        type: number
+        default: 30
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Image with a digest that runs the tests
+        required: true
+        type: string
+      test_command:
+        description: Command that runs the tests. It has to work without a network.
+        required: true
+        type: string
+      setup_command:
+        description: >-
+          Command that runs online first, in the same container. It installs the
+          dependencies, and libfaketime when the image does not have it.
+        type: string
+        default: ""
+      clock_probe:
+        description: >-
+          Command that prints the seconds since 1970 as the program under test sees
+          them. The job fails when that clock does not move.
+        type: string
+        default: date +%s
+      shift_days:
+        description: Days that the second run moves the clock. 0 skips the second run.
+        type: number
+        default: 400
+      timeout_minutes:
+        description: Time limit of the job
+        type: number
+        default: 30
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+concurrency:
+  group: >-
+    ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Hermetic Tests (reusable)'
+        && format('dispatch-{0}-{1}', github.workflow, github.ref)
+        || format('call-hermetic-tests-{0}-{1}-{2}', github.workflow, github.ref, inputs.concurrency_suffix) }}
+  cancel-in-progress: true
+
+jobs:
+  hermetic:
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
+    timeout-minutes: ${{ inputs.timeout_minutes }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # github.workflow_sha is the caller. The job context has the commit of this file.
+      - name: Read the commit of this workflow (CI-034)
+        id: self
+        env:
+          JOB: ${{ toJSON(job) }}
+        run: |
+          set -euo pipefail
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not name the commit of this workflow"
+            exit 1
+          fi
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout the scripts of this workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ steps.self.outputs.pin }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/run-hermetic.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Test without a network, then with a moved clock
+        env:
+          IMAGE: ${{ inputs.image }}
+          SETUP_COMMAND: ${{ inputs.setup_command }}
+          TEST_COMMAND: ${{ inputs.test_command }}
+          CLOCK_PROBE: ${{ inputs.clock_probe }}
+          SHIFT_DAYS: ${{ inputs.shift_days }}
+        run: bash _commondevops/scripts/run-hermetic.sh

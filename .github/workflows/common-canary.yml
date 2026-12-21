@@ -1,0 +1,152 @@
+name: Common Canary (reusable)
+
+# Runs a command against a live service and compares its counts with a floor. An empty
+# answer is not an error for a client, so a floor makes it visible. Call it from a
+# schedule: it can fail for reasons outside the repository. Callers grant contents:
+# read.
+
+on:
+  workflow_call:
+    inputs:
+      command:
+        description: Command that asks the live service and writes the counts file
+        required: true
+        type: string
+      counts:
+        description: >-
+          JSON file with one entry per target: a count and a floor, or a count and
+          expect_empty
+        required: false
+        type: string
+        default: canary.json
+      requests_per_minute:
+        description: >-
+          Passed to the command as CANARY_REQUESTS_PER_MINUTE. The command has to
+          keep it: this workflow cannot see its requests.
+        required: false
+        type: number
+        default: 20
+      timeout_minutes:
+        description: Time limit of the job
+        required: false
+        type: number
+        default: 15
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+    secrets:
+      canary_token:
+        description: Passed to the command as CANARY_TOKEN
+        required: false
+  workflow_dispatch:
+    inputs:
+      command:
+        description: Command that asks the live service and writes the counts file
+        required: true
+        type: string
+      counts:
+        description: >-
+          JSON file with one entry per target: a count and a floor, or a count and
+          expect_empty
+        type: string
+        default: canary.json
+      requests_per_minute:
+        description: >-
+          Passed to the command as CANARY_REQUESTS_PER_MINUTE. The command has to
+          keep it: this workflow cannot see its requests.
+        type: number
+        default: 20
+      timeout_minutes:
+        description: Time limit of the job
+        type: number
+        default: 15
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+concurrency:
+  group: >-
+    ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Canary (reusable)'
+        && format('dispatch-{0}-{1}', github.workflow, github.ref)
+        || format('call-canary-{0}-{1}-{2}', github.workflow, github.ref, inputs.concurrency_suffix) }}
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
+    timeout-minutes: ${{ inputs.timeout_minutes }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # github.workflow_sha is the caller. The job context has the commit of this file.
+      - name: Read the commit of this workflow (CI-034)
+        id: self
+        env:
+          JOB: ${{ toJSON(job) }}
+        run: |
+          set -euo pipefail
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not name the commit of this workflow"
+            exit 1
+          fi
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout the scripts of this workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ steps.self.outputs.pin }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/check_count_floor.py
+          sparse-checkout-cone-mode: false
+
+      - name: Not on a change
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          case "${EVENT}" in
+            pull_request | pull_request_target | merge_group)
+              echo "::error::a canary depends on another service and must not block a change. Call it from a schedule"
+              exit 1
+              ;;
+          esac
+
+      - name: Ask the live service
+        env:
+          COMMAND: ${{ inputs.command }}
+          CANARY_REQUESTS_PER_MINUTE: ${{ inputs.requests_per_minute }}
+          CANARY_TOKEN: ${{ secrets.canary_token }}
+        run: bash -euo pipefail -c "${COMMAND}"
+
+      - name: Compare the counts with their floors
+        env:
+          COUNTS: ${{ inputs.counts }}
+        run: python3 _commondevops/scripts/check_count_floor.py "${COUNTS}"

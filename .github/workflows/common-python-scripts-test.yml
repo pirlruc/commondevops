@@ -1,0 +1,222 @@
+name: Common Python Scripts Test (reusable)
+
+# Tests a few Python helper scripts in a repository that is not a Python package
+# (PY-TEST-001, PY-TEST-002). Callers grant contents: read.
+
+on:
+  workflow_call:
+    inputs:
+      tests:
+        description: Folder of the tests
+        required: false
+        type: string
+        default: scripts/tests
+      source:
+        description: Folder of the scripts. It is on PYTHONPATH and is what coverage counts.
+        required: false
+        type: string
+        default: scripts
+      runner:
+        description: unittest or pytest
+        required: false
+        type: string
+        default: unittest
+      min_coverage:
+        description: Lowest branch coverage in percent. 0 measures nothing.
+        required: false
+        type: number
+        default: 95
+      run_ruff:
+        description: Run ruff check on source and tests. The caller owns the ruff configuration.
+        required: false
+        type: boolean
+        default: true
+      requirements:
+        description: Requirements file with hashes that the scripts need
+        required: false
+        type: string
+        default: ""
+      python_version:
+        description: Python version
+        required: false
+        type: string
+        default: "3.13"
+      blocking:
+        description: Fail the job on a failed check. With false the job only warns.
+        required: false
+        type: boolean
+        default: true
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: Folder of the tests
+        type: string
+        default: scripts/tests
+      source:
+        description: Folder of the scripts. It is on PYTHONPATH and is what coverage counts.
+        type: string
+        default: scripts
+      runner:
+        description: unittest or pytest
+        type: string
+        default: unittest
+      min_coverage:
+        description: Lowest branch coverage in percent. 0 measures nothing.
+        type: number
+        default: 95
+      run_ruff:
+        description: Run ruff check on source and tests. The caller owns the ruff configuration.
+        type: boolean
+        default: true
+      requirements:
+        description: Requirements file with hashes that the scripts need
+        type: string
+        default: ""
+      python_version:
+        description: Python version
+        type: string
+        default: "3.13"
+      blocking:
+        description: Fail the job on a failed check. With false the job only warns.
+        type: boolean
+        default: true
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+concurrency:
+  group: >-
+    ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Python Scripts Test (reusable)'
+        && format('dispatch-{0}-{1}', github.workflow, github.ref)
+        || format('call-python-scripts-test-{0}-{1}-{2}', github.workflow, github.ref, inputs.concurrency_suffix) }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # github.workflow_sha is the caller. The job context has the commit of this file.
+      - name: Read the commit of this workflow (CI-034)
+        id: self
+        env:
+          JOB: ${{ toJSON(job) }}
+        run: |
+          set -euo pipefail
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not name the commit of this workflow"
+            exit 1
+          fi
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout the scripts of this workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ steps.self.outputs.pin }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/gate-aggregate.sh
+            scripts/requirements-test.txt
+            scripts/requirements.txt
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ inputs.python_version }}
+
+      - name: Install the tools
+        env:
+          REQUIREMENTS: ${{ inputs.requirements }}
+        run: |
+          set -euo pipefail
+          venv="${RUNNER_TEMP}/scripts-test"
+          python3 -m venv "${venv}"
+          "${venv}/bin/pip" install -q --require-hashes -r _commondevops/scripts/requirements-test.txt
+          awk '/^ruff==/ {on = 1} on {print} on && !/\\$/ {exit}' _commondevops/scripts/requirements.txt > "${RUNNER_TEMP}/ruff.txt"
+          "${venv}/bin/pip" install -q --require-hashes -r "${RUNNER_TEMP}/ruff.txt"
+          if [[ -n "${REQUIREMENTS}" ]]; then
+            "${venv}/bin/pip" install -q --require-hashes -r "${REQUIREMENTS}"
+          fi
+          echo "${venv}/bin" >> "${GITHUB_PATH}"
+
+      - name: ruff
+        id: ruff
+        if: inputs.run_ruff
+        continue-on-error: true
+        env:
+          SOURCE: ${{ inputs.source }}
+          TESTS: ${{ inputs.tests }}
+        run: ruff check "${SOURCE}" "${TESTS}"
+
+      - name: Tests
+        id: tests
+        continue-on-error: true
+        env:
+          RUNNER: ${{ inputs.runner }}
+          SOURCE: ${{ inputs.source }}
+          TESTS: ${{ inputs.tests }}
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="${SOURCE}${PYTHONPATH:+:${PYTHONPATH}}"
+          case "${RUNNER}" in
+            unittest) command=(unittest discover -s "${TESTS}" -v) ;;
+            pytest) command=(pytest "${TESTS}") ;;
+            *) echo "::error::runner is unittest or pytest"; exit 1 ;;
+          esac
+          coverage run --branch --source="${SOURCE}" --omit="${TESTS%/}/*" -m "${command[@]}" 2>&1 | tee "${RUNNER_TEMP}/tests.log"
+          if grep -qE '^(Ran 0 tests|NO TESTS RAN)' "${RUNNER_TEMP}/tests.log"; then
+            echo "::error::no test ran (CI-035)"
+            exit 1
+          fi
+
+      - name: Coverage
+        id: coverage
+        if: inputs.min_coverage != 0 && steps.tests.outcome == 'success'
+        continue-on-error: true
+        env:
+          MIN_COVERAGE: ${{ inputs.min_coverage }}
+        run: coverage report --show-missing --skip-covered --fail-under="${MIN_COVERAGE}"
+
+      - name: Gate — Python scripts
+        env:
+          ADVISORY: ${{ inputs.blocking && 'false' || 'true' }}
+          RESULTS: >-
+            ruff=${{ steps.ruff.outcome }}
+            tests=${{ steps.tests.outcome }}
+            coverage=${{ steps.coverage.outcome }}
+        run: |
+          set -euo pipefail
+          read -ra results <<< "${RESULTS}"
+          bash _commondevops/scripts/gate-aggregate.sh "${results[@]}"

@@ -51,6 +51,14 @@ or the reusable job fails at startup with no useful callee message.
 | `common-version-preflight.yml` | `contents: read` |
 | `common-release-rehearsal.yml` | `contents: read` |
 | `common-release-verify.yml` | `contents: read`, `packages: read`, `attestations: read` |
+| `common-client-contract.yml` | `contents: read` |
+| `common-tenant-outsider.yml` | `contents: read` |
+| `common-hermetic-tests.yml` | `contents: read` |
+| `common-secret-leak.yml` | `contents: read` |
+| `common-migration.yml` | `contents: read` |
+| `common-canary.yml` | `contents: read` |
+| `common-python-scripts-test.yml` | `contents: read` |
+| `common-config-lint.yml` | `contents: read` |
 | `common-supply-chain.yml` | `contents: read`, `actions: read`, `security-events: write` |
 | `common-scorecard.yml` | `contents: read`, `security-events: write`, `id-token: write` |
 | `common-release.yml` | `contents: write` |
@@ -774,6 +782,207 @@ Downloads a published release and checks it as a consumer would. It also has a
 | `image_identity` | `""` | Certificate identity regexp of the images. Empty does not verify image signatures |
 
 A call without `assets` and without `check_images` fails.
+
+## `common-client-contract.yml`
+
+Checks a repository that calls an HTTP API. With `lock`, the vendored contract
+files have to match the locked release, and the lock has to be the newest release.
+With `generator_command`, the job deletes the tracked files of `client_path`,
+generates the client again, and fails when git sees a difference.
+
+The secret `contract_token` reads the release of the service and the lock script
+in the private `pirlruc/github-scaffold`. A run with `lock` and without it fails
+and names it. The generation needs no secret.
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `lock` | `""` | Path of the contract lock. Empty skips the lock checks. |
+| `fail_on_outdated` | `true` | Fail when the service has a newer release than the lock. With false the job only warns. |
+| `generator_command` | `""` | Command that writes the client. Empty skips the generation. |
+| `client_path` | `""` | Folder that the generator writes. It has to be tracked by git. |
+| `generator_image` | `""` | Image with a digest that has the generator. Empty runs the command on the runner. |
+| `clean` | `true` | Delete the tracked files of client_path before the generation, so a generator that writes nothing fails. Set false when hand-written files are in the folder. |
+| `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
+
+## `common-tenant-outsider.yml`
+
+Starts the test stack of the caller and reads the routes from its OpenAPI
+document, so a new route cannot be missed. Each route has to answer an outsider
+with 403 or 404. First, each GET has to answer the member with 2xx: a wrong URL
+or a made-up identifier would otherwise look like a refusal. 401 fails, because
+the outsider has to be a signed-in user.
+
+The seed file has `outsider` and `member` with their request headers, `params`
+with one value for each path parameter, and optional `routes` with a `body`,
+`query`, or `params` for one route. A parameter without a value fails the job.
+The stack has to run on the runner, because the outsider also calls `DELETE`.
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `spec` | required | Path of the OpenAPI document. The start command may write it. |
+| `start_command` | required | Command that starts the stack, waits until it is ready, and writes the seed file |
+| `base_url` | required | URL of the stack on this runner, such as `http://127.0.0.1:8080` |
+| `seeds` | required | Path of the JSON seed file with the headers of the outsider and of the member, and the identifiers for the path parameters |
+| `open_routes` | `""` | Routes that an outsider may read, one 'METHOD /path: reason' per line. A route without a tenant belongs here too. |
+| `timeout_minutes` | `20` | Time limit of the job |
+| `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
+
+## `common-hermetic-tests.yml`
+
+Copies the checkout into a container, runs `setup_command` online, disconnects the
+network, and runs `test_command`. Then it runs the command again with a clock
+moved by `shift_days`. The message says which of the two runs failed.
+
+The moved clock needs libfaketime in the image or from the setup (`faketime` on
+Debian, `libfaketime` on Alpine). A program that does not use the C library, such
+as a static binary, keeps the real clock. `clock_probe` shows that: pass a command
+that prints the time from the runtime under test, such as
+`python -c 'import time; print(int(time.time()))'`. The job fails when it did not
+move.
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `image` | required | Image with a digest that runs the tests |
+| `test_command` | required | Command that runs the tests. It has to work without a network. |
+| `setup_command` | `""` | Command that runs online first, in the same container. It installs the dependencies, and libfaketime when the image does not have it. |
+| `clock_probe` | `date +%s` | Command that prints the seconds since 1970 as the program under test sees them. The job fails when that clock does not move. |
+| `shift_days` | `400` | Days that the second run moves the clock. 0 skips the second run. |
+| `timeout_minutes` | `30` | Time limit of the job |
+| `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
+
+## `common-secret-leak.yml`
+
+Runs an end-to-end test that enters unique made-up values, and searches
+everything that the server kept. It knows the plain value, hexadecimal, base64
+in each position, and gzip files. It finds no other encoding, so a pass is not
+proof for a value that is encrypted, split, or compressed in another way.
+
+An empty source fails, and each source prints the number of bytes. A match names
+the file and the marker, and not the text around it. A self-test plants each form
+before the search.
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `test_command` | required | Command that starts the stack, enters the marked values, and writes the marker file, the database dump, and the mail. The containers stay. |
+| `markers` | required | File with one name=value per line. Each value is unique, made up, and has 8 characters or more. |
+| `sources` | required | Files and folders to search, one per line. An empty one fails. |
+| `container_logs` | `true` | Also search the logs of every container on this runner. No container fails. |
+| `timeout_minutes` | `30` | Time limit of the job |
+| `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
+
+## `common-migration.yml`
+
+Checks out the newest tag before this commit, upgrades and seeds the database
+there, and upgrades it with the current tree. The number of rows of each table has
+to stay the same, except in `changed_tables`. Then the new migrations run down and
+up, and the revision has to match each time. Without a tag the database starts
+empty, and the log says so.
+
+The commands run with bash in the tree whose migrations they apply. `CURRENT_TREE`
+has the path of the current tree, and `TARGET_REVISION` has the revision for the
+downgrade.
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `setup_command` | `""` | Command that starts the database and installs the migration tool |
+| `upgrade_command` | required | Applies the migrations of the current folder to the newest revision. |
+| `downgrade_command` | required | Goes back to TARGET_REVISION. An empty value means an empty database. |
+| `seed_command` | required | Writes rows. It runs in the tree of the last release, and CURRENT_TREE has the path of the current one. |
+| `counts_command` | required | Prints a JSON object with the number of rows of each table. |
+| `revision_command` | required | Prints the revision of the database, or nothing when it is empty. |
+| `changed_tables` | `""` | Space-separated tables that a new migration changes on purpose |
+| `timeout_minutes` | `20` | Time limit of the job |
+| `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
+
+## `common-canary.yml`
+
+Runs a command against a live service. The command writes a JSON file such as
+`{"news": {"count": 12, "floor": 5}, "old": {"count": 0, "expect_empty": true}}`.
+A target below its floor fails the run and is named. On a pull request or in a
+merge queue the job fails, because the service is not part of the change. The
+request rate is only passed to the command, which has to keep it.
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `command` | required | Command that asks the live service and writes the counts file |
+| `counts` | `canary.json` | JSON file with one entry per target: a count and a floor, or a count and expect_empty |
+| `requests_per_minute` | `20` | Passed to the command as CANARY_REQUESTS_PER_MINUTE. The command has to keep it: this workflow cannot see its requests. |
+| `timeout_minutes` | `15` | Time limit of the job |
+| `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
+
+## `common-python-scripts-test.yml`
+
+For a repository that has some Python helper scripts and is not a Python package.
+No test at all is a failure. The tools come from the hash-locked requirements of
+this repository.
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `tests` | `scripts/tests` | Folder of the tests |
+| `source` | `scripts` | Folder of the scripts. It is on PYTHONPATH and is what coverage counts. |
+| `runner` | `unittest` | unittest or pytest |
+| `min_coverage` | `95` | Lowest branch coverage in percent. 0 measures nothing. |
+| `run_ruff` | `true` | Run ruff check on source and tests. The caller owns the ruff configuration. |
+| `requirements` | `""` | Requirements file with hashes that the scripts need |
+| `python_version` | `3.13` | Python version |
+| `blocking` | `true` | Fail the job on a failed check. With false the job only warns. |
+| `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
+
+## `common-config-lint.yml`
+
+Checks configuration before a service reads it. YAML, JSON, and TOML files have to
+parse, and a repeated key fails. nginx and Caddy check their own files in a
+container without a network. For systemd, an unknown key fails, and a program that
+is only on the server does not. Traefik has no such command, so check its files
+with `files` and `schemas`. The style check of yamllint is in `common-infra-lint`.
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `files` | `""` | YAML, JSON, and TOML files, one glob per line. A glob without a match fails. |
+| `schemas` | `""` | JSON Schema checks, one glob=schema.json per line |
+| `nginx_configs` | `""` | Main nginx files, one per line. Includes are read relative to that file. |
+| `nginx_hosts` | `""` | Space-separated upstream names that only exist at run time |
+| `nginx_image` | pinned nginx image | Image with a digest that has nginx |
+| `caddyfiles` | `""` | Caddyfiles, one per line |
+| `caddy_image` | pinned caddy image | Image with a digest that has Caddy |
+| `systemd_units` | `""` | Unit files, one per line. A program that is not on the runner is not an error. |
+| `blocking` | `true` | Fail the job on a failed check. With false the job only warns. |
+| `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
+
+## `mock-api` action
+
+A local HTTP server that drops connections and answers 429 with `Retry-After` as
+planned. Use it to test a composite action or a client that has to retry. The
+second call reads the requests, and fails when the client stopped before the last
+response of a route, came back too early, or called a path that is not in the plan.
+It prints the requests first, so the log of a failed test shows them.
+
+```yaml
+      - uses: pirlruc/commondevops/.github/actions/mock-api@<sha>
+        id: mock
+        with:
+          mode: start
+          plan: tests/mock-plan.json
+      - uses: ./
+        with:
+          url: ${{ steps.mock.outputs.url }}
+      - uses: pirlruc/commondevops/.github/actions/mock-api@<sha>
+        if: always()
+        with:
+          mode: verify
+          plan: tests/mock-plan.json
+```
+
+```json
+{"routes": [{"method": "POST", "path": "/token", "responses": [
+  {"drop": true},
+  {"status": 429, "headers": {"Retry-After": "2"}},
+  {"status": 200, "json": {"token": "made-up"}}]}]}
+```
+
+The responses of a route come in order, and the last one repeats. A response has a
+`status`, and optional `headers` with `json` or `text`. The output `log` names the
+file with one JSON line for each request, for assertions of your own.
 
 ## `ops-repo-ci.yml`
 
