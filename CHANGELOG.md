@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed
 
 - Eight workflow steps no longer pipe a command into `grep -q` under `pipefail`, where the result depends on timing (shellcheck SC2337). An image release could skip its publish, `common-dco` could report a signed commit, and `common-buf` or `common-swift` could find no files.
+- `scripts/check-ci-local.sh` uses a host actionlint, shellcheck, or hadolint only at the pinned version, and runs the image otherwise. hadolint uses the threshold of CI (CI-008).
 
 ### Changed
 
