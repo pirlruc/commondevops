@@ -12,6 +12,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - `ci-lint` and `scripts/requirements.txt` have semgrep 1.189.0 with mcp 1.30.0 and wcmatch 11.2. `scripts/ci-overrides.txt` overrides the two semgrep pins that held advisories. Findings and scanned files are identical, see `docs/scanner-exceptions.md`. The DOCKER-SEC-001 deviation, `.grype.yaml`, and `.trivyignore` are gone (CMN-MCP-001).
 - `scripts/install-common-tools.sh` installs the versions of the images: hadolint 2.15.1, shellcheck 0.11.0, gitleaks 8.30.1, trivy 0.77.0, syft 1.57.2, grype 0.122.1, and grant 0.8.0. A caller that runs these tools on the runner can see new findings.
 - Every containerdevops caller pins 6.18.0. The published rescans run dockle, and `devops-security-orchestrator` accepts `run_dockle` in each `rescans` entry (DOCKER-LINT-005).
+- Reusable defaults, rescans, and package docs pin the `ci-lint` 6.21.0 digests (CI-062).
 
 ### Fixed
 
@@ -21,7 +22,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [6.21.0] - 2026-12-21
 
-Workflow and tooling release: no change under `docker/`, so no image is republished. New inputs default to the old behaviour, with three exceptions that turn a false pass into a failure: a missing `spec` or `specs_dir`, a cancelled aggregate step, and a weaker or deleted gate in the suppression diff.
+Workflow and tooling release. The tag republished `ci-lint`, because its renewed ignore file is under `docker/`; the Dockerfile did not change. New inputs default to the old behaviour, with three exceptions that turn a false pass into a failure: a missing `spec` or `specs_dir`, a cancelled aggregate step, and a weaker or deleted gate in the suppression diff.
 
 ### Changed
 

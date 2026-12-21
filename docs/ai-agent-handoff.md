@@ -71,13 +71,13 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | methodologies (links only; not a submodule) | tag **1.19.0** |
 | containerdevops (all `uses:` and `scripts_ref`) | tag **6.18.0** → `84883f306191c83014ced56110c01ea03d4438c2` |
 | actions/checkout | `3d3c42e…` (v7.0.1) |
-| `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.20.0` index `sha256:0bd7424e2203321d33d892379bd37bf89582415cd57d69ef2df8a97874b9444f`. Actions amd64 `sha256:2d96d3435bfc63ef1dbf786bef4229bc24999f0a9fbea7aba49e7f67fd5c9e06`. |
-| `ghcr.io/pirlruc/ci-lint` (alpine) | `6.20.0-alpine` index `sha256:d01252c99be1996e2e92b4f1e84bdb7151b81ec0ce2cb24c6eff11d8410488b7`. Actions amd64 `sha256:65bb571a098fe957d89a346790617f21b774c4ec58f1e642291dd757fb1828c6`. |
+| `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.21.0` index `sha256:66ee1e7ad7a60edb4797e3ffcb87573f4ea8cdb6c4fb5f9928053e5c602688a9`. Actions amd64 `sha256:7701a9e6ae85efe9bf080f6836afa74e08e054f33efeeb255f70f66416109a24`. |
+| `ghcr.io/pirlruc/ci-lint` (alpine) | `6.21.0-alpine` index `sha256:9605e4070a986de5c6ea476ceafb080ac7ad9c74acd8c63c5a61ed6ce7b871a2`. Actions amd64 `sha256:d2681a6c45dcf5a2f893db0f0ae6ced1d6be5afff5b7f09e2e3ed4e8b4082096`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.18.0` index `sha256:87e470100b0c8c126237e00680c88499b0547627e15956754003fad1930948f9`. Actions amd64 `sha256:cf55e1446788acad73a3e84437ce7515594430820f31f598c6469e05de9590e6`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.18.0-debian` index `sha256:53b8e5d8bd4abca930e50de690151e6b9b8587cb389296ae7e6bf63192322fae`. Actions amd64 `sha256:48bdef07dabec0849b97d1c282832b9102ab197384f037c7dab1a43ec91b6be9`. |
 | `ghcr.io/pirlruc/ci-iac` | `6.18.0` index `sha256:342e7bd6e25debb1b0ce3044ba4d8875609130fbe1f4a952b5052fbc4cd72b86`. Actions amd64 `sha256:0b5cf3cf49b97adf8d7f2061d1096ef6398734db53823b994a7c53db33797ad2`. |
 | Release (reusables) | **v6.21.0**. Read the commit with `git rev-list -n1 v6.21.0`. |
-| Release (images) | ci-lint **6.20.0**; ci-supply-chain and ci-iac **6.18.0**. All signed with cosign 3. |
+| Release (images) | ci-lint **6.21.0**; ci-supply-chain and ci-iac **6.18.0**. All signed with cosign 3. |
 
 ## Local image sizes / posture (2026-08-12, `du -sxm /`)
 

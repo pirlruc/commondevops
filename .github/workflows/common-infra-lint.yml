@@ -52,7 +52,7 @@ on:
         description: Job image. Callers that cannot pull the private package pass a public image.
         required: false
         type: string
-        default: ghcr.io/pirlruc/ci-lint@sha256:2d96d3435bfc63ef1dbf786bef4229bc24999f0a9fbea7aba49e7f67fd5c9e06 # 6.20.0 debian amd64
+        default: ghcr.io/pirlruc/ci-lint@sha256:7701a9e6ae85efe9bf080f6836afa74e08e054f33efeeb255f70f66416109a24 # 6.21.0 debian amd64
       install_runner_packages:
         description: apt-install Python and curl. For a public image that is not ci-lint.
         required: false
