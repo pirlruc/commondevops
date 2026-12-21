@@ -4,9 +4,9 @@
 #
 # Binary path discoveries (2026-08-10):
 #   dhi.io/shellcheck:0-debian13 → /usr/local/bin/shellcheck
-#   gitleaks v8.30.1 is rebuilt in-image on Go 1.26.10 (commit 83d9cd68)
+#   gitleaks v8.30.1 is rebuilt in-image on Go 1.27.5 (commit 83d9cd68)
 #   hadolint/hadolint:v2.15.1-alpine → /bin/hadolint
-#   actionlint v1.7.12 is rebuilt in-image on Go 1.26.10 (commit 914e7df2)
+#   actionlint v1.7.12 is rebuilt in-image on Go 1.27.5 (commit 914e7df2)
 #   ghcr.io/astral-sh/uv:0.12.0  → /uv (build stage only)
 #
 # No HEALTHCHECK: short-lived CI toolchain (CLI job container), not a supervised
@@ -14,7 +14,7 @@
 
 # actionlint v1.7.12 rebuilt with Go 1.27.5. Stdlib fixes only; modules stay
 # at the upstream go.sum (CMN-CVE-001).
-FROM dhi.io/golang:1.27-debian13-dev@sha256:ce2101c7fba0ea14acfb058fb71429d0116d1b9ea847c5cec7dacc356584685f AS actionlint-build
+FROM dhi.io/golang:1.27-debian13-dev@sha256:96d806c2db501bfef331362e2e63e046978fe86702beae0024cf0b243eb03bbd AS actionlint-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/rhysd/actionlint.git \
@@ -23,34 +23,36 @@ RUN git init \
  && test "$(git rev-parse HEAD)" = "914e7df21a07ef503a81201c76d2b11c789d3fca" \
  && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/actionlint ./cmd/actionlint
 
-# gitleaks v8.30.1 rebuilt with Go 1.27.5.
-FROM dhi.io/golang:1.27-debian13-dev@sha256:ce2101c7fba0ea14acfb058fb71429d0116d1b9ea847c5cec7dacc356584685f AS gitleaks-build
+# gitleaks v8.30.1 rebuilt with Go 1.27.5 and brotli 1.2.8 (GO-2026-6888).
+FROM dhi.io/golang:1.27-debian13-dev@sha256:96d806c2db501bfef331362e2e63e046978fe86702beae0024cf0b243eb03bbd AS gitleaks-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/gitleaks/gitleaks.git \
- && git fetch --depth 1 origin 83d9cd684c87d95d656c1458ef04895a7f1cbd8e \
+ && git fetch --depth 1 origin tag v8.30.1 \
  && git checkout --detach FETCH_HEAD \
  && test "$(git rev-parse HEAD)" = "83d9cd684c87d95d656c1458ef04895a7f1cbd8e" \
- && go get golang.org/x/crypto@v0.55.0 golang.org/x/text@v0.41.0 github.com/klauspost/compress@v1.20.5 \
- && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/gitleaks .
+ && cp go.mod /tmp/go.mod && cp go.sum /tmp/go.sum \
+ && go get -modfile=/tmp/go.mod golang.org/x/crypto@v0.60.0 golang.org/x/text@v0.44.0 github.com/klauspost/compress@v1.20.5 github.com/andybalholm/brotli@v1.2.8 \
+ && CGO_ENABLED=0 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w -X github.com/zricethezav/gitleaks/v8/version.Version=v8.30.1" -o /out/gitleaks . \
+ && test -z "$(git status --porcelain)"
 
 # ---------------------------------------------------------------------------
 # pybuild — install Python CLIs; uv stays out of the final image (~53 MB).
 # ---------------------------------------------------------------------------
-FROM dhi.io/python:3.13-debian13-dev@sha256:4faac7ac990d828d0903e3045b8b4a76acc8823d8484f6c086ae6e4cb061ed77 AS pybuild
+FROM dhi.io/python:3.13-debian13-dev@sha256:18f6171c15cd8c20ee977114a210b65d699485d62f5b63961a96b8f8f44bd647 AS pybuild
 COPY --from=ghcr.io/astral-sh/uv:0.12.0@sha256:606e70c71c852d03f611b1e56a195d08648507018a7057fab82c4974c4eae105 \
   /uv /usr/local/bin/uv
 ENV UV_SYSTEM_PYTHON=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
-# semgrep 1.179.0 requires PyJWT>=2.15 and pins mcp==1.29.0.
+# --no-deps: the lock overrides two semgrep pins (scripts/ci-overrides.txt).
 COPY requirements.txt /tmp/requirements.txt
-RUN uv pip install --system --no-cache --require-hashes -r /tmp/requirements.txt \
+RUN uv pip install --system --no-cache --no-deps --require-hashes -r /tmp/requirements.txt \
  && rm -f /tmp/requirements.txt
 
 # gzip donor. The install stays out of the final image so dive does not count
 # the apt indexes. actions/checkout runs tar, and tar execs this binary.
-FROM dhi.io/python:3.13-debian13-dev@sha256:4faac7ac990d828d0903e3045b8b4a76acc8823d8484f6c086ae6e4cb061ed77 AS gzip-donor
+FROM dhi.io/python:3.13-debian13-dev@sha256:18f6171c15cd8c20ee977114a210b65d699485d62f5b63961a96b8f8f44bd647 AS gzip-donor
 USER root
 RUN apt-get update \
  && apt-get install -y --no-install-recommends gzip=1.13-1+deb13u1+dhi1 \
@@ -60,7 +62,7 @@ USER 1000
 # ---------------------------------------------------------------------------
 # Final image
 # ---------------------------------------------------------------------------
-FROM dhi.io/python:3.13-debian13-dev@sha256:4faac7ac990d828d0903e3045b8b4a76acc8823d8484f6c086ae6e4cb061ed77
+FROM dhi.io/python:3.13-debian13-dev@sha256:18f6171c15cd8c20ee977114a210b65d699485d62f5b63961a96b8f8f44bd647
 
 LABEL org.opencontainers.image.title="ci-lint" \
       org.opencontainers.image.description="Short-lived CI toolchain image for lint and secrets/SAST: actionlint, hadolint, shellcheck, zizmor, yamllint, gitleaks, semgrep. Non-root 1000:1000, linux/amd64." \
@@ -70,7 +72,7 @@ LABEL org.opencontainers.image.title="ci-lint" \
       org.opencontainers.image.vendor="pirlruc" \
       org.opencontainers.image.licenses="MIT"
 
-COPY --from=dhi.io/shellcheck:0-debian13@sha256:110d64e356edb8923d4cb26f4cb1bf942ecfffdabc9387f5a183f9a2c039b71e \
+COPY --from=dhi.io/shellcheck:0-debian13@sha256:034bc670936e6ac4a55940614c0f7161d96fce3e9d1f449d2c7e4d75cd620d25 \
   /usr/local/bin/shellcheck /usr/local/bin/shellcheck
 COPY --from=gitleaks-build /out/gitleaks /usr/local/bin/gitleaks
 COPY --from=hadolint/hadolint:v2.15.1-alpine@sha256:a1d49ae1a4e83c1dbad26b8c1ad7588c8bd1e04f4866b34ad3cac50335198552 \
@@ -88,9 +90,8 @@ ENV PATH="/usr/local/bin:${PATH}" \
 
 # Drop build-only headers/dev packages and the DHI status.d stubs that apt-get
 # purge leaves behind (Trivy otherwise reports phantom linux-libc-dev CVEs).
-# Upgrade OpenSSL to 3.5.10-1~deb13u1 (CVE-2026-107494, CVE-2026-124709) and
-# remove stale DHI status.d stubs; review when the DHI base ships 3.5.10
-# (DOCKER-BUILD-006).
+# The DHI base ships OpenSSL 3.5.10 (CVE-2026-107494, CVE-2026-124709). The
+# build fails on an older base (DOCKER-BUILD-006).
 USER root
 RUN set -eu; \
     for p in linux-libc-dev libc6-dev libexpat1-dev libpython-3.13-dev \
@@ -100,15 +101,9 @@ RUN set -eu; \
       fi; \
       rm -f "/var/lib/dpkg/status.d/${p}" "/var/lib/dpkg/status.d/${p}.md5sums"; \
     done; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends --only-upgrade \
-      libssl3t64=3.5.10-1~deb13u1 \
-      openssl=3.5.10-1~deb13u1 \
-      openssl-provider-legacy=3.5.10-1~deb13u1; \
     for p in libssl3t64 openssl openssl-provider-legacy; do \
       v="$(dpkg-query -W -f '${Version}' "$p")"; \
       dpkg --compare-versions "$v" ge 3.5.10-1~deb13u1 || exit 1; \
-      rm -f "/var/lib/dpkg/status.d/${p}" "/var/lib/dpkg/status.d/${p}.md5sums"; \
     done; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/*
 

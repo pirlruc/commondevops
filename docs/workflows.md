@@ -318,16 +318,14 @@ repository) and Hub Overview stays in sync.
 Both images publish Debian and Alpine variants with `tag_suffix` `-debian` and
 `-alpine`. One variant also sets `tag_alias_unsuffixed: true` and owns
 `<version>` and `latest`. From 5.3.0, Debian owns unsuffixed `ci-lint` because
-semgrep 1.179.0 has no musllinux wheel. Alpine still owns unsuffixed
+semgrep has no musllinux wheel. Alpine still owns unsuffixed
 `ci-supply-chain`. From containerdevops `6.16.0`, `container-image-pipeline.yml`
 derives `artifact_name` (`container-image-<image_name>[-alpine]`),
 `results_artifact` (`container-scan-results-<image_name>[-alpine]` and
 `container-scan-posture-<image_name>[-alpine]`), and `sarif_category`
 (`trivy-image-<image_name>[-alpine]` and `trivy-posture-<image_name>[-alpine]`)
 from `image_name` (Debian unsuffixed, Alpine `-alpine`), keeping parallel image
-workflows and variants distinct without caller overrides. `ci-iac-image.yml`
-passes a deviation-backed 94.5% dive floor (`DOCKER-PERF-001`, `CMN-DIVE-001`)
-until the DHI base ships OpenSSL 3.5.10.
+workflows and variants distinct without caller overrides.
 
 ---
 
@@ -341,8 +339,8 @@ reusables against this repository (`scripts_ref: ${{ github.sha }}`).
 Weekly secrets/SAST, supply-chain, Scorecard, token audit, and registry rescans
 of the published linux/amd64 images through
 [`devops-security-orchestrator.yml`](#devops-security-orchestratoryml) and
-containerdevops `container-published-rescan.yml` at 6.16.0
-(`b556d6490dd6470d3488b973c91545d43427a2ce`). The rescan targets move
+containerdevops `container-published-rescan.yml` at 6.18.0
+(`84883f306191c83014ced56110c01ea03d4438c2`). The rescan targets move
 with each image release, and their SARIF categories match the `image_name`-derived
 categories uploaded by `container-image-pipeline.yml` at that same commit.
 
@@ -373,8 +371,8 @@ The same SHA is the sparse-checkout ref for this runner.
 
 ## Published-image rescan caller (CMN-RESCAN-001)
 
-Copy-ready job. Pin containerdevops **6.16.0**
-(`b556d6490dd6470d3488b973c91545d43427a2ce`) for both `uses:` and `scripts_ref`.
+Copy-ready job. Pin containerdevops **6.18.0**
+(`84883f306191c83014ced56110c01ea03d4438c2`) for both `uses:` and `scripts_ref`.
 Digest-pin the image (CI-026); do not float on `:latest`.
 
 ```yaml
@@ -385,10 +383,10 @@ Digest-pin the image (CI-026); do not float on `:latest`.
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b556d6490dd6470d3488b973c91545d43427a2ce # 6.16.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@84883f306191c83014ced56110c01ea03d4438c2 # 6.18.0
     with:
       image: ghcr.io/pirlruc/<image>@sha256:<digest>
-      scripts_ref: b556d6490dd6470d3488b973c91545d43427a2ce # 6.16.0
+      scripts_ref: 84883f306191c83014ced56110c01ea03d4438c2 # 6.18.0
       pkg_types: library
       ignorefile: docker/<image>/.trivyignore.yaml
       results_artifact: published-<image>-scan

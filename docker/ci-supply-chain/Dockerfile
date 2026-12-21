@@ -9,8 +9,8 @@
 #   cac91ea00b05 via -modfile, so the worktree stays at the tag
 #   (SC-TRIAGE-002). GONOSUMDB covers only that module path: the fork
 #   reuses it, so the checksum database still holds the abandoned commit.
-#   trivy 0.76.2 is fetched by tag. Overrides go through -modfile so the
-#   binary records v0.76.2 instead of a dirty pseudo-version.
+#   trivy 0.77.0 is fetched by tag. Overrides go through -modfile so the
+#   binary records v0.77.0 instead of a dirty pseudo-version.
 #   Proof, 2026-12-05: syft on debian:bookworm-slim
 #   sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 #   listed the same 88 packages as syft 1.50.0. A library scan of this
@@ -23,7 +23,7 @@
 # service (DOCKER-RUN-002 / DOCKER-RUN-006).
 
 # grant v0.8.0 (4ee1dddc). The replace is the GHSA-8r27 fix.
-FROM dhi.io/golang:1.27-debian13-dev@sha256:9a8a57d2e4e8b8539d502f819a8fd9d2827b2fe9da344b0d9a10ecff708165cf AS grant-build
+FROM dhi.io/golang:1.27-debian13-dev@sha256:96d806c2db501bfef331362e2e63e046978fe86702beae0024cf0b243eb03bbd AS grant-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/anchore/grant.git \
@@ -32,12 +32,13 @@ RUN git init \
  && test "$(git rev-parse HEAD)" = "4ee1dddc6f0d585d7a2dd47a650eb623d9d417a0" \
  && cp go.mod /tmp/go.mod && cp go.sum /tmp/go.sum \
  && go mod edit -modfile=/tmp/go.mod -replace=github.com/blakesmith/ar=github.com/sbomify/ar@cac91ea00b05 \
+ && GONOSUMDB=github.com/blakesmith/ar go get -modfile=/tmp/go.mod golang.org/x/net@v0.64.0 \
  && GONOSUMDB=github.com/blakesmith/ar go mod tidy -modfile=/tmp/go.mod \
  && GONOSUMDB=github.com/blakesmith/ar CGO_ENABLED=0 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/grant ./cmd/grant \
  && test -z "$(git status --porcelain)"
 
 # syft v1.57.2 (1a72047f). The replace is the GHSA-8r27 fix.
-FROM dhi.io/golang:1.27-debian13-dev@sha256:9a8a57d2e4e8b8539d502f819a8fd9d2827b2fe9da344b0d9a10ecff708165cf AS syft-build
+FROM dhi.io/golang:1.27-debian13-dev@sha256:96d806c2db501bfef331362e2e63e046978fe86702beae0024cf0b243eb03bbd AS syft-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/anchore/syft.git \
@@ -46,12 +47,13 @@ RUN git init \
  && test "$(git rev-parse HEAD)" = "1a72047fd46c72e0a12ee77e24b23d2316753d08" \
  && cp go.mod /tmp/go.mod && cp go.sum /tmp/go.sum \
  && go mod edit -modfile=/tmp/go.mod -replace=github.com/blakesmith/ar=github.com/sbomify/ar@cac91ea00b05 \
+ && GONOSUMDB=github.com/blakesmith/ar go get -modfile=/tmp/go.mod golang.org/x/net@v0.64.0 \
  && GONOSUMDB=github.com/blakesmith/ar go mod tidy -modfile=/tmp/go.mod \
  && GONOSUMDB=github.com/blakesmith/ar CGO_ENABLED=0 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/syft ./cmd/syft \
  && test -z "$(git status --porcelain)"
 
 # grype v0.122.1 (8f3ddedd). The replace is the GHSA-8r27 fix.
-FROM dhi.io/golang:1.27-debian13-dev@sha256:9a8a57d2e4e8b8539d502f819a8fd9d2827b2fe9da344b0d9a10ecff708165cf AS grype-build
+FROM dhi.io/golang:1.27-debian13-dev@sha256:96d806c2db501bfef331362e2e63e046978fe86702beae0024cf0b243eb03bbd AS grype-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/anchore/grype.git \
@@ -60,24 +62,26 @@ RUN git init \
  && test "$(git rev-parse HEAD)" = "8f3ddeddc4a4ed6314248aaf0a7c510f98db8882" \
  && cp go.mod /tmp/go.mod && cp go.sum /tmp/go.sum \
  && go mod edit -modfile=/tmp/go.mod -replace=github.com/blakesmith/ar=github.com/sbomify/ar@cac91ea00b05 \
+ && GONOSUMDB=github.com/blakesmith/ar go get -modfile=/tmp/go.mod golang.org/x/net@v0.64.0 \
  && GONOSUMDB=github.com/blakesmith/ar go mod tidy -modfile=/tmp/go.mod \
  && GONOSUMDB=github.com/blakesmith/ar CGO_ENABLED=0 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/grype ./cmd/grype \
  && test -z "$(git status --porcelain)"
 
-# trivy v0.76.2 (3f6334d2). -modfile keeps the tag stamp.
-FROM dhi.io/golang:1.27-debian13-dev@sha256:9a8a57d2e4e8b8539d502f819a8fd9d2827b2fe9da344b0d9a10ecff708165cf AS trivy-build
+# trivy v0.77.0 (4443afac). -modfile keeps the tag stamp.
+FROM dhi.io/golang:1.27-debian13-dev@sha256:96d806c2db501bfef331362e2e63e046978fe86702beae0024cf0b243eb03bbd AS trivy-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/aquasecurity/trivy.git \
- && git fetch --depth 1 origin tag v0.76.2 \
+ && git fetch --depth 1 origin tag v0.77.0 \
  && git checkout --detach FETCH_HEAD \
- && test "$(git rev-parse HEAD)" = "3f6334d223b52188324af3b9923b4249cd206652" \
+ && test "$(git rev-parse HEAD)" = "4443afacf0ed5869ea54462418ba06d9aaecdc0d" \
  && cp go.mod /tmp/go.mod && cp go.sum /tmp/go.sum \
+ && GOEXPERIMENT=jsonv2 go get -modfile=/tmp/go.mod golang.org/x/net@v0.64.0 \
  && CGO_ENABLED=0 GOEXPERIMENT=jsonv2 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/trivy ./cmd/trivy \
  && test -z "$(git status --porcelain)"
 
 # dhi.io/python:3.13-debian13-dev — digest pinned (DOCKER-BUILD-003 / CI-026)
-FROM dhi.io/python:3.13-debian13-dev@sha256:4faac7ac990d828d0903e3045b8b4a76acc8823d8484f6c086ae6e4cb061ed77
+FROM dhi.io/python:3.13-debian13-dev@sha256:18f6171c15cd8c20ee977114a210b65d699485d62f5b63961a96b8f8f44bd647
 
 LABEL org.opencontainers.image.title="ci-supply-chain" \
       org.opencontainers.image.description="Short-lived CI toolchain image for SBOM generation and vulnerability/license gates: syft, grype, trivy, grant. Non-root 1000:1000, linux/amd64." \
@@ -98,9 +102,8 @@ ENV PATH="/usr/local/bin:${PATH}" \
 
 # Drop build-only headers/dev packages and the DHI status.d stubs that apt-get
 # purge leaves behind (Trivy otherwise reports phantom linux-libc-dev CVEs).
-# Upgrade OpenSSL to 3.5.10-1~deb13u1 (CVE-2026-107494, CVE-2026-124709) and
-# remove stale DHI status.d stubs; review when the DHI base ships 3.5.10
-# (DOCKER-BUILD-006).
+# The DHI base ships OpenSSL 3.5.10 (CVE-2026-107494, CVE-2026-124709). The
+# build fails on an older base (DOCKER-BUILD-006).
 USER root
 RUN set -eu; \
     for p in linux-libc-dev libc6-dev libexpat1-dev libpython-3.13-dev \
@@ -110,15 +113,9 @@ RUN set -eu; \
       fi; \
       rm -f "/var/lib/dpkg/status.d/${p}" "/var/lib/dpkg/status.d/${p}.md5sums"; \
     done; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends --only-upgrade \
-      libssl3t64=3.5.10-1~deb13u1 \
-      openssl=3.5.10-1~deb13u1 \
-      openssl-provider-legacy=3.5.10-1~deb13u1; \
     for p in libssl3t64 openssl openssl-provider-legacy; do \
       v="$(dpkg-query -W -f '${Version}' "$p")"; \
       dpkg --compare-versions "$v" ge 3.5.10-1~deb13u1 || exit 1; \
-      rm -f "/var/lib/dpkg/status.d/${p}" "/var/lib/dpkg/status.d/${p}.md5sums"; \
     done; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/*
 

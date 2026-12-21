@@ -1,4 +1,4 @@
-# ci-supply-chain library scan, 2026-12-05.
+# ci-supply-chain library scan, 2026-12-21.
 # syft 1.57.2, grype 0.122.1, and grant 0.8.0 replace github.com/blakesmith/ar
-# with github.com/sbomify/ar cac91ea00b05. trivy 0.76.2 records its tag.
+# with github.com/sbomify/ar cac91ea00b05. trivy 0.77.0 records its tag.
 # A local library scan at HIGH,CRITICAL reported no findings.

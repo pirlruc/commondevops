@@ -19,7 +19,7 @@ matching `scripts_ref` + `checkout_token`. `common-doc-verify.yml` /
 `common-scaffold-verify.yml` ship in 4.1.0; older pins do not have them.
 
 Companion: [containerdevops](https://github.com/pirlruc/containerdevops)
-**6.16.0** (`b556d6490dd6470d3488b973c91545d43427a2ce`). Callers compose GHCR
+**6.18.0** (`84883f306191c83014ced56110c01ea03d4438c2`). Callers compose GHCR
 refs from `handoff_package` + `digest`.
 `common-doc-verify.yml` / `common-scaffold-verify.yml` shipped in **4.1.0**
 (`dcd9ca1c4eb8faedba170fef5dbecc61d7b284b3`) and remain. Callers must re-pin
@@ -60,6 +60,7 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | CMN-PY-001 — Python profile gate | Done (`6.19.0`) |
 | CMN-SECORCH-002 — Reusable security orchestrator + containerdevops 6.16.0 | T1/T2 done (`6.19.0`); T3 (owner stale code-scanning config delete) and T4 (live empty-list caller proof) open |
 | CMN-CALLER-001, CMN-GATE-002, CMN-DRIFT-002, CMN-SUPP-003, CMN-ALERT-001, CMN-SKIPNEEDS-001, CMN-CONC-003, CMN-INREF-001, CMN-LINKLINT-001, CMN-REL-001, CMN-OPENAPI-001, CMN-SELFPACK-001 | Done (`6.21.0`) |
+| CMN-MCP-001, CMN-DIVE-001, CMN-GITLEAKS-001, CMN-IACGO-001 | Done (`6.22.0`). No deviation is open |
 
 ## Pins
 
@@ -68,7 +69,7 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | guardrails submodule | tag **1.23.0** → `dbf920f7bdf22f763221895a05be995aa1bb6bc5` |
 | github-scaffold submodule | tag **1.23.0** → `6147210a9d803e4d94833f325843cd50dc27fa9b` |
 | methodologies (links only; not a submodule) | tag **1.19.0** |
-| containerdevops (all `uses:` and `scripts_ref`) | tag **6.16.0** → `b556d6490dd6470d3488b973c91545d43427a2ce` |
+| containerdevops (all `uses:` and `scripts_ref`) | tag **6.18.0** → `84883f306191c83014ced56110c01ea03d4438c2` |
 | actions/checkout | `3d3c42e…` (v7.0.1) |
 | `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.20.0` index `sha256:0bd7424e2203321d33d892379bd37bf89582415cd57d69ef2df8a97874b9444f`. Actions amd64 `sha256:2d96d3435bfc63ef1dbf786bef4229bc24999f0a9fbea7aba49e7f67fd5c9e06`. |
 | `ghcr.io/pirlruc/ci-lint` (alpine) | `6.20.0-alpine` index `sha256:d01252c99be1996e2e92b4f1e84bdb7151b81ec0ce2cb24c6eff11d8410488b7`. Actions amd64 `sha256:65bb571a098fe957d89a346790617f21b774c4ec58f1e642291dd757fb1828c6`. |
@@ -114,7 +115,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 - **Suppression checker:** callers vendor exactly seven modules. Do not add an eighth.
 
 - **Reusable `github.sha`:** inside a called workflow, `github.sha` is the caller commit. A cross-repo caller passes `scripts_ref` equal to the `uses` pin (CI-034). The cosign verify container does not see the host docker login. Pass `REGISTRY_TOKEN`. Verify the signature after sign, and the attestation only after the provenance push.
-- **Release digest append:** `common-release-digests.yml` runs inline with no checkout (`scripts/append-release-digests.sh` was removed); `scripts_ref` is deprecated and ignored (emits a warning when non-empty) so the `uses:` pin is the only revision that runs. It logs in to GHCR with `GH_TOKEN` (`packages: read`) because anonymous `imagetools inspect` of `ci-lint` returns 401. Do not pass the index digest to awk as `-v index=`; gawk reserves `index`. A tag `v6.7.0` is inspected as `6.7.0` because the publish tags drop the leading `v`. Sections are keyed per image repository (`## Image digests: <repo>`) and the step re-reads and retries after `gh release edit` to recover from concurrent sibling writers. `.grype.yaml` ignores GHSA-qx49-fqc8-xw99, the same mcp 1.29.0 CVE already in `.trivyignore`. 6.0.1 did not republish, so the 6.0.0 Release carries the 6.0.0 `ci-lint` digests. `ci-supply-chain` and `ci-iac` 6.0.0 scans failed, so those tags were not published.
+- **Release digest append:** `common-release-digests.yml` runs inline with no checkout (`scripts/append-release-digests.sh` was removed); `scripts_ref` is deprecated and ignored (emits a warning when non-empty) so the `uses:` pin is the only revision that runs. It logs in to GHCR with `GH_TOKEN` (`packages: read`) because anonymous `imagetools inspect` of `ci-lint` returns 401. Do not pass the index digest to awk as `-v index=`; gawk reserves `index`. A tag `v6.7.0` is inspected as `6.7.0` because the publish tags drop the leading `v`. Sections are keyed per image repository (`## Image digests: <repo>`) and the step re-reads and retries after `gh release edit` to recover from concurrent sibling writers. 6.0.1 did not republish, so the 6.0.0 Release carries the 6.0.0 `ci-lint` digests. `ci-supply-chain` and `ci-iac` 6.0.0 scans failed, so those tags were not published.
 - **CodeQL reusable workflow untrusted checkout:** in a reusable workflow whose only trigger is `workflow_call` and that has no in-repo caller, CodeQL resolves no trigger events, treats every `${{ }}` expression as untrusted, and treats the job as non-privileged. CodeQL also treats inputs or step outputs named `*ref*`, `*sha*`, or `*head*` feeding a checkout `ref:` as pull-request heads regardless of trigger. Even with an in-repo caller, a bare `ref: ${{ inputs.<*ref*|*head*|*branch*> }}` checkout is flagged as a PR-head checkout by heuristic, turning any later `python x.py` or `pip install -r` into a cache-poisoning/untrusted-checkout alert; use the compound form `inputs.scripts_ref || github.sha` (as `common-scaffold-verify.yml` does) so CodeQL traces `scripts_ref` through callers by data flow instead. Avoid expression-driven checkouts in callerless `workflow_call`-only reusables.
 - **Size class:** CI toolchain images pass `size_class: ci_toolchain` so
   container-build reads `ci_image_max_size_mb` (2000, DOCKER-PERF-002). Do not
@@ -135,13 +136,15 @@ python3 .github/scaffold/scripts/issues-sync.py \
   signatures, so verify Hub pulls against `ghcr.io`. The signer identity is
   containerdevops `container-publish.yml`, not a commondevops workflow. The packages
   are private, so an anonymous local `cosign verify` returns 401.
-- **ci-iac efficiency floor:** the in-image OpenSSL 3.5.10 upgrade leaves the
-  replaced base files in a lower layer, so ci-iac scores dive 94.70%.
-  `ci-iac-image.yml` passes `min_image_efficiency_percent: "94.5"`, which
-  containerdevops ≥ 6.14.0 accepts only while `docs/guardrail-deviations.yml`
-  holds the matching DOCKER-PERF-001 entry with an unexpired `review` (CMN-DIVE-001).
-  The input, `repo_value`, and `review` move together; a past review fails the
-  build. Remove all three with the OpenSSL upgrade when the DHI base ships 3.5.10.
+- **OpenSSL in the images:** the DHI bases ship 3.5.10. Do not upgrade it in a
+  final stage again: the replaced files stay in a lower layer and cost dive
+  efficiency. Each Dockerfile fails when an older base comes back.
+- **tflint and x/crypto:** tflint imports `golang.org/x/crypto/openpgp`, which
+  x/crypto 0.60 removed. The ci-iac stage holds x/crypto at 0.59 with a
+  `replace`. To test that code path, set `signature = "pgp"` in the plugin
+  block; tflint prefers the release attestation otherwise.
+- **age stays at 1.3.2:** from 1.4.0 `age-keygen` creates post-quantum keys by
+  default. Check that sops accepts them before a bump.
 - **Caller permissions:** reusable workflows cannot escalate. Build callers must
   grant `packages: write` (ephemeral GHCR handoff) or the run dies at
   **startup_failure**. Scan callers of a `ghcr.io/` image must grant
@@ -189,7 +192,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 - **DHI `status.d`:** after `apt-get purge` of `-dev` packages, also delete
   `/var/lib/dpkg/status.d/<pkg>` or Trivy reports phantom linux-libc-dev CVEs.
 - **Size gate:** measure with `du -sxm /`, not `docker inspect .Size` (store-dependent).
-- mcp must stay on 1.x (`==1.29.0`); mcp 2.x breaks semgrep.
+- **semgrep lock:** `scripts/ci-overrides.txt` overrides the mcp and wcmatch pins. Install both locks with `--no-deps`. See [scanner-exceptions.md](scanner-exceptions.md).
 - **Dependabot registries:** personal private repos need `registries:` wired to
   Dependabot secrets (`DEPENDABOT_GITHUB_TOKEN`, `DOCKERHUB_*`). Without them,
   updates fail with 401/403 on private submodules, reusable workflows, and `dhi.io`.
@@ -207,8 +210,8 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Suggested next work
 
-1. **Images, before 2026-12-31 (v6.22.0):** CMN-IACGO-001 (ci-iac on Go 1.27.5), CMN-DIVE-001-T2 (remove the 94.5% override and the DOCKER-PERF-001 deviation), CMN-GITLEAKS-001 (brotli in gitleaks), and CMN-MCP-001 (try an override of semgrep's `mcp==1.29.0`; renew DOCKER-SEC-001, due 2027-01-03, only if the scan results differ). Do not extend a deviation without a new scan or more than 14 days ahead.
-2. The image release must run on containerdevops 6.16.0 or newer. Close CMN-CHECKOUT-001-T2 when one release shows a digest section for each of the three images.
+1. **Digests (v6.22.1):** after the v6.22.0 images publish, write the new digests back (CI-062) and dispatch `devops-security.yml`.
+2. Close CMN-CHECKOUT-001-T2 when one release shows a digest section for each of the three images.
 3. Other ops repositories still pin older commondevops and containerdevops refs. Their adoption Epics are filed in each repository: androiddevops AND-OPS-001 (#85), cppdevops CPPD-WAVE6-001 (#228), nodedevops NDO-WAVE6-001 (#18), pydevops PDO-WAVE6-001 (#312), rustdevops RDO-CMN-001 (#22).
 4. **CMN-SECORCH-002-T3 (owner action):** after default-branch uploads populate the renamed `trivy-image-*` / `trivy-posture-*` categories, delete the 11 stale Trivy configurations (`trivy-ci-lint-debian`, `trivy-ci-lint-posture-debian`, `trivy-ci-lint-alpine`, `trivy-ci-lint-posture-alpine`, `trivy-ci-supply-chain-alpine`, `trivy-ci-supply-chain-posture-alpine`, `trivy-ci-supply-chain-debian`, `trivy-ci-supply-chain-posture-debian`, `trivy-ci-iac`, `trivy-ci-lint`, `trivy-ci-supply-chain`) in Security → Code scanning → Tool status → Delete configuration (not via the analyses DELETE API).
 5. **CMN-SECORCH-002-T4:** run the orchestrator with empty image lists from another repository.
@@ -216,6 +219,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Recent history
 
+- 2026-12-21: **v6.22.0** rebuilds the three images on Go 1.27.5 and the current DHI bases, overrides the semgrep pins, and retires both deviations. Both scans run without an ignore entry.
 - 2026-12-21: **v6.21.0** (ops wave 7, #488, #491, #492, #496) pins guardrails and scaffold 1.23.0, runs reusable helper scripts from the pinned checkout, closes the gaps in the suppression, horizon, digest, and threshold checks, and adds the workflow-job, alert, and signature checks.
 - 2026-12-20: scheduled runs work again in this repository and in containerdevops (artifact sweep). None had landed since 2026-10-30.
 - 2026-12-18: **v6.20.1** writes back `ci-lint` `6.20.0` digests (`2d96d343…` Debian, `65bb571a…` Alpine). **v6.20.0** (`91b2d06`, `CMN-WF-006`) rebuilt `ci-lint` on Go 1.27.5 + `klauspost/compress v1.20.5` and extended `check-sops-ciphertext.sh` / `common-sops-verify`, `common-ansible-verify`, `common-infra-lint`, and `common-tofu-verify`.

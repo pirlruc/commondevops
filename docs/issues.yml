@@ -2511,7 +2511,7 @@ milestones:
               - PY-TEST-002
 
       - id: CMN-MCP-001
-        status: open
+        status: done
         title: Accept the semgrep mcp pin until a release allows 1.30.0
         decision: >-
           In the context of the ci-lint image, facing semgrep 1.185.0
@@ -2534,6 +2534,32 @@ milestones:
                 - docker/ci-lint/.trivyignore.yaml
             verification:
               - The deviation id is DOCKER-SEC-001 and the review date is 2027-02-23
+            guardrail_refs:
+              - DOCKER-SEC-001
+          - id: CMN-MCP-001-T2
+            status: done
+            title: Override the mcp and wcmatch pins in both locks
+            instructions:
+              files:
+                - scripts/ci-overrides.txt
+                - scripts/requirements.txt
+                - docker/ci-lint/requirements.txt
+                - docs/scanner-exceptions.md
+                - docs/guardrail-deviations.yml
+            verification:
+              - semgrep reports the same findings, scanned files, and skipped files with both sets of versions
+              - The ci-lint image scan is clean with an empty ignore file
+            guardrail_refs:
+              - DOCKER-SEC-001
+              - SC-TRIAGE-001
+          - id: CMN-MCP-001-T3
+            status: done
+            title: Scan scripts/requirements.txt in common-supply-chain
+            instructions:
+              files:
+                - .github/workflows/common-supply-chain.yml
+            verification:
+              - No scanner in common-supply-chain skips scripts/requirements.txt or scripts/ci-requirements.in
             guardrail_refs:
               - DOCKER-SEC-001
 
@@ -3426,7 +3452,7 @@ milestones:
         - CI-062
         - SC-SIGN-002
     - id: CMN-DIVE-001
-      status: open
+      status: done
       title: Hold ci-iac at 94.5% dive efficiency until the DHI base ships OpenSSL 3.5.10
       decision: >-
         In the context of the ci-iac image, facing an in-image OpenSSL
@@ -3460,7 +3486,7 @@ milestones:
         guardrail_refs:
         - DOCKER-PERF-001
       - id: CMN-DIVE-001-T2
-        status: open
+        status: done
         title: Remove the override when the DHI base ships OpenSSL 3.5.10
         instructions:
           files:
@@ -3475,7 +3501,7 @@ milestones:
         - DOCKER-PERF-001
         - DOCKER-BUILD-006
     - id: CMN-GITLEAKS-001
-      status: open
+      status: done
       title: Rebuild gitleaks in ci-lint with a fixed brotli module
       decision: >-
         In the context of the ci-lint image, facing GO-2026-6888 (Critical)
@@ -3503,7 +3529,7 @@ milestones:
       - SC-TRIAGE-002
       tasks:
       - id: CMN-GITLEAKS-001-T1
-        status: open
+        status: done
         title: Override brotli in the gitleaks build stage
         instructions:
           files:
@@ -3514,7 +3540,7 @@ milestones:
         guardrail_refs:
         - SC-TRIAGE-002
     - id: CMN-IACGO-001
-      status: open
+      status: done
       title: Rebuild ci-iac on Go 1.27.5 without the open module advisories
       decision: >-
         In the context of the ci-iac image, facing Go stdlib and module
@@ -3547,7 +3573,7 @@ milestones:
       - SC-TRIAGE-002
       tasks:
       - id: CMN-IACGO-001-T1
-        status: open
+        status: done
         title: Move the Go stages to 1.27.5 and raise the module overrides
         instructions:
           files:

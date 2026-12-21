@@ -211,7 +211,8 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: |
           set -euo pipefail
-          python3 -m pip install --user --require-hashes -r _commondevops/scripts/requirements.txt
+          # --no-deps: the lock overrides two semgrep pins (scripts/ci-overrides.txt).
+          python3 -m pip install --user --no-deps --require-hashes -r _commondevops/scripts/requirements.txt
           echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
 
       - name: Resolve lint thresholds
