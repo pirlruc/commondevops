@@ -3623,7 +3623,7 @@ milestones:
         guardrail_refs:
         - PY-CPLX-002
     - id: CMN-SECORCH-002
-      status: open
+      status: done
       title: Make devops-security-orchestrator reusable for image-less callers and adopt containerdevops 6.16.0
       decision: >-
         In the context of sibling repos adopting the shared security
@@ -3694,7 +3694,7 @@ milestones:
         guardrail_refs:
         - CI-034
       - id: CMN-SECORCH-002-T3
-        status: open
+        status: done
         title: Owner deletes stale Trivy code-scanning configurations after renamed categories upload on main
         instructions:
           files:
