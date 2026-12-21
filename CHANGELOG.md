@@ -19,6 +19,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - `docs/issues.yml` proposes CMN-LIVE-001 (a reusable schedule liveness job) and CMN-LINKLINT-001 (the link linter from the pinned SHA). No workflow changes.
 - `docs/issues.yml` proposes six reusable checks: threshold comparison, hermetic tests, tenant outsider test, contract lock, version sources, and the private guardrails checkout. No workflow changes.
 
+### Fixed
+
+- `common-openapi-diff`, `common-tla-verify`, `common-scope-audit`, and the SwiftLint, SwiftFormat, and Maestro steps of `common-ios-xcode` run their helper scripts from a checkout of this repository at `scripts_ref`. They ran them from the caller, so a caller without a copy failed (CMN-CALLER-001, CMN-OPENAPI-001).
+- `common-openapi-diff` fails when `spec` does not exist, and `common-tla-verify` fails when `specs_dir` has no model. Both passed, so a wrong path stayed green. `allow_missing: true` restores the old result.
+- Parallel calls of those four workflows with different inputs no longer cancel each other.
+- `common-ios-xcode` downloads the macOS SwiftLint archive. It pinned the Windows ARM build, so `run_swiftlint: true` always failed.
+
 ## [6.20.1] - 2026-12-18
 
 Workflow and documentation release: no change under `docker/`, so `release-scope` does not republish images.

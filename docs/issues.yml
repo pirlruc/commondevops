@@ -1715,7 +1715,7 @@ milestones:
           requiring a PAT `release_token`, accepting
           backward-compatible input additions.
       - id: CMN-OPENAPI-001
-        status: open
+        status: done
         title: Add reusable OpenAPI breaking-change diff workflow
         overview:
           problem: >-
@@ -1731,6 +1731,45 @@ milestones:
           `common-openapi-diff.yml` workflow, to achieve uniform API
           compatibility gating and digest-pinned tooling, accepting
           one additional reusable workflow in `commondevops`.
+      - id: CMN-CALLER-001
+        status: done
+        title: Run reusable helper scripts from the pinned commondevops checkout
+        decision: >-
+          In the context of reusable workflows that call a helper script, facing jobs
+          that read the script from the caller and fail when it has no copy, we
+          decided to check out this repository at scripts_ref for every helper, to
+          achieve one reviewed copy per pin, accepting one more checkout per job.
+        overview:
+          problem: >-
+            Four reusable workflows run scripts/ from the caller checkout. Self-tests
+            run inside this repository, so they pass. Two of them also pass when
+            their input path does not exist.
+          goal: A caller with no scripts folder can use every reusable workflow.
+        acceptance_criteria:
+          - A caller without scripts/ passes common-openapi-diff and common-tla-verify
+          - A missing input path fails unless allow_missing is true
+          - A test fails when a reusable workflow runs a script from the caller
+        guardrail_refs:
+          - CI-034
+          - CI-035
+        tasks:
+          - id: CMN-CALLER-001-T1
+            status: done
+            title: Check out the helper scripts at scripts_ref in the four workflows
+            instructions:
+              files:
+                - .github/workflows/common-openapi-diff.yml
+                - .github/workflows/common-tla-verify.yml
+                - .github/workflows/common-scope-audit.yml
+                - .github/workflows/common-ios-xcode.yml
+                - scripts/openapi-diff.sh
+                - scripts/run-tlc.sh
+                - scripts/test_cross_repo_scripts.py
+            verification:
+              - sh scripts/run-script-tests.sh
+            guardrail_refs:
+              - CI-034
+              - CI-035
       - id: CMN-REL-002
         status: open
         title: Support direct static file attachments and optional SBOM generation in common-release-sign

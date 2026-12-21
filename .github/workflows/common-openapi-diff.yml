@@ -11,13 +11,18 @@ on:
         required: false
         type: string
         default: fixtures/openapi/petstore.yaml
+      allow_missing:
+        description: Pass when the document does not exist. The default fails (CI-035).
+        required: false
+        type: boolean
+        default: false
       base_ref:
         description: Git ref of the previous document. Empty uses the pull request base.
         required: false
         type: string
         default: ""
       scripts_ref:
-        description: Must equal the caller's uses pin (CI-034). Not checked out.
+        description: Must equal the caller's uses pin (CI-034). The helper scripts are checked out at this ref.
         required: false
         type: string
         default: ""
@@ -26,11 +31,18 @@ on:
         required: false
         type: boolean
         default: true
+    secrets:
+      checkout_token:
+        description: Token that can read commondevops. Empty uses the workflow token.
+        required: false
   workflow_dispatch:
     inputs:
       spec:
         type: string
         default: fixtures/openapi/petstore.yaml
+      allow_missing:
+        type: boolean
+        default: false
       base_ref:
         type: string
         default: ""
@@ -44,7 +56,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: openapi-${{ github.workflow }}-${{ github.ref }}
+  group: openapi-${{ github.workflow }}-${{ github.ref }}-${{ inputs.spec }}
   cancel-in-progress: true
 
 jobs:
@@ -71,16 +83,34 @@ jobs:
             exit 1
           fi
 
+      - name: Checkout commondevops scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ inputs.scripts_ref || github.sha }}
+          token: ${{ secrets.checkout_token || github.token }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/openapi-diff.sh
+            scripts/fetch-verified.sh
+          sparse-checkout-cone-mode: false
+
       - name: oasdiff breaking
         env:
           SPEC: ${{ inputs.spec }}
           BASE_REF: ${{ inputs.base_ref }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
+          ALLOW_MISSING: ${{ inputs.allow_missing }}
         run: |
           set -eu
           if [ ! -f "${SPEC}" ]; then
-            echo "note: ${SPEC} is missing; nothing to check"
-            exit 0
+            if [ "${ALLOW_MISSING}" = "true" ]; then
+              echo "note: ${SPEC} is missing and allow_missing is true"
+              exit 0
+            fi
+            echo "::error::${SPEC} does not exist. Fix spec, or pass allow_missing: true." >&2
+            exit 1
           fi
           base="${BASE_REF}"
           if [ -z "${base}" ]; then
@@ -93,7 +123,7 @@ jobs:
           mkdir -p .openapi-base
           if git cat-file -e "${base}:${SPEC}" 2>/dev/null; then
             git show "${base}:${SPEC}" > .openapi-base/previous.yaml
-            bash scripts/openapi-diff.sh .openapi-base/previous.yaml "${SPEC}"
+            bash _commondevops/scripts/openapi-diff.sh .openapi-base/previous.yaml "${SPEC}"
           else
             echo "note: ${SPEC} is new at ${base}"
           fi

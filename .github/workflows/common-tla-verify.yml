@@ -1,7 +1,8 @@
 name: Common TLA Verify (reusable)
 
 # CI-068. TLC on every specs/*.tla that has a sibling .cfg.
-# A tree with no model succeeds so a caller can keep the job.
+# A tree with no model fails, so a wrong specs_dir is not green (CI-035).
+# A caller that has no model yet passes allow_missing: true.
 
 on:
   workflow_call:
@@ -11,8 +12,13 @@ on:
         required: false
         type: string
         default: specs
+      allow_missing:
+        description: Pass when specs_dir has no model. The default fails (CI-035).
+        required: false
+        type: boolean
+        default: false
       scripts_ref:
-        description: Must equal the caller's uses pin (CI-034). Not checked out.
+        description: Must equal the caller's uses pin (CI-034). The helper scripts are checked out at this ref.
         required: false
         type: string
         default: ""
@@ -21,11 +27,18 @@ on:
         required: false
         type: boolean
         default: true
+    secrets:
+      checkout_token:
+        description: Token that can read commondevops. Empty uses the workflow token.
+        required: false
   workflow_dispatch:
     inputs:
       specs_dir:
         type: string
         default: fixtures/tla
+      allow_missing:
+        type: boolean
+        default: false
       scripts_ref:
         type: string
         default: ""
@@ -36,7 +49,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: tla-${{ github.workflow }}-${{ github.ref }}
+  group: tla-${{ github.workflow }}-${{ github.ref }}-${{ inputs.specs_dir }}
   cancel-in-progress: true
 
 jobs:
@@ -62,7 +75,21 @@ jobs:
             exit 1
           fi
 
+      - name: Checkout commondevops scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ inputs.scripts_ref || github.sha }}
+          token: ${{ secrets.checkout_token || github.token }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/run-tlc.sh
+            scripts/fetch-verified.sh
+          sparse-checkout-cone-mode: false
+
       - name: TLC
         env:
           SPECS: ${{ inputs.specs_dir }}
-        run: bash scripts/run-tlc.sh "${SPECS}"
+          TLA_ALLOW_MISSING: ${{ inputs.allow_missing }}
+        run: bash _commondevops/scripts/run-tlc.sh "${SPECS}"
