@@ -58,7 +58,7 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | CMN-RUN-001 — `runs_on` on documentation callers | Done (already on the five workflows; recorded in `docs/workflows.md`) |
 | CMN-HYG-001 — doc hygiene check | Done (this wave; tag with 6.7.0) |
 | CMN-PY-001 — Python profile gate | Done (`6.19.0`) |
-| CMN-SECORCH-002 — Reusable security orchestrator + containerdevops 6.16.0 | T1/T2 done (`6.19.0`); T4 done (live run from another repository); T3 (owner stale code-scanning config delete) open |
+| CMN-SECORCH-002 — Reusable security orchestrator + containerdevops 6.16.0 | Done. The owner deleted the 11 stale configurations on 2026-12-21 |
 | CMN-CALLER-001, CMN-GATE-002, CMN-DRIFT-002, CMN-SUPP-003, CMN-ALERT-001, CMN-SKIPNEEDS-001, CMN-CONC-003, CMN-INREF-001, CMN-LINKLINT-001, CMN-REL-001, CMN-OPENAPI-001, CMN-SELFPACK-001 | Done (`6.21.0`) |
 | CMN-MCP-001, CMN-DIVE-001, CMN-GITLEAKS-001, CMN-IACGO-001 | Done (`6.22.0`). No deviation is open |
 
@@ -210,8 +210,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 ## Suggested next work
 
 1. Other ops repositories still pin older commondevops and containerdevops refs. Their adoption Epics are filed in each repository: androiddevops AND-OPS-001 (#85), cppdevops CPPD-WAVE6-001 (#228), nodedevops NDO-WAVE6-001 (#18), pydevops PDO-WAVE6-001 (#312), rustdevops RDO-CMN-001 (#22).
-2. **CMN-SECORCH-002-T3 (owner action):** after default-branch uploads populate the renamed `trivy-image-*` / `trivy-posture-*` categories, delete the 11 stale Trivy configurations (`trivy-ci-lint-debian`, `trivy-ci-lint-posture-debian`, `trivy-ci-lint-alpine`, `trivy-ci-lint-posture-alpine`, `trivy-ci-supply-chain-alpine`, `trivy-ci-supply-chain-posture-alpine`, `trivy-ci-supply-chain-debian`, `trivy-ci-supply-chain-posture-debian`, `trivy-ci-iac`, `trivy-ci-lint`, `trivy-ci-supply-chain`) in Security → Code scanning → Tool status → Delete configuration (not via the analyses DELETE API).
-3. New reusable workflows that wrap scripts which exist: CMN-LIVE-001, CMN-POLICY-001, CMN-GRCHECKOUT-001.
+2. New reusable workflows that wrap scripts which exist: CMN-LIVE-001, CMN-POLICY-001, CMN-GRCHECKOUT-001.
 
 ## Recent history
 
