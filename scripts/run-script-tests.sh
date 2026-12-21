@@ -30,6 +30,7 @@ check_tenant_outsider
 check_threshold_drift
 check_workflow_jobs
 check_workflow_permissions
+concurrency_texts
 config_lint
 cron_schedule
 deviation_reminder

@@ -6,7 +6,7 @@
 |-------|-------|
 | **Folder** | `ops/commondevops/` |
 | **Remote** | <https://github.com/pirlruc/commondevops> (public). Image publishes are finished. The owner can set the repo private. Do not change visibility from an agent session. |
-| **Branch** | `main`. Release **v6.27.0**. Guardrails **1.23.0** (`dbf920f7bdf22f763221895a05be995aa1bb6bc5`). Scaffold **1.23.0** (`6147210a9d803e4d94833f325843cd50dc27fa9b`), infra archetype. |
+| **Branch** | `main`. Release **v6.28.0**. Guardrails **1.23.0** (`dbf920f7bdf22f763221895a05be995aa1bb6bc5`). Scaffold **1.23.0** (`6147210a9d803e4d94833f325843cd50dc27fa9b`), infra archetype. |
 | **Role** | Reusable GitHub Actions for infra lint, secrets/SAST, supply-chain, Scorecard, OpenTofu, SOPS, release + `ci-lint` / `ci-supply-chain` / `ci-iac` images |
 | **Type** | CI infrastructure |
 
@@ -19,7 +19,7 @@ matching `scripts_ref` + `checkout_token`. `common-doc-verify.yml` /
 `common-scaffold-verify.yml` ship in 4.1.0; older pins do not have them.
 
 Companion: [containerdevops](https://github.com/pirlruc/containerdevops)
-**6.22.0** (`843e96a987bbc8f1ae583b1c97c5193219d4bd3b`). Callers compose GHCR
+**6.23.0**. The workflows here still pin 6.22.0 until v6.29.0. Callers compose GHCR
 refs from `handoff_package` + `digest`.
 `common-doc-verify.yml` / `common-scaffold-verify.yml` shipped in **4.1.0**
 (`dcd9ca1c4eb8faedba170fef5dbecc61d7b284b3`) and remain. Callers must re-pin
@@ -66,7 +66,8 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | CMN-CONTRACT-001, CMN-CLIENT-001, CMN-TENANT-001, CMN-HERMETIC-001, CMN-LEAK-001, CMN-MIGRATE-001, CMN-CANARY-001, CMN-PYTEST-001, CMN-CFG-001, CMN-ACTEST-001 | Done (`6.26.0`) |
 | CMN-RESCANREF-001 | Done (`6.27.0`) |
 | CMN-TENANT-002, CMN-PYTEST-002, CMN-RESCANREF-002, CMN-RELCHECK-002, CMN-HARNESS-002, CMN-TOOLPIN-002 | Done (`6.28.0`) |
-| CMN-REQUIRED-001 | The job `required` is in `devops-ci.yml` (`6.28.0`). Open until the ruleset requires it |
+| CMN-REQUIRED-001 | Done (`6.28.0`). The default-branch ruleset requires `required / aggregate` since 2026-12-21 |
+| CMN-CONCNAME-001 | Done on `main`. Ships in v6.29.0 |
 | CMN-JOBSHA-001 | Open. CI-034 deviation until 2027-03-31, waits for guardrails GR-JOBSHA-001 |
 | CMN-IMGVERIFY-001 | Done in containerdevops 6.22.0 as `verify_prefixes` of `container-compose-rescan.yml` |
 

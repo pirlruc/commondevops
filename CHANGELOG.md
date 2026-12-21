@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Stricter gates
+
+- `check_concurrency_groups` fails when two reusable workflows of a repository have the same group text, because a caller of both has one cancelled. `ops-repo-ci` and `common-policy` run it (CI-058, CMN-CONCNAME-001).
+
 ## [6.28.0] - 2026-12-21
 
 Workflow release: no image is republished.

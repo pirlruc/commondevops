@@ -4941,7 +4941,7 @@ milestones:
         verification:
         - python scripts/caller_harness.py local
     - id: CMN-REQUIRED-001
-      status: open
+      status: done
       title: Block a merge on every job with one required check
       decision: >-
         In the context of the default branch rules, facing tests, secret
@@ -4974,7 +4974,7 @@ milestones:
         verification:
         - sh scripts/check-ci-local.sh
       - id: CMN-REQUIRED-001-T2
-        status: open
+        status: done
         title: Require the check in the default-branch ruleset
         instructions:
           files:
@@ -5043,3 +5043,34 @@ milestones:
           - docs/guardrail-deviations.yml
         verification:
         - The pinned CI-034 names the job context as a source
+    - id: CMN-CONCNAME-001
+      status: done
+      title: Reject one group text in two reusable workflows
+      decision: >-
+        In the context of a caller that uses several reusable workflows,
+        facing groups that differ only in their inputs, we decided to compare
+        the group texts of all reusable workflows of a repository, to achieve
+        calls that cannot cancel each other, accepting that a repository with
+        equal texts fails until it renames one.
+      overview:
+        problem: >-
+          github.workflow is the caller. Two reusable workflows with the same
+          group text and equal inputs share a group, so one is cancelled.
+          check_concurrency_groups looks at one file at a time and does not
+          see it.
+        goal: >-
+          The policy check names the workflows that share a text.
+      acceptance_criteria:
+      - Two reusable workflows with one text fail, also when one uses format()
+      - The reusable workflows of this repository pass
+      guardrail_refs:
+      - CI-058
+      tasks:
+      - id: CMN-CONCNAME-001-T1
+        status: done
+        title: Compare the group texts
+        instructions:
+          files:
+          - scripts/check_concurrency_groups.py
+        verification:
+        - python -m pytest scripts/test_check_concurrency_targets.py
