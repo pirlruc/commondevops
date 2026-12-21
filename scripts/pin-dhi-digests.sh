@@ -14,11 +14,7 @@ mapfile -t FILES < <(
 	if [[ $# -gt 0 ]]; then
 		printf '%s\n' "$@"
 	else
-		printf '%s\n' \
-			"${ROOT}/docker/ci-lint/Dockerfile" \
-			"${ROOT}/docker/ci-lint/Dockerfile.alpine" \
-			"${ROOT}/docker/ci-supply-chain/Dockerfile" \
-			"${ROOT}/docker/ci-supply-chain/Dockerfile.alpine"
+		printf '%s\n' "${ROOT}"/docker/*/Dockerfile*
 	fi
 )
 
@@ -99,7 +95,7 @@ for line in pinmap_path.read_text(encoding="utf-8").splitlines():
     pins[ref] = dig
 
 pat = re.compile(
-    r"(?P<prefix>(?:FROM|COPY --from=))"
+    r"(?P<prefix>(?:FROM |COPY --from=))"
     r"(?P<ref>dhi\.io/[A-Za-z0-9._/-]+:[A-Za-z0-9._-]+)"
     r"(?:@sha256:[0-9a-f]+)?"
 )

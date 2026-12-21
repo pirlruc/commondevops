@@ -5075,7 +5075,7 @@ milestones:
         verification:
         - python -m pytest scripts/test_check_concurrency_targets.py
     - id: CMN-GATEINT-001
-      status: open
+      status: done
       title: Fail or warn when a gate did not check its input
       decision: >-
         In the context of gates that other repositories trust, facing input
@@ -5104,7 +5104,7 @@ milestones:
       - DOCKER-SEC-001
       tasks:
       - id: CMN-GATEINT-001-T1
-        status: open
+        status: done
         title: Read every ignore entry and name a missing list in a group
         instructions:
           files:
@@ -5113,7 +5113,7 @@ milestones:
         verification:
         - python -m pytest scripts/test_check_ignore_horizon.py scripts/test_check_concurrency_targets.py
       - id: CMN-GATEINT-001-T2
-        status: open
+        status: done
         title: Run the pinned suppression checker and report what did not run
         instructions:
           files:
@@ -5129,7 +5129,7 @@ milestones:
         verification:
         - python -m pytest scripts/test_gate_integrity.py
     - id: CMN-PUBSAFE-001
-      status: open
+      status: done
       title: Sign scheduled rebuilds and publish every image change
       decision: >-
         In the context of three images that a schedule rebuilds each month,
@@ -5153,7 +5153,7 @@ milestones:
       - CI-058
       tasks:
       - id: CMN-PUBSAFE-001-T1
-        status: open
+        status: done
         title: Pin containerdevops 6.24.0 and remove the scope scripts
         instructions:
           files:

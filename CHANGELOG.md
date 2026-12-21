@@ -21,6 +21,7 @@ Workflow release: no image is republished.
 
 ### Fixed
 
+- `pin-dhi-digests.sh` did not change a `FROM` line, only `COPY --from=`, and left out `docker/ci-iac/Dockerfile` without arguments.
 - The scheduled rebuilds of the three images are signed, a release is compared with the last tag that has an image, and a new run does not cancel one that publishes. containerdevops 6.24.0 (CMN-PUBSAFE-001).
 - `artifact-sweep` passed when it could not list the artifacts or the caches (CI-035, CMN-GATEINT-001).
 - A code scanning upload that fails in `common-supply-chain` or `common-scorecard` shows a warning (CMN-GATEINT-001).
