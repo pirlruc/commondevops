@@ -1,0 +1,164 @@
+name: Common Migration Roundtrip (reusable)
+
+# Upgrades a database with rows from the last release to this commit, and replays the
+# new migrations down and up (APP-SQL-001). It does not depend on a migration tool:
+# the caller supplies the commands. Callers grant contents: read.
+
+on:
+  workflow_call:
+    inputs:
+      setup_command:
+        description: Command that starts the database and installs the migration tool
+        required: false
+        type: string
+        default: ""
+      upgrade_command:
+        description: Applies the migrations of the current folder to the newest revision.
+        required: true
+        type: string
+      downgrade_command:
+        description: Goes back to TARGET_REVISION. An empty value means an empty database.
+        required: true
+        type: string
+      seed_command:
+        description: Writes rows. It runs in the tree of the last release, and CURRENT_TREE has the path of the current one.
+        required: true
+        type: string
+      counts_command:
+        description: Prints a JSON object with the number of rows of each table.
+        required: true
+        type: string
+      revision_command:
+        description: Prints the revision of the database, or nothing when it is empty.
+        required: true
+        type: string
+      changed_tables:
+        description: Space-separated tables that a new migration changes on purpose
+        required: false
+        type: string
+        default: ""
+      timeout_minutes:
+        description: Time limit of the job
+        required: false
+        type: number
+        default: 20
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+  workflow_dispatch:
+    inputs:
+      setup_command:
+        description: Command that starts the database and installs the migration tool
+        type: string
+        default: ""
+      upgrade_command:
+        description: Applies the migrations of the current folder to the newest revision.
+        required: true
+        type: string
+      downgrade_command:
+        description: Goes back to TARGET_REVISION. An empty value means an empty database.
+        required: true
+        type: string
+      seed_command:
+        description: Writes rows. It runs in the tree of the last release, and CURRENT_TREE has the path of the current one.
+        required: true
+        type: string
+      counts_command:
+        description: Prints a JSON object with the number of rows of each table.
+        required: true
+        type: string
+      revision_command:
+        description: Prints the revision of the database, or nothing when it is empty.
+        required: true
+        type: string
+      changed_tables:
+        description: Space-separated tables that a new migration changes on purpose
+        type: string
+        default: ""
+      timeout_minutes:
+        description: Time limit of the job
+        type: number
+        default: 20
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+concurrency:
+  group: >-
+    ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Migration Roundtrip (reusable)'
+        && format('dispatch-{0}-{1}', github.workflow, github.ref)
+        || format('call-migration-{0}-{1}-{2}', github.workflow, github.ref, inputs.concurrency_suffix) }}
+  cancel-in-progress: true
+
+jobs:
+  roundtrip:
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
+    timeout-minutes: ${{ inputs.timeout_minutes }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # github.workflow_sha is the caller. The job context has the commit of this file.
+      - name: Read the commit of this workflow (CI-034)
+        id: self
+        env:
+          JOB: ${{ toJSON(job) }}
+        run: |
+          set -euo pipefail
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not name the commit of this workflow"
+            exit 1
+          fi
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout the scripts of this workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ steps.self.outputs.pin }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/migration_roundtrip.py
+          sparse-checkout-cone-mode: false
+
+      - name: Set up the database
+        if: inputs.setup_command != ''
+        env:
+          SETUP: ${{ inputs.setup_command }}
+        run: bash -euo pipefail -c "${SETUP}"
+
+      - name: Upgrade, downgrade, and upgrade
+        env:
+          UPGRADE_COMMAND: ${{ inputs.upgrade_command }}
+          DOWNGRADE_COMMAND: ${{ inputs.downgrade_command }}
+          SEED_COMMAND: ${{ inputs.seed_command }}
+          COUNTS_COMMAND: ${{ inputs.counts_command }}
+          REVISION_COMMAND: ${{ inputs.revision_command }}
+          CHANGED_TABLES: ${{ inputs.changed_tables }}
+        run: python3 _commondevops/scripts/migration_roundtrip.py --changed-tables "${CHANGED_TABLES}"

@@ -1,0 +1,13 @@
+{
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/token",
+      "responses": [
+        {"drop": true},
+        {"status": 429, "headers": {"Retry-After": "2"}},
+        {"status": 200, "json": {"token": "made-up"}}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,239 @@
+name: Common Config Lint (reusable)
+
+# Checks configuration files before a service reads them: YAML, JSON, and TOML syntax
+# with repeated keys, JSON Schema, nginx, Caddy, and systemd units (CI-035).
+# common-infra-lint has the style check of yamllint. Callers grant contents: read.
+
+on:
+  workflow_call:
+    inputs:
+      files:
+        description: YAML, JSON, and TOML files, one glob per line. A glob without a match fails.
+        required: false
+        type: string
+        default: ""
+      schemas:
+        description: JSON Schema checks, one glob=schema.json per line
+        required: false
+        type: string
+        default: ""
+      nginx_configs:
+        description: Main nginx files, one per line. Includes are read relative to that file.
+        required: false
+        type: string
+        default: ""
+      nginx_hosts:
+        description: Space-separated upstream names that only exist at run time
+        required: false
+        type: string
+        default: ""
+      nginx_image:
+        description: Image with a digest that has nginx
+        required: false
+        type: string
+        default: docker.io/library/nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+      caddyfiles:
+        description: Caddyfiles, one per line
+        required: false
+        type: string
+        default: ""
+      caddy_image:
+        description: Image with a digest that has Caddy
+        required: false
+        type: string
+        default: docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+      systemd_units:
+        description: >-
+          Unit files, one per line. A program that is not on the runner is not an
+          error.
+        required: false
+        type: string
+        default: ""
+      blocking:
+        description: Fail the job on a failed check. With false the job only warns.
+        required: false
+        type: boolean
+        default: true
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+  workflow_dispatch:
+    inputs:
+      files:
+        description: YAML, JSON, and TOML files, one glob per line. A glob without a match fails.
+        type: string
+        default: ""
+      schemas:
+        description: JSON Schema checks, one glob=schema.json per line
+        type: string
+        default: ""
+      nginx_configs:
+        description: Main nginx files, one per line. Includes are read relative to that file.
+        type: string
+        default: ""
+      nginx_hosts:
+        description: Space-separated upstream names that only exist at run time
+        type: string
+        default: ""
+      nginx_image:
+        description: Image with a digest that has nginx
+        type: string
+        default: docker.io/library/nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+      caddyfiles:
+        description: Caddyfiles, one per line
+        type: string
+        default: ""
+      caddy_image:
+        description: Image with a digest that has Caddy
+        type: string
+        default: docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+      systemd_units:
+        description: >-
+          Unit files, one per line. A program that is not on the runner is not an
+          error.
+        type: string
+        default: ""
+      blocking:
+        description: Fail the job on a failed check. With false the job only warns.
+        type: boolean
+        default: true
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+concurrency:
+  group: >-
+    ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Config Lint (reusable)'
+        && format('dispatch-{0}-{1}', github.workflow, github.ref)
+        || format('call-config-lint-{0}-{1}-{2}', github.workflow, github.ref, inputs.concurrency_suffix) }}
+  cancel-in-progress: true
+
+jobs:
+  config:
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # github.workflow_sha is the caller. The job context has the commit of this file.
+      - name: Read the commit of this workflow (CI-034)
+        id: self
+        env:
+          JOB: ${{ toJSON(job) }}
+        run: |
+          set -euo pipefail
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not name the commit of this workflow"
+            exit 1
+          fi
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout the scripts of this workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ steps.self.outputs.pin }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/config_lint.py
+            scripts/gate-aggregate.sh
+            scripts/lint-service-config.sh
+            scripts/scaffold-requirements.txt
+          sparse-checkout-cone-mode: false
+
+      - name: Check the inputs
+        env:
+          GIVEN: ${{ inputs.files }}${{ inputs.schemas }}${{ inputs.nginx_configs }}${{ inputs.caddyfiles }}${{ inputs.systemd_units }}
+          NGINX_IMAGE: ${{ inputs.nginx_image }}
+          CADDY_IMAGE: ${{ inputs.caddy_image }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${GIVEN//[[:space:]]/}" ]]; then
+            echo "::error::name at least one file (CI-035)"
+            exit 1
+          fi
+          for image in "${NGINX_IMAGE}" "${CADDY_IMAGE}"; do
+            [[ "${image}" == *@sha256:* ]] || { echo "::error::${image} needs a digest (CI-018)"; exit 1; }
+          done
+
+      - name: Install the parser
+        run: |
+          set -euo pipefail
+          python3 -m venv "${RUNNER_TEMP}/config"
+          "${RUNNER_TEMP}/config/bin/pip" install -q --require-hashes -r _commondevops/scripts/scaffold-requirements.txt
+          echo "${RUNNER_TEMP}/config/bin" >> "${GITHUB_PATH}"
+
+      - name: Syntax and schemas
+        id: files
+        if: inputs.files != '' || inputs.schemas != ''
+        continue-on-error: true
+        env:
+          FILES: ${{ inputs.files }}
+          SCHEMAS: ${{ inputs.schemas }}
+        run: python3 _commondevops/scripts/config_lint.py --files "${FILES}" --schemas "${SCHEMAS}"
+
+      - name: nginx
+        id: nginx
+        if: inputs.nginx_configs != ''
+        continue-on-error: true
+        env:
+          CONFIGS: ${{ inputs.nginx_configs }}
+          HOSTS: ${{ inputs.nginx_hosts }}
+          IMAGE: ${{ inputs.nginx_image }}
+        run: bash _commondevops/scripts/lint-service-config.sh nginx
+
+      - name: Caddy
+        id: caddy
+        if: inputs.caddyfiles != ''
+        continue-on-error: true
+        env:
+          CONFIGS: ${{ inputs.caddyfiles }}
+          IMAGE: ${{ inputs.caddy_image }}
+        run: bash _commondevops/scripts/lint-service-config.sh caddy
+
+      - name: systemd
+        id: systemd
+        if: inputs.systemd_units != ''
+        continue-on-error: true
+        env:
+          CONFIGS: ${{ inputs.systemd_units }}
+        run: bash _commondevops/scripts/lint-service-config.sh systemd
+
+      - name: Gate — configuration
+        env:
+          ADVISORY: ${{ inputs.blocking && 'false' || 'true' }}
+          RESULTS: >-
+            files=${{ steps.files.outcome }}
+            nginx=${{ steps.nginx.outcome }}
+            caddy=${{ steps.caddy.outcome }}
+            systemd=${{ steps.systemd.outcome }}
+        run: |
+          set -euo pipefail
+          read -ra results <<< "${RESULTS}"
+          bash _commondevops/scripts/gate-aggregate.sh "${results[@]}"

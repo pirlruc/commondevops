@@ -97,6 +97,79 @@ files:
     version = "1.2.3"
   version/old.json: |
     {"version": "1.2.2"}
+  client/generate.sh: |
+    mkdir -p client/out && echo "v1" > client/out/api.txt
+  client/out/api.txt: |
+    v1
+  client/old/api.txt: |
+    v0
+  tenant/server.py: |
+    import http.server, sys
+    class Api(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            allowed = self.headers.get("X-User") == "member" or sys.argv[2] == "open"
+            self.send_response(200 if allowed else 404)
+            self.end_headers()
+    http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), Api).serve_forever()
+  tenant/start.sh: |
+    nohup python3 tenant/server.py "$1" "$2" > /dev/null 2>&1 < /dev/null &
+    for _ in $(seq 50); do curl -s -o /dev/null "http://127.0.0.1:$1" && exit 0; sleep 0.1; done
+    exit 1
+  tenant/openapi.yaml: |
+    openapi: 3.0.3
+    info: {title: Harness, version: "1"}
+    paths:
+      /tenants/{id}: {get: {responses: {"200": {description: ok}}}}
+  tenant/seeds.json: |
+    {"outsider": {"X-User": "outsider"}, "member": {"X-User": "member"}, "params": {"id": "1"}}
+  leak/run.sh: |
+    echo "name=harness-marker-4711" > leak/markers
+    echo "INSERT INTO people VALUES ('$1');" > leak/dump.sql
+  migration/tool.sh: |
+    # A migration tool in a text file: one row per line, and the revision on the first line.
+    db="${RUNNER_TEMP:-/tmp}/harness-$1.db"
+    [ -f "$db" ] || echo "" > "$db"
+    case "$2" in
+      up) sed -i '1s/.*/r1/' "$db" ;;
+      down) sed -i "1s/.*/${TARGET_REVISION}/" "$db" ;;
+      stuck) true ;;
+      seed) echo row >> "$db" ;;
+      counts) echo "{\"rows\": $(($(wc -l < "$db") - 1))}" ;;
+      revision) head -n 1 "$db" ;;
+    esac
+  python/src/helper.py: |
+    """A helper."""
+
+
+    def double(number: int) -> int:
+        """Return twice the number."""
+        return number * 2
+  python/good/test_helper.py: |
+    """Tests."""
+
+    import unittest
+
+    import helper
+
+
+    class DoubleTest(unittest.TestCase):
+        """One case."""
+
+        def test_double(self) -> None:
+            """Twice the number."""
+            self.assertEqual(helper.double(2), 4)
+  python/bad/README.txt: |
+    No test is here, and that is not a pass.
+  settings/good.yaml: |
+    port: 80
+  settings/bad.yaml: |
+    port: 80
+    port: 81
+  settings/port.schema.json: |
+    {"type": "object", "required": ["port"]}
+  settings/nginx.conf: |
+    events {}
+    http { server { listen 80; location / { proxy_pass http://app:80; } } }
   docs/guardrail-deviations.yml: |
     deviations:
       - {id: DOCKER-SEC-001, key: harness, epic: HARNESS-001, why: The harness lists it and writes no issue, review: 2026-01-01}
@@ -111,6 +184,30 @@ changes:
     paths: {}
 
 cases:
+  common-client-contract:
+    pass: {generator_command: bash client/generate.sh, client_path: client/out, concurrency_suffix: pass}
+    fail: {generator_command: bash client/generate.sh, client_path: client/old, concurrency_suffix: fail}
+  common-tenant-outsider:
+    pass: &tenant {spec: tenant/openapi.yaml, seeds: tenant/seeds.json, base_url: "http://127.0.0.1:18471", start_command: bash tenant/start.sh 18471 closed, concurrency_suffix: pass}
+    fail: {<<: *tenant, base_url: "http://127.0.0.1:18472", start_command: bash tenant/start.sh 18472 open, concurrency_suffix: fail}
+  common-hermetic-tests:
+    pass: &hermetic {image: "docker.io/library/python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534", setup_command: apt-get -qq update && apt-get -qqy install faketime, test_command: python -c "import datetime; print(datetime.date.today())", concurrency_suffix: pass}
+    fail: {<<: *hermetic, test_command: python -c "import datetime; assert datetime.date.today().year < 2028", shift_days: 1500, concurrency_suffix: fail}
+  common-secret-leak:
+    pass: &leak {test_command: bash leak/run.sh nothing, markers: leak/markers, sources: leak/dump.sql, container_logs: false, concurrency_suffix: pass}
+    fail: {<<: *leak, test_command: bash leak/run.sh harness-marker-4711, concurrency_suffix: fail}
+  common-migration:
+    pass: {upgrade_command: bash migration/tool.sh pass up, downgrade_command: bash migration/tool.sh pass down, seed_command: bash migration/tool.sh pass seed, counts_command: bash migration/tool.sh pass counts, revision_command: bash migration/tool.sh pass revision, concurrency_suffix: pass}
+    fail: {upgrade_command: bash migration/tool.sh fail up, downgrade_command: bash migration/tool.sh fail stuck, seed_command: bash migration/tool.sh fail seed, counts_command: bash migration/tool.sh fail counts, revision_command: bash migration/tool.sh fail revision, concurrency_suffix: fail}
+  common-canary:
+    pass: {command: 'echo "{\"news\": {\"count\": 3, \"floor\": 1}}" > canary.json', concurrency_suffix: pass}
+    fail: {command: 'echo "{\"news\": {\"count\": 0, \"floor\": 1}}" > canary.json', concurrency_suffix: fail}
+  common-python-scripts-test:
+    pass: {source: python/src, tests: python/good, concurrency_suffix: pass}
+    fail: {source: python/src, tests: python/bad, concurrency_suffix: fail}
+  common-config-lint:
+    pass: {files: settings/good.yaml, schemas: settings/good.yaml=settings/port.schema.json, nginx_configs: settings/nginx.conf, nginx_hosts: app, concurrency_suffix: pass}
+    fail: {files: settings/*.yaml, concurrency_suffix: fail}
   common-infra-lint:
     pass: {blocking: true, shell_scripts: ops/good.sh, run_shfmt: true, concurrency_suffix: pass}
     fail: {blocking: true, shell_scripts: ops/bad.sh, concurrency_suffix: fail}

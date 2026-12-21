@@ -1,0 +1,157 @@
+name: Common Tenant Outsider (reusable)
+
+# Starts a test stack and calls every route of its OpenAPI document as a user of
+# another tenant (APP-TENANT-001, APP-TENANT-002). The answer has to be 403 or 404.
+# Callers grant contents: read.
+
+on:
+  workflow_call:
+    inputs:
+      spec:
+        description: Path of the OpenAPI document. The start command may write it.
+        required: true
+        type: string
+      start_command:
+        description: Command that starts the stack, waits until it is ready, and writes the seed file
+        required: true
+        type: string
+      base_url:
+        description: URL of the stack on this runner, such as http://127.0.0.1:8080
+        required: true
+        type: string
+      seeds:
+        description: Path of the JSON seed file with the headers of the outsider and of the member, and the identifiers for the path parameters
+        required: true
+        type: string
+      open_routes:
+        description: >-
+          Routes that an outsider may read, one 'METHOD /path: reason' per line.
+          A route without a tenant belongs here too.
+        required: false
+        type: string
+        default: ""
+      timeout_minutes:
+        description: Time limit of the job
+        required: false
+        type: number
+        default: 20
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+  workflow_dispatch:
+    inputs:
+      spec:
+        description: Path of the OpenAPI document. The start command may write it.
+        required: true
+        type: string
+      start_command:
+        description: Command that starts the stack, waits until it is ready, and writes the seed file
+        required: true
+        type: string
+      base_url:
+        description: URL of the stack on this runner, such as http://127.0.0.1:8080
+        required: true
+        type: string
+      seeds:
+        description: Path of the JSON seed file with the headers of the outsider and of the member, and the identifiers for the path parameters
+        required: true
+        type: string
+      open_routes:
+        description: >-
+          Routes that an outsider may read, one 'METHOD /path: reason' per line.
+          A route without a tenant belongs here too.
+        type: string
+        default: ""
+      timeout_minutes:
+        description: Time limit of the job
+        type: number
+        default: 20
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+concurrency:
+  group: >-
+    ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Tenant Outsider (reusable)'
+        && format('dispatch-{0}-{1}', github.workflow, github.ref)
+        || format('call-tenant-outsider-{0}-{1}-{2}', github.workflow, github.ref, inputs.concurrency_suffix) }}
+  cancel-in-progress: true
+
+jobs:
+  outsider:
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
+    timeout-minutes: ${{ inputs.timeout_minutes }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # github.workflow_sha is the caller. The job context has the commit of this file.
+      - name: Read the commit of this workflow (CI-034)
+        id: self
+        env:
+          JOB: ${{ toJSON(job) }}
+        run: |
+          set -euo pipefail
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not name the commit of this workflow"
+            exit 1
+          fi
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout the scripts of this workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ steps.self.outputs.pin }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/check_tenant_outsider.py
+            scripts/scaffold-requirements.txt
+          sparse-checkout-cone-mode: false
+
+      - name: Install the parser
+        run: |
+          set -euo pipefail
+          python3 -m venv "${RUNNER_TEMP}/tenant"
+          "${RUNNER_TEMP}/tenant/bin/pip" install -q --require-hashes -r _commondevops/scripts/scaffold-requirements.txt
+          echo "${RUNNER_TEMP}/tenant/bin" >> "${GITHUB_PATH}"
+
+      - name: Start the stack
+        env:
+          START: ${{ inputs.start_command }}
+        run: bash -euo pipefail -c "${START}"
+
+      - name: Call every route as an outsider
+        env:
+          SPEC: ${{ inputs.spec }}
+          BASE_URL: ${{ inputs.base_url }}
+          SEEDS: ${{ inputs.seeds }}
+          OPEN_ROUTES: ${{ inputs.open_routes }}
+        run: |
+          python3 _commondevops/scripts/check_tenant_outsider.py \
+            --spec "${SPEC}" --base-url "${BASE_URL}" --seeds "${SEEDS}" --open-routes "${OPEN_ROUTES}"

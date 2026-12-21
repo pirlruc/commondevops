@@ -1,0 +1,206 @@
+name: Common Client Contract (reusable)
+
+# Checks a client of an HTTP API: the vendored contract files match the locked
+# release, the lock is the newest release, and the generated client matches a new
+# generation (APP-HTTP-004, CI-008). Callers grant contents: read.
+
+on:
+  workflow_call:
+    inputs:
+      lock:
+        description: Path of the contract lock. Empty skips the lock checks.
+        required: false
+        type: string
+        default: ""
+      fail_on_outdated:
+        description: Fail when the service has a newer release than the lock. With false the job only warns.
+        required: false
+        type: boolean
+        default: true
+      generator_command:
+        description: Command that writes the client. Empty skips the generation.
+        required: false
+        type: string
+        default: ""
+      client_path:
+        description: Folder that the generator writes. It has to be tracked by git.
+        required: false
+        type: string
+        default: ""
+      generator_image:
+        description: Image with a digest that has the generator. Empty runs the command on the runner.
+        required: false
+        type: string
+        default: ""
+      clean:
+        description: Delete the tracked files of client_path before the generation, so a generator that writes nothing fails. Set false when hand-written files are in the folder.
+        required: false
+        type: boolean
+        default: true
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+    secrets:
+      contract_token:
+        description: Reads the release of the service and the script in pirlruc/github-scaffold. Needed with lock.
+        required: false
+  workflow_dispatch:
+    inputs:
+      lock:
+        description: Path of the contract lock. Empty skips the lock checks.
+        type: string
+        default: ""
+      fail_on_outdated:
+        description: Fail when the service has a newer release than the lock. With false the job only warns.
+        type: boolean
+        default: true
+      generator_command:
+        description: Command that writes the client. Empty skips the generation.
+        type: string
+        default: ""
+      client_path:
+        description: Folder that the generator writes. It has to be tracked by git.
+        type: string
+        default: ""
+      generator_image:
+        description: Image with a digest that has the generator. Empty runs the command on the runner.
+        type: string
+        default: ""
+      clean:
+        description: Delete the tracked files of client_path before the generation, so a generator that writes nothing fails. Set false when hand-written files are in the folder.
+        type: boolean
+        default: true
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+concurrency:
+  group: >-
+    ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Client Contract (reusable)'
+        && format('dispatch-{0}-{1}', github.workflow, github.ref)
+        || format('call-client-contract-{0}-{1}-{2}', github.workflow, github.ref, inputs.concurrency_suffix) }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    # The token is not a Dependabot secret (CI-024).
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the inputs
+        env:
+          LOCK: ${{ inputs.lock }}
+          GENERATOR: ${{ inputs.generator_command }}
+          CLIENT_PATH: ${{ inputs.client_path }}
+          IMAGE: ${{ inputs.generator_image }}
+          HAS_TOKEN: ${{ secrets.contract_token != '' }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          [[ -n "${LOCK}${GENERATOR}" ]] || fail "pass lock or generator_command. Without them nothing is checked (CI-035)"
+          if [[ -n "${LOCK}" && "${HAS_TOKEN}" != "true" ]]; then
+            fail "the secret contract_token is empty. It reads the service release and pirlruc/github-scaffold"
+          fi
+          if [[ -n "${GENERATOR}" ]]; then
+            [[ -n "$(git ls-files -- "${CLIENT_PATH:-.none}" | head -n 1)" ]] || fail "client_path '${CLIENT_PATH}' has no tracked file"
+            [[ -z "${IMAGE}" || "${IMAGE}" == *@sha256:* ]] || fail "generator_image needs a digest (CI-018)"
+          fi
+
+      - name: Checkout the lock script
+        if: inputs.lock != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/github-scaffold
+          ref: 6147210a9d803e4d94833f325843cd50dc27fa9b
+          token: ${{ secrets.contract_token }}
+          persist-credentials: false
+          path: _scaffold
+          sparse-checkout: scripts/contract_lock.py
+          sparse-checkout-cone-mode: false
+
+      - name: Contract files match the locked release
+        if: inputs.lock != ''
+        env:
+          LOCK: ${{ inputs.lock }}
+          GH_TOKEN: ${{ secrets.contract_token }}
+        run: python3 _scaffold/scripts/contract_lock.py --lock "${LOCK}" check --release
+
+      - name: The lock is the newest release
+        if: inputs.lock != ''
+        env:
+          LOCK: ${{ inputs.lock }}
+          FAIL: ${{ inputs.fail_on_outdated }}
+          GH_TOKEN: ${{ secrets.contract_token }}
+        run: |
+          set -euo pipefail
+          repository="$(jq -r .repository "${LOCK}")"
+          locked="$(jq -r .tag "${LOCK}")"
+          newest="$(gh api "repos/${repository}/releases/latest" --jq .tag_name)"
+          if [[ "${locked}" == "${newest}" ]]; then
+            echo "${locked} is the newest release of ${repository}"
+            exit 0
+          fi
+          level=warning
+          [[ "${FAIL}" == "true" ]] && level=error
+          echo "::${level}::the lock has ${repository} ${locked}, and the newest release is ${newest}"
+          [[ "${FAIL}" != "true" ]]
+
+      - name: Generate the client again
+        if: inputs.generator_command != ''
+        env:
+          GENERATOR: ${{ inputs.generator_command }}
+          CLIENT_PATH: ${{ inputs.client_path }}
+          IMAGE: ${{ inputs.generator_image }}
+          CLEAN: ${{ inputs.clean }}
+        run: |
+          set -euo pipefail
+          if [[ "${CLEAN}" == "true" ]]; then
+            git ls-files -z -- "${CLIENT_PATH}" | xargs -0 rm -f --
+          fi
+          if [[ -z "${IMAGE}" ]]; then
+            bash -euo pipefail -c "${GENERATOR}"
+          else
+            docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "${PWD}:/work" -w /work "${IMAGE}" sh -ec "${GENERATOR}"
+          fi
+
+      - name: The committed client is the generated one (CI-008)
+        if: inputs.generator_command != ''
+        env:
+          CLIENT_PATH: ${{ inputs.client_path }}
+        run: |
+          set -euo pipefail
+          changed="$(git status --porcelain --untracked-files=all -- "${CLIENT_PATH}")"
+          if [[ -n "${changed}" ]]; then
+            echo "${changed}"
+            git --no-pager diff --stat -- "${CLIENT_PATH}"
+            echo "::error::${CLIENT_PATH} differs from a new generation. Run the generator and commit the result"
+            exit 1
+          fi
+          echo "${CLIENT_PATH} matches"
