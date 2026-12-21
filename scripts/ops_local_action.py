@@ -32,6 +32,15 @@ class Action:
     path: str
 
 
+def _inputs(declared: Mapping[str, Any], given: Mapping[str, str], contexts: Mapping[str, Any]) -> dict[str, str]:
+    """Return the inputs of an action: its defaults, then the given values."""
+    if unknown := set(given) - set(declared):
+        raise ValueError(f"unknown inputs: {', '.join(sorted(unknown))}")
+    defaults = render_all({name: item.get("default") for name, item in declared.items()}, contexts)
+    values = {**defaults, **given}
+    return {name: NO_TOKEN if "token" in name and not value else value for name, value in values.items()}
+
+
 def load_action(step: Mapping[str, Any], workspace: Path, tools: Path, contexts: Mapping[str, Any]) -> Action:
     """Read the action of a step.
 
@@ -49,14 +58,7 @@ def load_action(step: Mapping[str, Any], workspace: Path, tools: Path, contexts:
     parsed = yaml.safe_load((folder / "action.yml").read_text(encoding="utf-8"))
     if parsed["runs"].get("using") != "composite":
         raise ValueError(f"{step['uses']} is not a composite action")
-    declared = parsed.get("inputs") or {}
-    given = render_all(step.get("with"), contexts)
-    if unknown := set(given) - set(declared):
-        raise ValueError(f"unknown inputs: {', '.join(sorted(unknown))}")
-    defaults = render_all({name: item.get("default") for name, item in declared.items()}, contexts)
-    inputs = {**defaults, **given}
-    for name in filter(lambda item: "token" in item and not inputs[item], inputs):
-        inputs[name] = NO_TOKEN
+    inputs = _inputs(parsed.get("inputs") or {}, render_all(step.get("with"), contexts), contexts)
     return Action(parsed["runs"]["steps"], inputs, parsed.get("outputs") or {}, str(folder))
 
 

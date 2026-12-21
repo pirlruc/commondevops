@@ -30,7 +30,6 @@ class Tools:
         digest = hashlib.sha256(b"x").hexdigest()
         self.assets = {"a.tgz": "x", "a.tgz.sha256": f"{digest}  a.tgz\n", "a.tgz.sigstore.json": "{}"}
         self.notes = NOTES
-        self.digest = INDEX
         self.broken = "nothing"
         self.calls: list[str] = []
         monkeypatch.setattr(rv, "run", self.run)
@@ -46,7 +45,7 @@ class Tools:
                 (Path(command[-1]) / name).write_text(text)
         if "release view" in line:
             return True, self.notes
-        return True, json.dumps(self.digest)
+        return True, json.dumps(PLATFORM if PLATFORM in line else INDEX)
 
 
 @pytest.fixture
@@ -95,8 +94,8 @@ def test_a_missing_asset_fails(
         ("attestation", "a.tgz: the provenance does not verify: refused"),
         ("release download", "cannot download 1.0.0: refused"),
         ("release view", "cannot read 1.0.0: refused"),
-        ("i:1.0.0", f"ghcr.io/o/i:1.0.0 resolves to nothing, and the notes have {INDEX}"),
-        (f"i@{PLATFORM}", f"ghcr.io/o/i@{PLATFORM} does not resolve"),
+        ("i:1.0.0", f"ghcr.io/o/i:1.0.0 does not resolve to {INDEX}: refused"),
+        (f"i@{PLATFORM}", f"ghcr.io/o/i@{PLATFORM} does not resolve to {PLATFORM}: refused"),
         ("cosign:v3.1.6@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769 verify ", "the signature does not verify"),
     ],
 )

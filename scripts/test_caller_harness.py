@@ -42,8 +42,8 @@ def test_every_call_is_pinned_and_known(name: str) -> None:
     job = CALLS[name]
     assert job["uses"].endswith(f"@{SHA}")
     inputs, _ = ch._interface(job["uses"].split("/")[-1].split(".")[0])
-    assert set(job["with"]) <= inputs
-    assert job["with"].get("scripts_ref", SHA) == SHA
+    assert set(job.get("with", {})) <= inputs
+    assert job.get("with", {}).get("scripts_ref", SHA) == SHA
 
 
 def test_the_verdict_waits_for_every_call() -> None:

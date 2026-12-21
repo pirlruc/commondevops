@@ -85,6 +85,28 @@ def release_exists(repository: str, tag: str) -> bool:
     return done.returncode == 0
 
 
+def find_problems(root: Path, lines: list[str], tag: str, repository: str) -> list[str]:
+    """Compare the sources and look for the release.
+
+    Args:
+        root: Repository root.
+        lines: Source lines.
+        tag: Release tag, or empty.
+        repository: ``owner/name``, or empty to accept an existing release.
+
+    Raises:
+        ValueError: There is nothing to compare, or a source cannot be read.
+    """
+    if len(lines) < (1 if tag else 2):
+        raise ValueError("name one source for a tag, and two sources without one")
+    versions = {line: read_version(root, line) for line in lines}
+    problems = compare(versions, tag)
+    if tag and repository and release_exists(repository, tag):
+        problems.append(f"release {tag} exists already. Set allow_existing_release to add to it")
+    print(*(f"{found}: {name}" for name, found in versions.items()), sep="\n")
+    return problems
+
+
 def main(argv: list[str]) -> int:
     """Check the sources and the release."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -95,18 +117,13 @@ def main(argv: list[str]) -> int:
     options = parser.parse_args(argv)
     lines = [line.strip() for line in options.sources.splitlines() if line.strip()]
     try:
-        if len(lines) < (1 if options.tag else 2):
-            raise ValueError("name one source for a tag, and two sources without one")
-        versions = {line: read_version(options.root, line) for line in lines}
-        problems = compare(versions, options.tag)
-        if options.tag and options.repository and release_exists(options.repository, options.tag):
-            problems.append(f"release {options.tag} exists already. Set allow_existing_release to add to it")
+        problems = find_problems(options.root, lines, options.tag, options.repository)
     except (ValueError, RuntimeError, re.error) as error:
         problems = [str(error)]
     for problem in problems:
         print(f"::error::{problem}")
     if not problems:
-        print(f"{next(iter(versions.values()))} in {len(versions)} sources{f' and tag {options.tag}' if options.tag else ''}")
+        print(f"the version is the same in {len(lines)} sources{f' and tag {options.tag}' if options.tag else ''}")
     return int(bool(problems))
 
 

@@ -99,9 +99,18 @@ def provenance(folder: Path, name: str, repository: str, signer: str) -> Iterato
 
 
 def digest_of(reference: str) -> str:
-    """Return the digest that a reference resolves to, or an empty string."""
+    """Return the digest that a reference resolves to, or the message of the registry."""
     passed, output = run("docker", "buildx", "imagetools", "inspect", "--format", "{{json .Manifest.Digest}}", reference)
-    return str(json.loads(output)) if passed and output.startswith('"') else ""
+    return str(json.loads(output)) if passed else output[-300:]
+
+
+def image_signatures(references: list[str], identity: str) -> Iterator[str]:
+    """Yield the problem of each image without a valid signature."""
+    for reference in references:
+        options = ("--certificate-identity-regexp", identity, "--certificate-oidc-issuer", ISSUER)
+        passed, output = cosign(Path(), "verify", *options, reference)
+        if not passed:
+            yield f"{reference}: the signature does not verify: {output[-300:]}"
 
 
 def image_problems(body: str, identity: str) -> Iterator[str]:
@@ -114,17 +123,14 @@ def image_problems(body: str, identity: str) -> Iterator[str]:
     rows = _ROW.findall(body)
     if not rows:
         yield "the release notes have no digest table"
+    wanted: dict[str, str] = {}
     for name, tag, index, platform in rows:
-        if (current := digest_of(f"{name}:{tag}")) != index:
-            yield f"{name}:{tag} resolves to {current or 'nothing'}, and the notes have {index}"
-    for reference in sorted({f"{name}@{digest}" for name, _, *digests in rows for digest in digests}):
-        if not digest_of(reference):
-            yield f"{reference} does not resolve"
-    for reference in sorted({f"{name}@{index}" for name, _, index, _ in rows} if identity else ()):
-        options = ("--certificate-identity-regexp", identity, "--certificate-oidc-issuer", ISSUER)
-        passed, output = cosign(Path(), "verify", *options, reference)
-        if not passed:
-            yield f"{reference}: the signature does not verify: {output[-300:]}"
+        wanted |= {f"{name}:{tag}": index, f"{name}@{index}": index, f"{name}@{platform}": platform}
+    for reference, digest in wanted.items():
+        if (current := digest_of(reference)) != digest:
+            yield f"{reference} does not resolve to {digest}: {current}"
+    if identity:
+        yield from image_signatures(sorted({f"{name}@{index}" for name, _, index, _ in rows}), identity)
 
 
 def asset_problems(options: argparse.Namespace, folder: Path) -> Iterator[str]:

@@ -57,22 +57,27 @@ def remind(root: Path, entries: str, *options: str) -> int:
     return dr.main([str(root), "--repository", "o/r", *options], TODAY)
 
 
-def test_one_issue_is_updated_and_then_closed(tmp_path: Path, issues: Issues) -> None:
-    """A second run changes nothing. A new date closes the issue with a comment."""
+def test_the_issue_names_the_date_and_the_ignore_lines(tmp_path: Path, issues: Issues) -> None:
+    """Only the line with the advisory counts, not each line that cites the deviation."""
     (tmp_path / "docker").mkdir()
     (tmp_path / "docker/.trivyignore.yaml").write_text("- id: CVE-1 # deviation: DOCKER-SEC-001\n  x: 1 # DOCKER-SEC-001\n")
     assert remind(tmp_path, ENTRY) == 0
-    assert "is due in 3 days, on **2026-12-24**" in issues.items[1]["body"]
-    assert "- `docker/.trivyignore.yaml:1: - id: CVE-1`" in issues.items[1]["body"]
-    assert "x: 1" not in issues.items[1]["body"]
+    body = issues.items[1]["body"]
+    assert "is due in 3 days, on **2026-12-24**" in body
+    assert "- `docker/.trivyignore.yaml:1: - id: CVE-1`" in body
+    assert "x: 1" not in body
+
+
+def test_one_issue_is_updated_and_then_closed(tmp_path: Path, issues: Issues) -> None:
+    """A second run changes nothing. A new date closes the issue with a comment."""
+    remind(tmp_path, ENTRY)
     issues.items[2] = {"number": 2, "state": "open", "title": "other", "body": None}
     remind(tmp_path, ENTRY)
     assert len(issues.writes) == 1
     remind(tmp_path, ENTRY.replace("12-24", "12-20"))
     assert "is 1 days late" in issues.items[1]["body"]
     remind(tmp_path, ENTRY.replace("12-24", "12-31"))
-    assert issues.items[1]["state"] == "closed"
-    assert issues.items[2]["state"] == "open"
+    assert [item["state"] for item in issues.items.values()] == ["closed", "open"]
     assert issues.writes[-2:] == ["repos/o/r/issues/1/comments", "repos/o/r/issues/1"]
 
 

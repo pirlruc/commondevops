@@ -138,6 +138,28 @@ class JobRun:
             return False
         return True
 
+    def execute(self, step: dict[str, Any], label: str) -> tuple[int, dict[str, Any]]:
+        """Run a script, an action of this repository, or a checkout.
+
+        Args:
+            step: The parsed step.
+            label: Name for the message.
+
+        Returns:
+            The exit code and the outputs.
+
+        Raises:
+            ValueError: The action has no local equivalent.
+        """
+        if "run" in step:
+            return self.script(step)
+        if step["uses"].startswith(("./", OWN_ACTIONS)):
+            return self.composite(step)
+        if not step["uses"].startswith(CHECKOUT):
+            raise ValueError(f"{label} has no local equivalent")
+        checkout(step, self.places, self.workspace, self.contexts)
+        return 0, {}
+
     def step(self, step: dict[str, Any]) -> None:
         """Run one step with the rules of Actions for conditions and outcomes."""
         label = str(step.get("name") or str(step.get("uses", "")).split("@")[0])
@@ -146,15 +168,7 @@ class JobRun:
             record["outcome"] = "skipped"
             return
         self.lines.append(f"--- {label}")
-        code = 0
-        if "run" in step:
-            code, record["outputs"] = self.script(step)
-        elif str(step["uses"]).startswith(("./", OWN_ACTIONS)):
-            code, record["outputs"] = self.composite(step)
-        elif str(step["uses"]).startswith(CHECKOUT):
-            checkout(step, self.places, self.workspace, self.contexts)
-        else:
-            raise ValueError(f"{label} has no local equivalent")
+        code, record["outputs"] = self.execute(step, label)
         record["outcome"] = "failure" if code else "success"
         self.lines.append(f"    {record['outcome']}")
         if code and not render(step.get("continue-on-error", False), self.contexts):

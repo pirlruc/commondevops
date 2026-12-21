@@ -36,7 +36,7 @@ def test_sources_that_agree_pass(root: Path, capsys: pytest.CaptureFixture[str])
     """A leading v and older changelog headings do not count."""
     assert check(root, TOML, JSON, TEXT) == 0
     assert check(root, TOML, tag="v1.2.3") == 0
-    assert "1.2.3 in 1 sources and tag v1.2.3" in capsys.readouterr().out
+    assert "the version is the same in 1 sources and tag v1.2.3" in capsys.readouterr().out
 
 
 def test_a_difference_shows_both_values(root: Path, capsys: pytest.CaptureFixture[str]) -> None:

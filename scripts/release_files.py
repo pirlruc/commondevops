@@ -22,6 +22,16 @@ def listed(text: str) -> list[str]:
     return [line for line in lines if line and not line.startswith("#")]
 
 
+def _files(folder: Path) -> list[Path]:
+    """Return every file below a folder."""
+    return sorted(filter(Path.is_file, folder.rglob("*")))
+
+
+def _keys(folder: Path, path: Path) -> set[str]:
+    """Return the names that select a file."""
+    return {path.relative_to(folder).as_posix(), path.name}
+
+
 def from_artifact(folder: Path, names: list[str]) -> list[Path]:
     """Return the files of an artifact that a name selects.
 
@@ -32,14 +42,13 @@ def from_artifact(folder: Path, names: list[str]) -> list[Path]:
     Raises:
         ValueError: A name selects nothing.
     """
-    files = [path for path in sorted(folder.rglob("*")) if path.is_file() and path.suffix != ".sha256"]
+    files = [path for path in _files(folder) if path.suffix != ".sha256"]
     if not names:
         return files
-    keys = {path: {path.relative_to(folder).as_posix(), path.name} for path in files}
-    found = set().union(*keys.values()) if keys else set()
-    if missing := [name for name in names if name not in found]:
-        raise ValueError(f"{', '.join(missing)} is not in the release artifact")
-    return [path for path in files if keys[path] & set(names)]
+    chosen = [path for path in files if _keys(folder, path) & set(names)]
+    if missing := set(names).difference(*(_keys(folder, path) for path in chosen)):
+        raise ValueError(f"{', '.join(sorted(missing))} is not in the release artifact")
+    return chosen
 
 
 def tracked(names: list[str]) -> list[Path]:

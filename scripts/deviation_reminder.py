@@ -104,6 +104,20 @@ def open_reminders(repository: str) -> dict[str, dict[str, Any]]:
     return {body.splitlines()[0]: issue for issue in issues if (body := issue["body"] or "").startswith(head)}
 
 
+def write(repository: str, item: Reminder, issue: dict[str, Any] | None) -> None:
+    """Create the issue of a reminder, or update the one that exists."""
+    base = f"repos/{repository}/issues"
+    target = (f"{base}/{issue['number']}", "--method", "PATCH") if issue else (base,)
+    gh(*target, payload={"title": item.title, "body": item.body})
+
+
+def close(repository: str, issue: dict[str, Any]) -> None:
+    """Close an issue and say why."""
+    target = f"repos/{repository}/issues/{issue['number']}"
+    gh(f"{target}/comments", payload={"body": "The deviation entry changed or was removed."})
+    gh(target, "--method", "PATCH", payload={"state": "closed"})
+
+
 def sync(repository: str, wanted: list[Reminder], dry_run: bool) -> None:
     """Create, update, and close issues so that they match the reminders.
 
@@ -113,20 +127,17 @@ def sync(repository: str, wanted: list[Reminder], dry_run: bool) -> None:
         dry_run: Print the changes only.
     """
     known = open_reminders(repository)
-    base = f"repos/{repository}/issues"
     for item in wanted:
         issue = known.pop(item.marker, None)
         if issue and (issue["title"], issue["body"]) == (item.title, item.body):
             continue
         print(f"{'update' if issue else 'create'}: {item.title}")
         if not dry_run:
-            target = (f"{base}/{issue['number']}", "--method", "PATCH") if issue else (base,)
-            gh(*target, payload={"title": item.title, "body": item.body})
+            write(repository, item, issue)
     for issue in known.values():
         print(f"close: {issue['title']}")
         if not dry_run:
-            gh(f"{base}/{issue['number']}/comments", payload={"body": "The deviation entry changed or was removed."})
-            gh(f"{base}/{issue['number']}", "--method", "PATCH", payload={"state": "closed"})
+            close(repository, issue)
 
 
 def main(argv: list[str], today: dt.date | None = None) -> int:
