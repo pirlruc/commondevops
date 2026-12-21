@@ -1771,7 +1771,7 @@ milestones:
               - CI-034
               - CI-035
       - id: CMN-REL-002
-        status: open
+        status: done
         title: Support direct static file attachments and optional SBOM generation in common-release-sign
         overview:
           problem: >-
@@ -3976,7 +3976,7 @@ milestones:
         guardrail_refs:
         - CI-008
     - id: CMN-PARITY-002
-      status: open
+      status: done
       title: Run a caller ops workflow locally from the pinned SHA
       decision: >-
         In the context of local CI, facing callers that reimplement doc,
@@ -3999,7 +3999,7 @@ milestones:
       - CI-008
       tasks:
       - id: CMN-PARITY-002-T1
-        status: open
+        status: done
         title: Add the pinned local ops runner
         instructions:
           files:
@@ -4444,7 +4444,7 @@ milestones:
         - SC-DEP-004
         - CI-025
     - id: CMN-HARNESS-001
-      status: open
+      status: done
       title: Call every reusable workflow from a second repository before a release
       decision: >-
         In the context of the reusable workflows here, facing self-tests that run where every helper script exists, we decided a caller harness in a second repository that runs each reusable at the release candidate, to achieve a failure before the tag when a workflow depends on files of its own repository, accepting extra Actions minutes for each release.
@@ -4463,7 +4463,7 @@ milestones:
       - CI-057
       tasks:
       - id: CMN-HARNESS-001-T1
-        status: open
+        status: done
         title: Add the caller harness and run it before a tag
         instructions:
           files:
@@ -4476,7 +4476,7 @@ milestones:
         - CI-035
         - CI-057
     - id: CMN-NESTED-001
-      status: open
+      status: done
       title: Check that nested ops pins track the newest release
       decision: >-
         In the context of reusable workflows that call another ops repository, facing nested pins that stay behind after a fix, we decided a scheduled check that compares each nested pin with the newest release, to achieve a report when a fix does not reach the callers, accepting a report that fails until the middle repository releases.
@@ -4494,7 +4494,7 @@ milestones:
       - CI-034
       tasks:
       - id: CMN-NESTED-001-T1
-        status: open
+        status: done
         title: Add the nested pin check as an input of ops-repo-ci
         instructions:
           files:
@@ -4600,7 +4600,7 @@ milestones:
       - CI-035
       - DOCKER-COMPOSE-001
     - id: CMN-ARTNAME-001
-      status: open
+      status: done
       title: Keep artifact and SARIF names unique in parallel calls
       decision: >-
         In the context of reusables that accept a concurrency_suffix, facing two
@@ -4645,6 +4645,58 @@ milestones:
       - CI-029
       - CI-062
       - CI-026
+    - id: CMN-RECON-003
+      status: done
+      title: Do not fail main between a merge and the issue sync
+      decision: >-
+        In the context of the check that a done item is closed on GitHub, facing a push run that starts seconds after the merge, we decided to make the check wait for the sync, to achieve a red main only for a real difference, accepting a slower report.
+      overview:
+        problem: >-
+          A pull request marks a task as done, and the issues close after the merge. scripts/check-done-open.py runs on the push to main at the same moment and fails. On 2026-12-21 this turned four correct main runs red in two repositories, and each passed on a rerun.
+        goal: >-
+          A correct merge gives a green main run. A done item that stays open is still reported.
+      acceptance_criteria:
+      - The run for a merge passes when the sync follows within a documented time
+      - A done item that is still open after that time fails
+      - The time limit is an input
+      guardrail_refs:
+      - CI-035
+      tasks:
+      - id: CMN-RECON-003-T1
+        status: done
+        title: Wait for the sync, or move the check to a schedule
+        instructions:
+          files:
+          - scripts/check_done_open.py
+          - .github/workflows/common-scaffold-verify.yml
+        verification:
+        - A unit test covers an item that closes during the wait and one that does not
+    - id: CMN-SECORCH-003
+      status: done
+      title: Let devops-security-orchestrator take a container image
+      decision: >-
+        In the context of ops repositories without access to the private CI images, facing an orchestrator that cannot take another image, we decided on a container_image input that reaches every part, to achieve one scheduled call in every repository, accepting one more input.
+      overview:
+        problem: >-
+          The jobs of devops-security-orchestrator use the default ci-lint and ci-supply-chain images. The packages are private, so a repository without package access stops with manifest unknown. The parts accept another image, and the orchestrator does not pass one on. Two ops repositories therefore call the parts one by one.
+        goal: >-
+          A repository that uses the public runner image can call the orchestrator.
+      acceptance_criteria:
+      - container_image, mount_runner_git, and install_runner_packages reach every part
+      - An empty input keeps the current default
+      - The documentation says which images need package access
+      guardrail_refs:
+      - CI-019
+      - CI-034
+      tasks:
+      - id: CMN-SECORCH-003-T1
+        status: done
+        title: Pass the image inputs to the parts
+        instructions:
+          files:
+          - .github/workflows/devops-security-orchestrator.yml
+        verification:
+        - A dispatch from a repository without package access passes
     - id: CMN-LIVE-001
       status: open
       title: Check schedule liveness from any repository with one reusable job

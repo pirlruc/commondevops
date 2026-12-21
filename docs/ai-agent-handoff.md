@@ -6,7 +6,7 @@
 |-------|-------|
 | **Folder** | `ops/commondevops/` |
 | **Remote** | <https://github.com/pirlruc/commondevops> (public). Image publishes are finished. The owner can set the repo private. Do not change visibility from an agent session. |
-| **Branch** | `main`. Release **v6.23.0**. Guardrails **1.23.0** (`dbf920f7bdf22f763221895a05be995aa1bb6bc5`). Scaffold **1.23.0** (`6147210a9d803e4d94833f325843cd50dc27fa9b`), infra archetype. |
+| **Branch** | `main`. Release **v6.24.0**. Guardrails **1.23.0** (`dbf920f7bdf22f763221895a05be995aa1bb6bc5`). Scaffold **1.23.0** (`6147210a9d803e4d94833f325843cd50dc27fa9b`), infra archetype. |
 | **Role** | Reusable GitHub Actions for infra lint, secrets/SAST, supply-chain, Scorecard, OpenTofu, SOPS, release + `ci-lint` / `ci-supply-chain` / `ci-iac` images |
 | **Type** | CI infrastructure |
 
@@ -61,6 +61,7 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | CMN-SECORCH-002 — Reusable security orchestrator + containerdevops 6.16.0 | Done. The owner deleted the 11 stale configurations on 2026-12-21 |
 | CMN-CALLER-001, CMN-GATE-002, CMN-DRIFT-002, CMN-SUPP-003, CMN-ALERT-001, CMN-SKIPNEEDS-001, CMN-CONC-003, CMN-INREF-001, CMN-LINKLINT-001, CMN-REL-001, CMN-OPENAPI-001, CMN-SELFPACK-001 | Done (`6.21.0`) |
 | CMN-MCP-001, CMN-DIVE-001, CMN-GITLEAKS-001, CMN-IACGO-001 | Done (`6.22.0`). No deviation is open |
+| CMN-RECON-003, CMN-SECORCH-003, CMN-ARTNAME-001, CMN-NESTED-001, CMN-REL-002, CMN-PARITY-002, CMN-HARNESS-001 | Done (`6.24.0`) |
 
 ## Pins
 
@@ -76,7 +77,7 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.22.0` index `sha256:6b451aebd6111ee1481f8deb1d5ee115e807befa4365a05ba40b18400f1ab118`. Actions amd64 `sha256:464d8a20de5ec25e493d845eaca52a0fd25b98aedf349689a4e2ef36742a8e8d`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.22.0-debian` index `sha256:c73961a206f7125d6e8f36b194f0a7b05cd75be85b4e861cf8bfd7749525b0ff`. Actions amd64 `sha256:9fd6f9e490cd81c60a4e8f71d31467f461ae3b075bda9c19f5eb05212e72fe47`. |
 | `ghcr.io/pirlruc/ci-iac` | `6.22.0` index `sha256:42a96fe97bb38792bf26b89597743c89333440ff65d821a6f2e43e3c614cb231`. Actions amd64 `sha256:3c5a74fbd056eaad2c3df1302a1a61e31e55ad9c18eceaaaedaa9ad538ea001b`. |
-| Release (reusables) | **v6.23.0**. Read the commit with `git rev-list -n1 v6.23.0`. |
+| Release (reusables) | **v6.24.0**. Read the commit with `git rev-list -n1 v6.24.0`. |
 | Release (images) | ci-lint, ci-supply-chain, and ci-iac **6.22.0**. All signed with cosign 3. |
 
 ## Local image sizes / posture (2026-08-12, `du -sxm /`)
@@ -91,7 +92,10 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 ## Commands
 
 ```bash
-sh scripts/check-ci-local.sh
+sh scripts/check-ci-local.sh                         # runs devops-ci.yml here, about 25 s
+PYTHON=.venv/bin/python sh scripts/run-script-tests.sh
+.venv/bin/python scripts/caller_harness.py local     # every reusable from a second repository
+.venv/bin/python scripts/caller_harness.py push      # the same on GitHub, before a tag
 PYTHON=.venv/bin/python sh scripts/check-python-profile.sh
 COMMONDEVOPS_CI_IMAGE=ci-lint:alpine-local COMMONDEVOPS_DOCKER_STEPS="actionlint shellcheck hadolint zizmor yamllint" \
   sh scripts/check-ci-docker.sh
@@ -108,6 +112,9 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Known pitfalls
 
+- **New reusable workflow:** add a passing and a failing case to `fixtures/harness/cases.yml`, or the tests fail. Add a new Python file to `ruff_paths` in `devops-ci.yml`, and a new module to `COVERED` in `scripts/run-script-tests.sh`.
+- **Local runner:** it skips steps that use `apt-get`, `sudo`, or `docker login`, and it names jobs with a write scope, a matrix, or a macOS runner. Docker Desktop does not share `/tmp`, so its work folder is under `~/.cache/commondevops-local`.
+- **syft licenses:** `licenseConcluded` is always `NOASSERTION`. The license is in `licenseDeclared`.
 - **Helper scripts in a reusable:** a `common-*.yml` step runs scripts from `_commondevops/`, never from `scripts/`. The caller has no such file. `scripts/test_cross_repo_scripts.py` checks this. A self-test in this repository cannot show the fault.
 - **`github.event_name` in a called workflow** is the event of the caller. A dispatch branch in a concurrency group also compares `github.workflow` with the workflow's own name.
 - **A new job permission breaks callers:** GitHub checks every job at startup, also a skipped one. That is why the dismissed-alert check is in the orchestrator and not in `common-suppression-diff`.
@@ -208,16 +215,16 @@ python3 .github/scaffold/scripts/issues-sync.py \
   deleted. Image builds inherit containerdevops BuildKit
   `cache-to: type=gha,mode=min`. Do **not** delete published GHCR/Hub tags or
   bulk-delete GHA cache entries.
-- **check-ci-local.sh:** `--no-docker` fails when tools are missing (no silent pass);
-  license_gate is no longer masked with `|| true`.
 
 ## Suggested next work
 
 1. Other ops repositories still pin older commondevops and containerdevops refs. Their adoption Epics are filed in each repository: androiddevops AND-OPS-001 (#85), cppdevops CPPD-WAVE6-001 (#228), nodedevops NDO-WAVE6-001 (#18), pydevops PDO-WAVE6-001 (#312), rustdevops RDO-CMN-001 (#22).
-2. New reusable workflows that wrap scripts which exist: CMN-LIVE-001, CMN-POLICY-001, CMN-GRCHECKOUT-001.
+2. 6.25.0: policy and release helpers (CMN-LIVE-001, CMN-POLICY-001, CMN-GRCHECKOUT-001, CMN-REVIEWDUE-001, CMN-PREFLIGHT-001, CMN-VERSION-001, CMN-RELCHECK-001, CMN-REHEARSE-001).
+3. 6.26.0: test and data workflows. 6.27.0: CMN-RESCANREF-001, after a containerdevops release.
 
 ## Recent history
 
+- 2026-12-21: **v6.24.0** (ops wave 10) makes gates fail when they check nothing, installs the pinned tool instead of the one on the runner, and adds the local runner and the caller harness.
 - 2026-12-21: **v6.23.0** (ops wave 8) pins containerdevops 6.20.0, fixes `common-buf` below the root, and makes four reusables fail when they have nothing to check (CMN-GATE-003).
 - 2026-12-21: **v6.22.0** rebuilds the three images on Go 1.27.5 and the current DHI bases, overrides the semgrep pins, and retires both deviations. Both scans run without an ignore entry. **v6.22.1** writes the digests back.
 - 2026-12-21: **v6.21.0** (ops wave 7, #488, #491, #492, #496) pins guardrails and scaffold 1.23.0, runs reusable helper scripts from the pinned checkout, closes the gaps in the suppression, horizon, digest, and threshold checks, and adds the workflow-job, alert, and signature checks.
@@ -332,4 +339,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-21 — v6.23.0. No deviation is open. Next: the sibling repositories re-pin.*
+*Last updated: 2026-12-21 — v6.24.0. No deviation is open. Next: 6.25.0, policy and release helpers.*

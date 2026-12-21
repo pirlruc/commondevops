@@ -5,6 +5,39 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.24.0] - 2026-12-21
+
+Workflow release: no image is republished. Read **Stricter gates** first. A caller that passed without a check can now fail.
+
+### Stricter gates
+
+- `common-buf` and `common-swift` fail when `working_directory` does not exist, or when it has no `.proto` files or no `Package.swift`. Pass `allow_missing: true` for a repository that has none yet (CI-035).
+- `common-openapi-diff` fails when `base_ref` does not resolve. It passed without a comparison. A push now compares with the commit before the push, and a run without a base says that nothing was compared.
+- `license_engine: spdx-deny` reads the declared license too. syft writes `NOASSERTION` as the concluded license, so no package ever matched the deny list. A missing SBOM fails (SC-LIC-001).
+- The installer replaces a tool on the runner that is not the pinned release. `common-infra-lint` used the shellcheck of the runner and not 0.12.0, so new findings are possible (CI-039).
+- `common-supply-chain` also scans `scripts/markdownlint` of the caller.
+- The workflow policy checks fail in a folder without workflows, and read `.yaml` files.
+
+### Added
+
+- `scripts/run-ops-local.sh` runs the ops jobs of a caller on this machine at the pinned SHA, and names each job that it cannot run (CMN-PARITY-002).
+- `common-release-sign`: `static_files`, `generate_sbom`, and `attest`. With `attest: false` a private repository can sign (CMN-REL-002).
+- `devops-security-orchestrator`: `container_image`, `mount_runner_git`, and `install_runner_packages` (CMN-SECORCH-003).
+- `ops-repo-ci`: `nested_pin_repos` and `nested_pin_max_days` report a nested pin that stays behind the newest release (CMN-NESTED-001).
+- `scripts/caller_harness.py` calls every reusable workflow from a second repository, with inputs that must pass and inputs that must fail (CMN-HARNESS-001).
+
+### Changed
+
+- `common-scaffold-verify` waits up to `sync_wait_minutes` (default 10) for the issue sync, so a correct merge does not fail the default branch (CMN-RECON-003).
+- `concurrency_suffix` is also in the artifact and SARIF names, and `check_workflow_jobs` enforces it. Without a suffix the names do not change (CMN-ARTNAME-001).
+- `ops-repo-ci` mounts the runner git by default, because the default image has no git.
+- actionlint runs in batches. More than 40 workflow files no longer fail the job.
+- codeql-action 4.39.7.
+
+### Fixed
+
+- A caller without a guardrails or scaffold submodule passes the gitlink step of `common-scaffold-verify` and `common-ansible-verify`.
+
 ## [6.23.0] - 2026-12-21
 
 Workflow release: no image is republished. Four gates that passed without a check now fail, and the token audit covers two more tokens.
