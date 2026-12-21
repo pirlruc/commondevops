@@ -30,19 +30,29 @@ from typing import Any
 TOLERANCE = 0.05
 
 
+def _usable(responses: list[dict[str, Any]]) -> bool:
+    """Return whether a client that keeps trying gets an answer in the end."""
+    complete = all(item.get("drop") or item.get("status") for item in responses)
+    return bool(responses) and complete and not responses[-1].get("drop")
+
+
 def read_plan(path: Path) -> dict[str, list[dict[str, Any]]]:
     """Return the responses by ``METHOD /path``.
 
     Raises:
         ValueError: The plan has no route, or a route has no usable response.
     """
-    routes = json.loads(path.read_text(encoding="utf-8")).get("routes") or []
-    plan = {f"{route['method'].upper()} {route['path']}": route.get("responses") or [] for route in routes}
-    if not plan or len(plan) != len(routes):
-        raise ValueError("the plan needs routes, and each route once")
-    for name, responses in plan.items():
-        if not responses or responses[-1].get("drop") or not all(item.get("drop") or item.get("status") for item in responses):
-            raise ValueError(f"{name} needs a status or drop in each response, and a status in the last one")
+    plan: dict[str, list[dict[str, Any]]] = {}
+    for route in json.loads(path.read_text(encoding="utf-8")).get("routes", []):
+        name = f"{route['method'].upper()} {route['path']}"
+        if name in plan:
+            raise ValueError(f"{name} is in the plan twice")
+        plan[name] = route.get("responses", [])
+    if not plan:
+        raise ValueError("the plan has no route")
+    unusable = [name for name, responses in plan.items() if not _usable(responses)]
+    if unusable:
+        raise ValueError(f"{unusable[0]} needs a status or drop in each response, and a status in the last one")
     return plan
 
 
@@ -126,13 +136,14 @@ def verify(plan: dict[str, list[dict[str, Any]]], log: Path) -> list[str]:
         plan: Responses by route.
         log: Log of ``serve``.
     """
-    entries = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()] if log.is_file() else []
-    times: dict[str, list[float]] = {name: [] for name in plan}
-    unknown = sorted({entry["route"] for entry in entries} - set(plan))
-    for entry in entries:
+    times: dict[str, list[float]] = {}
+    for line in log.read_text(encoding="utf-8").splitlines() if log.is_file() else []:
+        entry = json.loads(line)
         times.setdefault(entry["route"], []).append(entry["at"])
-    problems = [f"{name} is not in the plan" for name in unknown]
-    return problems + [problem for name, responses in plan.items() for problem in route_problems(name, responses, times[name])]
+    problems = [f"{name} is not in the plan" for name in sorted(set(times) - set(plan))]
+    for name, responses in plan.items():
+        problems += route_problems(name, responses, times.get(name, []))
+    return problems
 
 
 def serve(plan: dict[str, list[dict[str, Any]]], options: argparse.Namespace) -> int:

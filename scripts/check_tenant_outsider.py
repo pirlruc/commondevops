@@ -139,6 +139,18 @@ def judge_outsider(route: str, status: int) -> str:
     return f"{route} answers an outsider with {status}, not 403 or 404{hint.get(status, '')}"
 
 
+def seeded_routes(routes: list[str], seeds: Seeds) -> tuple[list[str], list[str]]:
+    """Return the routes that have every seed, and one line for each other route."""
+    ready, problems = [], []
+    for route in routes:
+        try:
+            target_of(route, seeds)
+            ready.append(route)
+        except ValueError as error:
+            problems.append(str(error))
+    return ready, problems
+
+
 def find_problems(base: str, routes: list[str], seeds: Seeds) -> list[str]:
     """Call the routes as the member and then as the outsider.
 
@@ -149,14 +161,7 @@ def find_problems(base: str, routes: list[str], seeds: Seeds) -> list[str]:
         routes: Routes that belong to a tenant.
         seeds: Identities and identifiers.
     """
-    problems = []
-    ready = []
-    for route in routes:
-        try:
-            target_of(route, seeds)
-            ready.append(route)
-        except ValueError as error:
-            problems.append(str(error))
+    ready, problems = seeded_routes(routes, seeds)
     reads = [route for route in ready if route.startswith("GET ")]
     problems += [judge_member(route, ask(base, route, seeds, seeds.member)) for route in reads]
     problems += [judge_outsider(route, ask(base, route, seeds, seeds.outsider)) for route in ready]

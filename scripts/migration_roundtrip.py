@@ -158,8 +158,27 @@ def roundtrip(commands: Commands, base: Path | None, changed: set[str]) -> str:
     return "no release tag: every migration ran up, down, and up from an empty database"
 
 
+def run_from_release(commands: Commands, tag: str, changed: set[str]) -> str:
+    """Check out the last release beside the current tree and run the round trip.
+
+    Args:
+        commands: Commands of the caller.
+        tag: Tag of the last release, or empty.
+        changed: Tables that a migration changes on purpose.
+    """
+    if not tag:
+        return roundtrip(commands, None, changed)
+    with tempfile.TemporaryDirectory() as folder:
+        base = Path(folder) / "release"
+        subprocess.run(["git", "worktree", "add", "-q", "--detach", str(base), tag], cwd=commands.current, check=True)
+        try:
+            return roundtrip(commands, base, changed)
+        finally:
+            subprocess.run(["git", "worktree", "remove", "--force", str(base)], cwd=commands.current, check=True)
+
+
 def main(argv: list[str]) -> int:
-    """Check out the last release beside the current tree and run the round trip."""
+    """Read the commands and report the result."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--root", type=Path, default=Path())
     parser.add_argument("--changed-tables", default="", help="Space-separated")
@@ -172,18 +191,11 @@ def main(argv: list[str]) -> int:
         return 1
     tag = last_release(root)
     print(f"last release: {tag or 'none, so the database starts empty'}")
-    with tempfile.TemporaryDirectory() as folder:
-        base = Path(folder) / "release" if tag else None
-        if base:
-            subprocess.run(["git", "worktree", "add", "-q", "--detach", str(base), tag], cwd=root, check=True)
-        try:
-            print(roundtrip(Commands(text, root), base, set(options.changed_tables.split())))
-        except RoundtripError as error:
-            print(f"::error::{error}")
-            return 1
-        finally:
-            if base:
-                subprocess.run(["git", "worktree", "remove", "--force", str(base)], cwd=root, check=True)
+    try:
+        print(run_from_release(Commands(text, root), tag, set(options.changed_tables.split())))
+    except RoundtripError as error:
+        print(f"::error::{error}")
+        return 1
     return 0
 
 
