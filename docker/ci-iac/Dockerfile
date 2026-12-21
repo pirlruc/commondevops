@@ -17,6 +17,7 @@ RUN git init \
  && git checkout --detach FETCH_HEAD \
  && test "$(git rev-parse HEAD)" = "b74dce4cdbe35b5e5f66c06d9612b72f89028758" \
  && cp go.mod /tmp/go.mod && cp go.sum /tmp/go.sum \
+ && go get -modfile=/tmp/go.mod golang.org/x/crypto@v0.60.0 \
  && CGO_ENABLED=0 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/age ./cmd/age \
  && CGO_ENABLED=0 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/age-keygen ./cmd/age-keygen \
  && test -z "$(git status --porcelain)"
