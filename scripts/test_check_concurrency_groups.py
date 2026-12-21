@@ -49,3 +49,15 @@ concurrency:
 def test_skips_a_caller_workflow() -> None:
     """A workflow without workflow_call is not a reusable."""
     assert ccg.problems("on:\n  push:\n", "caller.yml") == []
+
+
+def test_a_folder_without_workflows_fails(tmp_path: Path) -> None:
+    """A wrong path has nothing to check, which is not a pass (CI-035)."""
+    assert ccg.main(["x", str(tmp_path / "typo")]) == 1
+    assert ccg.main(["x", str(tmp_path)]) == 1
+
+
+def test_the_long_file_suffix_is_read(tmp_path: Path) -> None:
+    """GitHub also runs workflows that end in .yaml."""
+    (tmp_path / "w.yaml").write_text("on:\n  workflow_call:\njobs: {}\n")
+    assert ccg.main(["x", str(tmp_path)]) == 1

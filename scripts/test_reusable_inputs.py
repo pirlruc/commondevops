@@ -61,3 +61,17 @@ def test_a_caller_without_submodules_has_no_gitlink(work: Path) -> None:
     output = work / "output"
     assert run(work, script, GITHUB_OUTPUT=str(output))[0] == 0
     assert output.read_text() == "guardrails=\nscaffold=\n"
+
+
+def test_actionlint_reads_every_workflow_in_batches(work: Path) -> None:
+    """More files than one batch are all linted, and a failing batch fails the step."""
+    folder = work / ".github" / "workflows"
+    folder.mkdir(parents=True)
+    for number in range(95):
+        (folder / f"w{number}.yml").write_text("x")
+    stub = work / "bin" / "actionlint"
+    stub.write_text('#!/bin/sh\necho "$#" >> "$LOG"\ncase " $* " in *"$BAD"*) exit 1 ;; esac\n')
+    stub.chmod(0o755)
+    script = step("common-infra-lint.yml", "lint", "actionlint")
+    assert run(work, script, BAD="none") == (0, "40\n40\n15\n")
+    assert run(work, script, BAD="/w3.yml")[0] != 0

@@ -20,6 +20,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+UNKNOWN = ('NOASSERTION', 'NONE')
+
 
 def _parse_deny_list(raw: str) -> list[str]:
     """Return normalized lowercase deny substrings from a JSON array string.
@@ -94,13 +96,15 @@ def _package_license_text(pkg: object) -> tuple[str, str] | None:
     """
     if not isinstance(pkg, dict):
         return None
-    lic = pkg.get('licenseConcluded') or pkg.get('licenseDeclared') or ''
-    if not lic or lic == 'NOASSERTION':
+    # syft puts NOASSERTION in licenseConcluded and the license in licenseDeclared.
+    fields = [pkg.get(key) for key in ('licenseConcluded', 'licenseDeclared')]
+    lic = ' / '.join(dict.fromkeys(str(value) for value in fields if value and value not in UNKNOWN))
+    if not lic:
         return None
     name = str(pkg.get('name', '?'))
     if _is_excluded(name):
         return None
-    return name, str(lic)
+    return name, lic
 
 
 def _package_license_hit(pkg: object, deny_l: list[str]) -> str | None:
@@ -157,7 +161,7 @@ def _load_deny_list(thr: Path) -> list[str] | None:
             file=sys.stderr,
         )
         return None
-    except (json.JSONDecodeError, ValueError) as e:
+    except (TypeError, ValueError) as e:
         print(f'Invalid license deny list / thresholds: {e}', file=sys.stderr)
         return None
     src = 'LICENSE_DENY_LIST env' if (raw and raw != '[]') else f'thresholds file {thr}'
@@ -166,21 +170,24 @@ def _load_deny_list(thr: Path) -> list[str] | None:
 
 
 def _load_sbom_packages(sbom: Path) -> list[Any] | None:
-    """Read packages from ``sbom``, returning None on invalid JSON.
+    """Read packages from ``sbom``, returning None when it has no package list.
 
     Args:
         sbom: Path to the SPDX JSON SBOM file.
 
     Returns:
-        List of package dicts, or None if JSON decoding fails.
+        List of package dicts, or None for invalid JSON or a missing list.
     """
     try:
         data = json.loads(sbom.read_text(encoding='utf-8', errors='replace'))
     except json.JSONDecodeError as e:
         print(f'Invalid SPDX JSON at {sbom}: {e}', file=sys.stderr)
         return None
-    packages = data.get('packages', [])
-    return packages if isinstance(packages, list) else []
+    packages = data.get('packages') if isinstance(data, dict) else None
+    if not isinstance(packages, list):
+        print(f'{sbom} has no package list, so no license was checked', file=sys.stderr)
+        return None
+    return packages
 
 
 def main() -> int:
@@ -196,8 +203,8 @@ def main() -> int:
     if deny_l is None:
         return 2
     if not sbom.is_file():
-        print(f'No SPDX SBOM at {sbom}; skipping license gate.')
-        return 0
+        print(f'error: no SPDX SBOM at {sbom}, so no license was checked (CI-035)', file=sys.stderr)
+        return 3
     packages = _load_sbom_packages(sbom)
     if packages is None:
         return 3

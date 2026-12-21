@@ -275,6 +275,9 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
     checked, findings, parse_errors = check_directory(workflows_dir)
+    if not checked:
+        print(f"error: no workflow file in {workflows_dir.as_posix()} (CI-035)", file=sys.stderr)
+        return 2
     return _emit_report(workflows_dir, checked, findings, parse_errors)
 
 

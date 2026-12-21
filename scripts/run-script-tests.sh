@@ -31,6 +31,7 @@ doc_links_fences
 doc_links_parse
 doc_links_root
 issues_sync.deviation_check
+license_gate
 ops_local_checkout
 ops_local_job
 ops_local_plan
