@@ -2,7 +2,7 @@
 # Local CI parity for commondevops (CI-008).
 # POSIX sh. check-ci-docker.sh names the default ci-lint image.
 #
-# Host PATH tools preferred; missing tools deferred to check-ci-docker.sh.
+# Host PATH tools at the pinned version preferred; the rest run in check-ci-docker.sh.
 # Step bodies live in ci-steps.sh (shared with the Docker path).
 #
 # Resolution table (host → Docker fallback via ci-lint):
@@ -38,9 +38,23 @@ DOCKER_STEPS=""
 EXECUTED=""
 MISSING=""
 
+# A host tool counts only at the version that install-common-tools.sh pins. An
+# older one passes here and fails in CI (CI-008). actionlint runs shellcheck.
+pinned_version() {
+	sed -n "s/^$1_VERSION=.*:-\([0-9.]*\)}.*/\1/p" "scripts/install-common-tools.sh"
+}
+host_matches() {
+	command -v "$1" >/dev/null 2>&1 || return 1
+	case "$1" in
+	actionlint) actionlint -version | head -n 1 | grep -qx "$(pinned_version ACTIONLINT)" && host_matches shellcheck ;;
+	shellcheck) shellcheck --version | grep -qx "version: $(pinned_version SHELLCHECK)" ;;
+	hadolint) hadolint --version | grep -q " $(pinned_version HADOLINT)\$" ;;
+	*) return 0 ;;
+	esac
+}
 queue_docker() {
 	name="$1"
-	echo "→ ${name} missing on host; queue Docker"
+	echo "→ ${name} is not on the host at the pinned version; queue Docker"
 	DOCKER_STEPS="${DOCKER_STEPS} ${name}"
 	MISSING="${MISSING} ${name}"
 }
@@ -48,7 +62,7 @@ queue_docker() {
 run_or_queue() {
 	name="$1"
 	echo "==> ${name}"
-	if command -v "${name}" >/dev/null 2>&1; then
+	if host_matches "${name}"; then
 		echo "→ ${name} (host)"
 		dispatch_ci_step "${name}"
 		EXECUTED="${EXECUTED} ${name}"
@@ -124,7 +138,7 @@ if [ -n "${DOCKER_STEPS}" ]; then
 		# shellcheck disable=SC2086
 		COMMONDEVOPS_DOCKER_STEPS="${DOCKER_STEPS}" sh "${SCRIPT_DIR}/check-ci-docker.sh"
 	else
-		echo "error: --no-docker set but tools missing on host:${MISSING}" >&2
+		echo "error: --no-docker set but tools missing on the host at the pinned version:${MISSING}" >&2
 		exit 1
 	fi
 fi

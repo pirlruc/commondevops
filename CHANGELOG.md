@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Eight workflow steps no longer pipe a command into `grep -q` under `pipefail`, where the result depends on timing (shellcheck SC2337). An image release could skip its publish, `common-dco` could report a signed commit, and `common-buf` or `common-swift` could find no files.
+
+### Changed
+
+- `scripts/install-common-tools.sh` installs shellcheck 0.12.0, the version in ci-lint 6.22.0. It adds SC2337, so a caller of `common-infra-lint` can see new findings.
+
 ## [6.22.1] - 2026-12-21
 
 Digest release: no change under `docker/`, so no image is republished.
