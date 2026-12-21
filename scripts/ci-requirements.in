@@ -1,4 +1,4 @@
 ruff==0.17.5
 pyyaml==6.0.3
 zizmor==1.32.0
-semgrep==1.185.0
+semgrep==1.189.0

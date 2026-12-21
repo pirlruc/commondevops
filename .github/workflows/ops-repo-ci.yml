@@ -33,7 +33,7 @@ on:
         description: Job container for infra lint and secrets. Debian, because those jobs run bash.
         required: false
         type: string
-        default: ghcr.io/pirlruc/ci-lint@sha256:2d96d3435bfc63ef1dbf786bef4229bc24999f0a9fbea7aba49e7f67fd5c9e06 # 6.20.0 debian amd64
+        default: ghcr.io/pirlruc/ci-lint@sha256:7701a9e6ae85efe9bf080f6836afa74e08e054f33efeeb255f70f66416109a24 # 6.21.0 debian amd64
       mount_runner_git:
         description: Bind-mount the runner git into the job container
         required: false

@@ -16,8 +16,8 @@ and semgrep. Not a product runtime — no `HEALTHCHECK`.
 
 | Tag | Meaning |
 |-----|---------|
-| `6.20.0` / `6.20.0-debian` / `latest` / `latest-debian` | Debian index `sha256:0bd7424e2203321d33d892379bd37bf89582415cd57d69ef2df8a97874b9444f`, linux/amd64 `sha256:2d96d3435bfc63ef1dbf786bef4229bc24999f0a9fbea7aba49e7f67fd5c9e06` |
-| `6.20.0-alpine` / `latest-alpine` | Alpine index `sha256:d01252c99be1996e2e92b4f1e84bdb7151b81ec0ce2cb24c6eff11d8410488b7`, linux/amd64 `sha256:65bb571a098fe957d89a346790617f21b774c4ec58f1e642291dd757fb1828c6` |
+| `6.21.0` / `6.21.0-debian` / `latest` / `latest-debian` | Debian index `sha256:66ee1e7ad7a60edb4797e3ffcb87573f4ea8cdb6c4fb5f9928053e5c602688a9`, linux/amd64 `sha256:7701a9e6ae85efe9bf080f6836afa74e08e054f33efeeb255f70f66416109a24` |
+| `6.21.0-alpine` / `latest-alpine` | Alpine index `sha256:9605e4070a986de5c6ea476ceafb080ac7ad9c74acd8c63c5a61ed6ce7b871a2`, linux/amd64 `sha256:d2681a6c45dcf5a2f893db0f0ae6ced1d6be5afff5b7f09e2e3ed4e8b4082096` |
 | `6.10.1` / `6.10.1-debian` | Previous Debian index `sha256:fe8451208cea28fc7cd2953d289a39620379e9e762ca8e50563de2c53a0ec9b5`, linux/amd64 `sha256:9e3fa55713747600a8088912d9fd92366eeaf63e01902c9de3d550a0edde58a6` |
 | `6.10.1-alpine` | Previous Alpine index `sha256:a308e264ec008c21018fc4e37434dd50f6ebcc0f744eabfae2051763ab8ed1be`, linux/amd64 `sha256:583bc61a4b9a02d9ab55f4c33f3f8d8c4e22f36426c738d15d2e2d249f96659c` |
 | `6.8.0` / `6.8.0-debian` | Previous Debian index `sha256:7cc290f88b68cd9ed902019b3ad4ca24334fddd5e65007c1724f4d4d5af81a0b`, linux/amd64 `sha256:3ed6d8dcbb08abf82e563630f2c1218cf0e8f33bb883ed46770e147113af48b0` |
@@ -40,24 +40,24 @@ and semgrep. Not a product runtime — no `HEALTHCHECK`.
 | `latest-alpine` | Latest non-prerelease Alpine publish |
 | `sha-<git>` / `sha-<git>-alpine` / `sha-<git>-debian` | Exact git SHA of the published commit |
 
-From 5.3.0, Debian owns unsuffixed tags and `latest`. semgrep 1.179.0 has
+From 5.3.0, Debian owns unsuffixed tags and `latest`. semgrep has
 no musllinux wheel, so the Alpine variant does not include semgrep. Prefer an
 explicit `-alpine` / `-debian` suffix when the libc matters; prefer a digest
 in production. A monthly rebuild may move `latest` off the SemVer tag — pin
 the digest, not `latest`.
 
 ```bash
-docker pull pirlruc/ci-lint:6.20.0
+docker pull pirlruc/ci-lint:6.21.0
 # or
-docker pull pirlruc/ci-lint:6.20.0-alpine
-docker pull pirlruc/ci-lint@sha256:2d96d3435bfc63ef1dbf786bef4229bc24999f0a9fbea7aba49e7f67fd5c9e06
+docker pull pirlruc/ci-lint:6.21.0-alpine
+docker pull pirlruc/ci-lint@sha256:7701a9e6ae85efe9bf080f6836afa74e08e054f33efeeb255f70f66416109a24
 ```
 
 ## Quick start
 
 ```bash
 docker run --rm -v "$PWD:/workspace:ro" -w /workspace \
-  pirlruc/ci-lint:6.20.0 \
+  pirlruc/ci-lint:6.21.0 \
   actionlint .github/workflows/*.yml
 ```
 
@@ -70,7 +70,7 @@ docker run --rm \
   --security-opt no-new-privileges \
   --tmpfs /tmp:rw,noexec,nosuid,size=256m \
   -v "$PWD:/workspace:ro" -w /workspace \
-  pirlruc/ci-lint:6.20.0 \
+  pirlruc/ci-lint:6.21.0 \
   semgrep scan --config auto --error .
 ```
 
@@ -95,12 +95,12 @@ Signatures and provenance are stored on GHCR only. Docker Hub carries the same
 digest, so verify it against `ghcr.io`:
 
 ```bash
-docker pull pirlruc/ci-lint@sha256:2d96d3435bfc63ef1dbf786bef4229bc24999f0a9fbea7aba49e7f67fd5c9e06
+docker pull pirlruc/ci-lint@sha256:7701a9e6ae85efe9bf080f6836afa74e08e054f33efeeb255f70f66416109a24
 
 cosign verify \
   --certificate-identity-regexp '^https://github.com/pirlruc/containerdevops/\.github/workflows/container-publish\.yml@' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  ghcr.io/pirlruc/ci-lint@sha256:2d96d3435bfc63ef1dbf786bef4229bc24999f0a9fbea7aba49e7f67fd5c9e06
+  ghcr.io/pirlruc/ci-lint@sha256:7701a9e6ae85efe9bf080f6836afa74e08e054f33efeeb255f70f66416109a24
 ```
 
 Signing runs only when the source repository is public.

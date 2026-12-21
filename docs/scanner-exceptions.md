@@ -1,16 +1,34 @@
 # Scanner exceptions
 
-Dependabot alerts that stay open because the pinned tool has no release that
-clears them. Review each row on or before its date.
+There are none. Every scan runs without an ignore entry, and
+`docs/guardrail-deviations.yml` holds no open deviation. The files at
+`docker/*/.trivyignore.yaml` record the last scan and are empty on purpose.
 
-| Package | Pin | Why | Review |
-| --- | --- | --- | --- |
-| mcp | 1.29.0 | semgrep 1.185.0 requires `mcp==1.29.0`. No newer semgrep release accepts `mcp>=1.30.0`. | 2027-02-13 |
-| opentelemetry-api | 1.37.0 | semgrep 1.185.0 requires `opentelemetry-api~=1.37.0`. | 2027-02-13 |
+## semgrep overrides (CMN-MCP-001)
 
-The alerts are in `docker/ci-lint/requirements.txt` and `scripts/requirements.txt`.
-SC-TRIAGE-001 covers donor binaries. This row is the same idea for a Python
-tool whose own lock forbids the fix.
+semgrep 1.189.0 pins `mcp==1.29.0` and `wcmatch~=8.3`. mcp 1.29.0 has
+CVE-2026-115563, and wcmatch 8.x has an open advisory. No semgrep release
+accepts the fixed versions, so `scripts/ci-overrides.txt` overrides both pins.
+
+Evidence of 2026-12-21, semgrep 1.189.0 with the pinned and with the overridden
+versions:
+
+| Check | Result |
+| --- | --- |
+| Findings, scanned files, skipped files, and errors on six repositories (about 1,500 files) | Identical |
+| The same on a fixture with a finding and ignored paths | Identical |
+| 6,000 generated glob patterns against 120 paths in wcmatch 8.x and 11.2 | Identical |
+
+semgrep uses mcp only for `semgrep mcp`, which no workflow runs.
+
+Rules for the two locks:
+
+- Generate them with the command in their header. It names the override file.
+- Install them with `--no-deps`. pip enforces the semgrep pins otherwise.
+- Repeat the comparison when semgrep, mcp, or wcmatch changes version. Remove an
+  override as soon as semgrep allows the fixed version.
+- Dependabot does not read the override file. If it proposes `mcp==1.29.0`,
+  the image and repository scans fail, so close that change.
 
 ## Two locks for the same tools
 

@@ -1,0 +1,8 @@
+# uv overrides for the two locks that install semgrep (CMN-MCP-001).
+# semgrep 1.189.0 pins mcp==1.29.0 and wcmatch~=8.3. Both pins hold known
+# advisories (CVE-2026-115563 is fixed in mcp 1.30.0). Findings, scanned files,
+# and skipped files were identical with both sets of versions, see
+# docs/scanner-exceptions.md. Drop a line when semgrep allows the version.
+# Install the locks with --no-deps, because pip enforces the semgrep pins.
+mcp==1.30.0
+wcmatch==11.2

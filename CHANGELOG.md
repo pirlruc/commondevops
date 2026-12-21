@@ -5,9 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- The three images build on Go 1.27.5 and the current DHI bases, which ship OpenSSL 3.5.10. The in-image OpenSSL upgrade is gone, and ci-iac scores 96.93% in dive, so its 94.5% floor and the DOCKER-PERF-001 deviation are gone too (CMN-DIVE-001, CMN-IACGO-001).
+- `ci-iac`: OpenTofu 1.13.12 (a security release) and tflint 0.66.0. `ci-supply-chain`: trivy 0.77.0. `golang.org/x/net` is 0.64.0 in every Go tool that uses it.
+- `ci-lint` and `scripts/requirements.txt` have semgrep 1.189.0 with mcp 1.30.0 and wcmatch 11.2. `scripts/ci-overrides.txt` overrides the two semgrep pins that held advisories. Findings and scanned files are identical, see `docs/scanner-exceptions.md`. The DOCKER-SEC-001 deviation, `.grype.yaml`, and `.trivyignore` are gone (CMN-MCP-001).
+- `scripts/install-common-tools.sh` installs the versions of the images: hadolint 2.15.1, shellcheck 0.11.0, gitleaks 8.30.1, trivy 0.77.0, syft 1.57.2, grype 0.122.1, and grant 0.8.0. A caller that runs these tools on the runner can see new findings.
+- Every containerdevops caller pins 6.18.0. The published rescans run dockle, and `devops-security-orchestrator` accepts `run_dockle` in each `rescans` entry (DOCKER-LINT-005).
+- Reusable defaults, rescans, and package docs pin the `ci-lint` 6.21.0 digests (CI-062).
+
+### Fixed
+
+- `common-supply-chain` scans `scripts/requirements.txt` and `scripts/ci-requirements.in`. It skipped both paths in the repository of the caller too, so a vulnerable pin there was never reported (CMN-MCP-001-T3). A caller with such a file can see new findings.
+- gitleaks in `ci-lint` has brotli 1.2.8 (GO-2026-6888) and reports its version (CMN-GITLEAKS-001).
+- `tofu` in `ci-iac` reports `1.13.12`. It was a development build that printed `-dev`.
+
 ## [6.21.0] - 2026-12-21
 
-Workflow and tooling release: no change under `docker/`, so no image is republished. New inputs default to the old behaviour, with three exceptions that turn a false pass into a failure: a missing `spec` or `specs_dir`, a cancelled aggregate step, and a weaker or deleted gate in the suppression diff.
+Workflow and tooling release. The tag republished `ci-lint`, because its renewed ignore file is under `docker/`; the Dockerfile did not change. New inputs default to the old behaviour, with three exceptions that turn a false pass into a failure: a missing `spec` or `specs_dir`, a cancelled aggregate step, and a weaker or deleted gate in the suppression diff.
 
 ### Changed
 

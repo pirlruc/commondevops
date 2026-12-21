@@ -277,12 +277,15 @@ jobs:
           PYTHON_REQUIREMENTS: ${{ inputs.python_requirements }}
         run: |
           python3 -m venv .ci-venv
+          # --no-deps: this lock overrides two semgrep pins (scripts/ci-overrides.txt).
           req=_commondevops/scripts/requirements.txt
+          nodeps=--no-deps
           if [ -n "${PYTHON_REQUIREMENTS}" ]; then
             req="${PYTHON_REQUIREMENTS}"
+            nodeps=
           fi
           test -f "${req}"
-          .ci-venv/bin/pip install -q --require-hashes -r "${req}"
+          .ci-venv/bin/pip install -q ${nodeps:+"${nodeps}"} --require-hashes -r "${req}"
 
       - name: ruff
         id: ruff
@@ -322,12 +325,15 @@ jobs:
           if [ ! -x .ci-venv/bin/python ]; then
             python3 -m venv .ci-venv
           fi
+          # --no-deps: this lock overrides two semgrep pins (scripts/ci-overrides.txt).
           req=_commondevops/scripts/requirements.txt
+          nodeps=--no-deps
           if [ -n "${PYTHON_REQUIREMENTS}" ]; then
             req="${PYTHON_REQUIREMENTS}"
+            nodeps=
           fi
           test -f "${req}"
-          .ci-venv/bin/pip install -q --require-hashes -r "${req}"
+          .ci-venv/bin/pip install -q ${nodeps:+"${nodeps}"} --require-hashes -r "${req}"
           # Preserve glob metacharacters for validate-yaml.py --glob (Python expands them).
           set -f
           set --

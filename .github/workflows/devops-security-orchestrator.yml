@@ -7,7 +7,7 @@ on:
   workflow_call:
     inputs:
       rescans:
-        description: JSON array of library scans. Each object has image, pkg_types, ignorefile, results_artifact, sarif_category, and blocking. Empty array skips the job.
+        description: JSON array of library scans. Each object has image, pkg_types, ignorefile, results_artifact, sarif_category, and blocking. verify_signature and run_dockle are optional. Empty array skips the job.
         required: false
         type: string
         default: "[]"
@@ -121,16 +121,17 @@ jobs:
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b556d6490dd6470d3488b973c91545d43427a2ce # 6.16.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@84883f306191c83014ced56110c01ea03d4438c2 # 6.18.0
     with:
       image: ${{ matrix.scan.image }}
-      scripts_ref: b556d6490dd6470d3488b973c91545d43427a2ce # 6.16.0
+      scripts_ref: 84883f306191c83014ced56110c01ea03d4438c2 # 6.18.0
       pkg_types: ${{ matrix.scan.pkg_types }}
       ignorefile: ${{ matrix.scan.ignorefile }}
       results_artifact: ${{ matrix.scan.results_artifact }}
       sarif_category: ${{ matrix.scan.sarif_category }}
       blocking: ${{ inputs.blocking && matrix.scan.blocking }}
       verify_signature: ${{ matrix.scan.verify_signature == true }}
+      run_dockle: ${{ matrix.scan.run_dockle == true }}
     secrets:
       scripts_token: ${{ secrets.scripts_token }}
 
@@ -148,16 +149,17 @@ jobs:
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@b556d6490dd6470d3488b973c91545d43427a2ce # 6.16.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@84883f306191c83014ced56110c01ea03d4438c2 # 6.18.0
     with:
       image: ${{ matrix.scan.image }}
-      scripts_ref: b556d6490dd6470d3488b973c91545d43427a2ce # 6.16.0
+      scripts_ref: 84883f306191c83014ced56110c01ea03d4438c2 # 6.18.0
       pkg_types: ${{ matrix.scan.pkg_types }}
       ignorefile: ${{ matrix.scan.ignorefile }}
       results_artifact: ${{ matrix.scan.results_artifact }}
       sarif_category: ${{ matrix.scan.sarif_category }}
       blocking: false
       verify_signature: ${{ matrix.scan.verify_signature == true }}
+      run_dockle: ${{ matrix.scan.run_dockle == true }}
     secrets:
       scripts_token: ${{ secrets.scripts_token }}
 
