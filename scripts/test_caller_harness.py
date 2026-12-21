@@ -49,7 +49,8 @@ def test_every_call_is_pinned_and_known(name: str) -> None:
 def test_the_verdict_waits_for_every_call() -> None:
     """The image name in the fixture is replaced by the pin."""
     assert ch.caller_workflow(DATA["cases"], SHA)["jobs"]["verdict"]["needs"] == list(CALLS)
-    assert "@sha256:" in CALLS["tofu-verify-pass"]["with"]["image"]
+    image = CALLS["tofu-verify-pass"]["with"]["image"]
+    assert image.startswith("docker.io/") and "@sha256:" in image, "the GHCR package is private"
 
 
 @pytest.mark.parametrize(

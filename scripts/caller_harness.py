@@ -49,12 +49,16 @@ def _interface(name: str) -> tuple[set[str], dict[str, str]]:
 
 
 def iac_image() -> str:
-    """Return the ci-iac image that this repository pins."""
+    """Return the ci-iac image that this repository pins, on Docker Hub.
+
+    The GHCR package is private, so the second repository gets "manifest unknown"
+    there. Docker Hub has the same digest and needs no login.
+    """
     text = (WORKFLOWS / "devops-security.yml").read_text(encoding="utf-8")
     found = re.search(r"ghcr\.io/pirlruc/ci-iac:[\w.-]+@sha256:[0-9a-f]{64}", text)
     if not found:
         raise ValueError("devops-security.yml has no ci-iac pin")
-    return found.group(0)
+    return found.group(0).replace("ghcr.io/", "docker.io/", 1)
 
 
 def call(name: str, values: dict[str, Any], sha: str) -> dict[str, Any]:
