@@ -16,8 +16,9 @@ from typing import Any
 
 from actions_expr import text_of
 from actions_render import condition, render, render_all
+from ops_local_action import load_action, outputs_of
 from ops_local_checkout import Places, checkout
-from ops_local_rules import IGNORED, parse_file
+from ops_local_rules import CHECKOUT, IGNORED, parse_file
 
 _SYSTEM = ("apt-get ", "sudo ", "docker login")
 _SHELLS = {"sh": ["sh", "-e"], "bash": ["bash", "--noprofile", "--norc", "-eo", "pipefail"]}
@@ -145,12 +146,39 @@ class JobRun:
         code = 0
         if "run" in step:
             code, record["outputs"] = self.script(step)
-        else:
+        elif str(step["uses"]).startswith("./"):
+            code, record["outputs"] = self.composite(step)
+        elif str(step["uses"]).startswith(CHECKOUT):
             checkout(step, self.places, self.workspace, self.contexts)
+        else:
+            raise ValueError(f"{label} has no local equivalent")
         record["outcome"] = "failure" if code else "success"
         self.lines.append(f"    {record['outcome']}")
         if code and not render(step.get("continue-on-error", False), self.contexts):
             self.result.failed = True
+
+    def composite(self, step: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        """Run the steps of an action in the workspace.
+
+        Args:
+            step: The step with ``uses: ./path``.
+
+        Returns:
+            1 when a step of the action failed, and the outputs of the action.
+        """
+        action = load_action(step, self.workspace, self.contexts)
+        outer = self.contexts, self.steps, self.result.failed
+        self.steps, self.result.failed = {}, False
+        github = {**self.contexts["github"], "action_path": action.path}
+        self.contexts = {**self.contexts, "github": github, "inputs": action.inputs, "steps": self.steps}
+        self.env["GITHUB_ACTION_PATH"] = action.path
+        try:
+            for inner in action.steps:
+                self.step(inner)
+            return int(self.result.failed), outputs_of(action, self.contexts)
+        finally:
+            self.contexts, self.steps, self.result.failed = outer
+            del self.env["GITHUB_ACTION_PATH"]
 
     def run(self) -> Result:
         """Run every step and return the result."""
