@@ -7,6 +7,11 @@ name: Common Required Jobs (reusable)
 on:
   workflow_call:
     inputs:
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
       results:
         description: JSON object from toJSON(needs) on the caller job.
         required: true
@@ -20,6 +25,9 @@ on:
         default: '"ubuntu-24.04"'
   workflow_dispatch:
     inputs:
+      concurrency_suffix:
+        type: string
+        default: ""
       results:
         description: JSON object shaped like toJSON(needs).
         type: string
@@ -34,7 +42,7 @@ concurrency:
   group: >-
     ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Required Jobs (reusable)'
         && format('dispatch-{0}-{1}', github.workflow, github.ref)
-        || format('call-required-{0}-{1}', github.workflow, github.ref) }}
+        || format('call-required-{0}-{1}-{2}', github.workflow, github.ref, inputs.concurrency_suffix) }}
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Required Jobs (reusable)' }}
 
 jobs:

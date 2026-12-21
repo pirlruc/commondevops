@@ -1690,7 +1690,7 @@ milestones:
             guardrail_refs:
               - REL-PUB-003
       - id: CMN-REL-001
-        status: open
+        status: done
         title: Align common-release-sign and common-release-digests triggers and token ergonomics
         overview:
           problem: >-
@@ -3728,7 +3728,7 @@ milestones:
         guardrail_refs:
         - CI-067
     - id: CMN-SUPP-003
-      status: open
+      status: done
       title: Count NOSONAR, zizmor ignore markers, and dismissed alerts as suppressions
       decision: >-
         In the context of the suppression diff, facing guardrails 1.20.0
@@ -3767,7 +3767,7 @@ milestones:
         guardrail_refs:
         - CI-067
       - id: CMN-SUPP-003-T2
-        status: open
+        status: done
         title: Fail on an alert dismissed during the pull request without a deviation
         instructions:
           files:
@@ -3778,7 +3778,7 @@ milestones:
         guardrail_refs:
         - CI-067
     - id: CMN-ALERT-001
-      status: open
+      status: done
       title: Fail a pull request that raises the open code-scanning alert count
       decision: >-
         In the context of devops-security-orchestrator, facing guardrails
@@ -3800,7 +3800,7 @@ milestones:
       - CI-067
       tasks:
       - id: CMN-ALERT-001-T1
-        status: open
+        status: done
         title: Add the alert-count comparison job
         instructions:
           files:
@@ -3812,7 +3812,7 @@ milestones:
         guardrail_refs:
         - CI-069
     - id: CMN-SKIPNEEDS-001
-      status: open
+      status: done
       title: Lint skip-needs jobs in ops repositories
       decision: >-
         In the context of ops-repo-ci, facing guardrails 1.20.0 CI-071 (a job
@@ -3837,7 +3837,7 @@ milestones:
       - CI-044
       tasks:
       - id: CMN-SKIPNEEDS-001-T1
-        status: open
+        status: done
         title: Add the skip-needs check to ops-repo-ci
         instructions:
           files:
@@ -3848,7 +3848,7 @@ milestones:
         guardrail_refs:
         - CI-071
     - id: CMN-CONC-003
-      status: open
+      status: done
       title: Require a per-call discriminator in reusable concurrency groups
       decision: >-
         In the context of check_concurrency_groups.py, facing guardrails
@@ -3871,7 +3871,7 @@ milestones:
       - CI-058
       tasks:
       - id: CMN-CONC-003-T1
-        status: open
+        status: done
         title: Extend the concurrency lint with the discriminator rule
         instructions:
           files:
@@ -3882,7 +3882,7 @@ milestones:
         guardrail_refs:
         - CI-058
     - id: CMN-INREF-001
-      status: open
+      status: done
       title: Audit reusable workflows for empty-ref fallback and privileged refs
       decision: >-
         In the context of the reusable workflows, facing guardrails 1.20.0
@@ -3905,7 +3905,7 @@ milestones:
       - CI-034
       tasks:
       - id: CMN-INREF-001-T1
-        status: open
+        status: done
         title: Audit ref inputs and add the privileged-ref lint
         instructions:
           files:
@@ -4459,7 +4459,7 @@ milestones:
         guardrail_refs:
         - CI-072
     - id: CMN-LINKLINT-001
-      status: open
+      status: done
       title: Run the markdown link linter from the pinned commondevops SHA
       decision: >-
         In the context of common-doc-verify, facing a link linter that every
@@ -4489,7 +4489,7 @@ milestones:
       - CI-034
       tasks:
       - id: CMN-LINKLINT-001-T1
-        status: open
+        status: done
         title: Add a pinned link linter to common-doc-verify
         instructions:
           files:

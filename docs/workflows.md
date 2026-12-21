@@ -99,12 +99,21 @@ then `.github/scaffold/scripts/` search.
 | `yaml_files` | `""` | Space-separated paths passed to `validate-yaml.py` |
 | `yaml_globs` | `""` | Space-separated patterns passed as `--glob` (Python expands them) |
 | `run_link_lint` | `false` | Run `lint-doc-links.py` from `scripts_dir`, then `scripts/` |
+| `pinned_link_lint` | `false` | With `run_link_lint`, run the linter of the pinned commondevops revision instead of the caller's copy |
 | `run_hygiene` | `false` | Machine-local paths and links outside the allowlist |
 | `hygiene_owners` | `""` | Comma-separated GitHub owners whose links are policed |
 | `hygiene_allowed_repos` | `""` | Comma-separated `owner/repo` globs that may be linked |
 | `hygiene_exclude` | changelog, issues, handoff, `docs/guardrails/**` | Paths the hygiene check skips |
 | `scripts_dir` | `""` | Directory of the caller's YAML and link scripts |
 | `python_requirements` | `""` | Hash-locked requirements used for ruff and YAML parse |
+
+With `pinned_link_lint: true` the caller needs no copy of `lint-doc-links.py`.
+Run the same linter locally from a checkout of commondevops at the pinned
+revision:
+
+```bash
+python3 <commondevops>/scripts/lint-doc-links.py --root .
+```
 
 Doc repos still need `COMMONDEVOPS_READ_TOKEN` to fetch this private reusable
 and its `scripts/`. Ship the workflow first; wire callers after the token exists.
@@ -210,6 +219,7 @@ Private Free-plan repos stay advisory when `blocking` is false; without
 | `environment` | empty | GitHub Environment for the release job. Empty runs with no environment. A tag-restricted environment holds the publish secrets (REL-PUB-004). |
 | `release_artifact` | empty | Artifact uploaded earlier in the same run. Each file is attached with a `.sha256` checksum (REL-PUB-003). |
 | `release_files` | empty | Newline-separated paths or basenames inside that artifact. Empty attaches every file. |
+| `update_existing` | `false` | Upload the files to a release that already exists for the tag, or create it when it does not. A published asset is never replaced: the job fails. |
 
 | Secret | Required | Notes |
 |--------|----------|-------|
@@ -229,12 +239,38 @@ Same inputs as `common-release.yml`. `sign` defaults to true. `runs_on` is the
 same JSON runner input. Caller job permissions are `contents: write`,
 `id-token: write`, and `attestations: write`.
 
+Before it publishes, the job verifies each signature and the provenance
+(SC-SIGN-004). A consumer runs the same check. The certificate names this
+workflow, and the repository extension names the caller:
+
+```bash
+cosign verify-blob --bundle <file>.sigstore.json \
+  --certificate-identity-regexp '^https://github\.com/pirlruc/commondevops/\.github/workflows/common-release-sign\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository <owner>/<repo> <file>
+gh attestation verify <file> --repo <owner>/<repo> \
+  --signer-workflow pirlruc/commondevops/.github/workflows/common-release-sign.yml
+```
+
+### Signed files and image digests in one release
+
+One tag-push workflow can create the release and then add the digest table with
+`github.token`. No PAT is needed, because no second workflow has to start:
+
+1. Build and publish the images.
+2. Call `common-release-sign.yml` with `tag: ${{ github.ref_name }}`.
+3. Call `common-release-digests.yml` in a job that `needs:` both.
+
+A workflow that starts on `release: published` passes `update_existing: true` to
+`common-release-sign.yml` instead, because the release exists.
+
 ## `common-release-digests.yml`
 
 Appends index and platform digest tables to a GitHub Release on
-`release: published` (REL-PUB-005). Runs inline with no repository checkout so
+`release: published`, or on a tag push after an earlier job created the release
+(REL-PUB-005). Runs inline with no repository checkout so
 the `uses:` pin is the only revision that runs with the release token. Fails
-closed on non-`release: published` events and rejects image refs outside
+closed on any other event and rejects image refs outside
 `ghcr.io/<owner>/`. Caller job permissions are `contents: write` and
 `packages: read` (CI-031).
 
@@ -591,7 +627,9 @@ permissions).
 | `check_published_digests` | `false` | Fail when a pin of an image this repository published is not the newest tag or digest (CI-062). Reads `.github/workflows/*.yml` and `scripts/*.sh` |
 | `check_ignore_horizon` | `false` | Fail when a scanner ignore is past `vuln_ignore_max_days` (DOCKER-SEC-001); needs `guardrails_token` |
 | `check_schedule_liveness` | `false` | Warn when a scheduled workflow has not run for two periods plus 24 hours (advisory, CI-063). Requires `actions: read` on the caller job |
-| `check_workflow_policy` | `false` | Fail on reusable concurrency-group (CI-058) or top-level permissions (CI-025) policy violations. Requires `contents: read` on the caller job |
+| `check_workflow_policy` | `false` | Fail on reusable concurrency-group (CI-058) or top-level permissions (CI-025) policy violations. A reusable with a target input names an input in its group, and a dispatch branch compares `github.workflow` with its own name. Requires `contents: read` on the caller job |
+| `check_workflow_jobs` | `false` | Fail when a job depends on a skippable job without a status function and the named results (CI-071), when an optional ref input has no `github.sha` fallback, or when a job with a write scope accepts a branch as its ref input (CI-034) |
+| `pinned_link_lint` | `false` | Run the link linter of the pinned commondevops revision (see `common-doc-verify.yml`) |
 | `ruff_paths` | `""` | Paths for the doc-verify ruff check |
 | `yaml_files` | `""` | YAML files for the doc-verify parser |
 | `yaml_globs` | `""` | YAML globs for the doc-verify parser |
@@ -613,6 +651,7 @@ string `""` fails closed (`fromJSON('')` errors).
 | `posture_rescans` | string | `"[]"` | Optional JSON array of advisory `os,library` image scans (same shape; `blocking` is always `false`). Empty `"[]"` skips `posture`. |
 | `blocking` | bool | `true` | Applies to `secrets-sast`, `supply-chain`, `scorecard` (`inputs.blocking && github.event.repository.private == false`), and `rescan` (`inputs.blocking && matrix.scan.blocking`). Does not apply to `posture` or `token-audit`. |
 | `scripts_ref` | string | `""` | `commondevops` SHA for script checkouts. Cross-repo callers pass the `uses:` pin (CI-034); empty uses `github.sha`. |
+| `check_alerts` | bool | `false` | On a pull request, fail when a scan category has more open code-scanning alerts than the base branch (CI-069), or when an alert was dismissed after the pull request was opened and its comment cites no `deviation: <ID>` (CI-067). A rise passes when the pull request body cites an approved, in-date deviation. The caller must run the orchestrator on `pull_request`. |
 | `container_scripts_ref` | string | `""` | **Deprecated and ignored.** Rescan jobs pin containerdevops directly on `uses:` and `scripts_ref:` (CI-034). Removed in the next major release. |
 
 | Secret | Required | Notes |

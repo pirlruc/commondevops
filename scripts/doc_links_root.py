@@ -10,7 +10,19 @@ import os
 import subprocess
 from pathlib import Path
 
-SKIP_DIR_NAMES = {".git", "node_modules", "vendor"}
+# Installed or generated trees. A name that can hold authored files, such as
+# build, is not listed.
+SKIP_DIR_NAMES = {
+    ".git",
+    ".pytest_cache",
+    ".terraform",
+    ".venv",
+    "__pycache__",
+    "_commondevops",
+    "node_modules",
+    "vendor",
+    "venv",
+}
 DOC_GLOBS = ("*.md", "*.mdc")
 
 
@@ -93,19 +105,20 @@ def resolve_root(cli_root: Path | None) -> Path:
     return git_toplevel(cwd) or walk_repo_root(cwd) or cwd.resolve()
 
 
-def _has_nested_git(path: Path, root: Path) -> bool:
-    """Return True when any ancestor between ``path`` and ``root`` contains ``.git``.
+def _in_foreign_tree(path: Path, root: Path) -> bool:
+    """Return True when a repository or virtual environment sits above ``path``.
 
     Args:
         path: Candidate documentation file path.
         root: Repository root boundary.
 
     Returns:
-        True when a nested repository boundary sits above ``path``.
+        True when a directory between ``root`` and ``path`` holds ``.git`` or
+        ``pyvenv.cfg``. The second marks a virtual environment under any name.
     """
     current = path.parent
     while current != root and current != current.parent:
-        if (current / ".git").exists():
+        if (current / ".git").exists() or (current / "pyvenv.cfg").is_file():
             return True
         current = current.parent
     return False
@@ -127,7 +140,7 @@ def is_skipped(path: Path, root: Path) -> bool:
         return True
     if SKIP_DIR_NAMES.intersection(rel.parts):
         return True
-    return _has_nested_git(path, root)
+    return _in_foreign_tree(path, root)
 
 
 def collect_doc_files(root: Path) -> list[Path]:

@@ -28,6 +28,14 @@ on:
         required: false
         type: string
         default: ""
+      update_existing:
+        description: >-
+          Upload the files to a release that already exists for the tag. A
+          missing release is created. An asset that is already published is
+          never replaced; the job fails.
+        required: false
+        type: boolean
+        default: false
       sbom_artifact:
         description: Artifact name containing SBOM files when attach_sbom is true
         required: false
@@ -74,6 +82,9 @@ on:
       sign:
         type: boolean
         default: true
+      update_existing:
+        type: boolean
+        default: false
       sbom_artifact:
         type: string
         default: common-supply-chain-results
@@ -97,7 +108,7 @@ concurrency:
   group: >-
     ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Release Sign (reusable)'
         && format('dispatch-{0}-{1}', github.workflow, github.ref)
-        || format('call-release-sign-{0}-{1}', github.workflow, github.ref) }}
+        || format('call-release-sign-{0}-{1}-{2}-{3}', github.workflow, github.ref, inputs.tag, inputs.release_artifact) }}
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Release Sign (reusable)' }}
 
 
@@ -243,10 +254,35 @@ jobs:
           } >> "${GITHUB_OUTPUT}"
 
       - name: Attest build provenance
+        id: attest
         if: inputs.sign
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: ${{ steps.subjects.outputs.paths }}
+
+      # The certificate names this reusable workflow, not the caller. The
+      # repository extension names the caller.
+      - name: Verify signatures and provenance before publishing (SC-SIGN-004)
+        if: inputs.sign
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUBJECTS: ${{ steps.subjects.outputs.paths }}
+          PROVENANCE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r file; do
+            [[ -n "${file}" ]] || continue
+            cosign verify-blob \
+              --bundle "${file}.sigstore.json" \
+              --certificate-identity-regexp '^https://github\.com/pirlruc/commondevops/\.github/workflows/common-release-sign\.yml@' \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+              --certificate-github-workflow-repository "${GITHUB_REPOSITORY}" \
+              "${file}"
+            gh attestation verify "${file}" \
+              --bundle "${PROVENANCE}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --signer-workflow pirlruc/commondevops/.github/workflows/common-release-sign.yml
+          done <<< "${SUBJECTS}"
 
       - name: Create GitHub Release
         env:
@@ -255,27 +291,34 @@ jobs:
           TAG: ${{ inputs.tag }}
           ATTACH_SBOM: ${{ inputs.attach_sbom }}
           RELEASE_ARTIFACT: ${{ inputs.release_artifact }}
+          UPDATE_EXISTING: ${{ inputs.update_existing }}
         run: |
+          set -euo pipefail
           if [[ -z "${RELEASE_TOKEN}" ]]; then
             echo "::warning::release_token secret not provided — creating the release with github.token. Releases created with GITHUB_TOKEN do not fire on: release workflows. Pass secrets.release_token (PAT with contents:write) when callers need the release event chain."
             export GH_TOKEN="${GITHUB_TOKEN_FALLBACK}"
           else
             export GH_TOKEN="${RELEASE_TOKEN}"
           fi
-          ARGS=(release create "${TAG}" --generate-notes)
+          assets=()
           shopt -s nullglob
           if [[ "${ATTACH_SBOM}" == "true" ]]; then
-            files=(sbom-attach/*)
-            if ((${#files[@]})); then
-              ARGS+=("${files[@]}")
-            fi
+            assets+=(sbom-attach/*)
           fi
           if [[ -n "${RELEASE_ARTIFACT}" ]]; then
-            assets=(release-out/*)
-            if ((${#assets[@]} == 0)); then
+            files=(release-out/*)
+            if ((${#files[@]} == 0)); then
               echo "::error::release artifact produced no files"
               exit 1
             fi
-            ARGS+=("${assets[@]}")
+            assets+=("${files[@]}")
           fi
-          gh "${ARGS[@]}"
+          if [[ "${UPDATE_EXISTING}" == "true" ]] && gh release view "${TAG}" --json tagName >/dev/null; then
+            if ((${#assets[@]} == 0)); then
+              echo "::error::release ${TAG} exists and there is no file to add"
+              exit 1
+            fi
+            gh release upload "${TAG}" "${assets[@]}"
+          else
+            gh release create "${TAG}" --generate-notes "${assets[@]}"
+          fi

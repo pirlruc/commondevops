@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.21.0] - 2026-12-21
+
+Workflow and tooling release: no change under `docker/`, so no image is republished. New inputs default to the old behaviour, with three exceptions that turn a false pass into a failure: a missing `spec` or `specs_dir`, a cancelled aggregate step, and a weaker or deleted gate in the suppression diff.
+
 ### Changed
 
 - `docs/guardrails` is 1.23.0 and `.github/scaffold` is 1.23.0. The sync adds the Claude Code and Antigravity copies of the agent rules.
@@ -20,6 +24,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - Epics CMN-GITLEAKS-001 (GO-2026-6888 in the gitleaks binary of ci-lint) and CMN-IACGO-001 (Go stdlib and module advisories that fail a ci-iac rebuild).
 - `docs/issues.yml` proposes CMN-LIVE-001 (a reusable schedule liveness job) and CMN-LINKLINT-001 (the link linter from the pinned SHA). No workflow changes.
 - `docs/issues.yml` proposes six reusable checks: threshold comparison, hermetic tests, tenant outsider test, contract lock, version sources, and the private guardrails checkout. No workflow changes.
+- `ops-repo-ci` input `check_workflow_jobs` fails on a job skipped through its `needs` (CI-071, CMN-SKIPNEEDS-001), an optional ref input without the `github.sha` fallback, and a job with a write scope that accepts a branch (CI-034, CMN-INREF-001). The audit of ref inputs found four privileged jobs: `common-release`, `common-release-sign`, and the containerdevops build and publish workflows. The first two accept only a tag.
+- `devops-security-orchestrator` input `check_alerts` compares the open code-scanning alerts of a pull request with its base, and fails on an alert dismissed without a deviation (CMN-ALERT-001, CMN-SUPP-003-T2).
+- `pinned_link_lint` on `common-doc-verify` and `ops-repo-ci` runs the link linter of the pinned revision. That linter skips the same installed trees as the methodologies copy (CMN-LINKLINT-001).
+- `update_existing` on `common-release` and `common-release-sign`, and tag pushes on `common-release-digests`. One tag-push workflow can now sign files and add image digests with `github.token` (CMN-REL-001).
+- `concurrency_suffix` on `common-required-jobs` and `common-security-aggregate`, for a caller that runs either twice.
 
 ### Fixed
 
@@ -32,6 +41,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - The published-digest check covers pins without a tag, compares each image with the newest release that lists it, and reads `scripts/*.sh` (CI-062, CMN-GATE-002).
 - `gate-aggregate.sh` fails on a cancelled step. It counted as a pass (CI-035).
 - `common-ios-xcode` downloads the macOS SwiftLint archive. It pinned the Windows ARM build, so `run_swiftlint: true` always failed.
+- `common-release-sign` verifies each signature and the provenance before it publishes (SC-SIGN-004).
+- Parallel calls of `common-buf`, `common-swift`, `common-threshold-drift`, `common-release`, `common-release-sign`, and `common-release-digests` with different targets no longer share a concurrency group. `check_concurrency_groups.py` checks this, and that a dispatch branch does not match a called run (CMN-CONC-003).
+- `scripts/check-python-profile.sh` also reads files that git does not track yet. A new script failed only in CI.
 
 ## [6.20.1] - 2026-12-18
 

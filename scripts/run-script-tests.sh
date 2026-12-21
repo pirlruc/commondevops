@@ -10,6 +10,7 @@ cd "${SCRIPT_DIR}/.."
 PYTHON="${PYTHON:-python3}"
 
 COVERED="
+check_code_scanning_alerts
 check_concurrency_groups
 check_doc_hygiene
 check_ignore_horizon
@@ -17,6 +18,7 @@ check_release_digests
 check_schedule_liveness
 check_suppressions
 check_threshold_drift
+check_workflow_jobs
 check_workflow_permissions
 cron_schedule
 doc_links_fences
@@ -29,6 +31,7 @@ suppression_markers
 suppression_parse
 suppression_patterns
 suppression_rules
+workflow_skip_needs
 "
 
 set --

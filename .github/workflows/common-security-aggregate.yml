@@ -6,6 +6,11 @@ name: Common Security Aggregate (reusable)
 on:
   workflow_call:
     inputs:
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
       results:
         description: JSON from toJSON(needs). Each value is an object with result.
         required: true
@@ -22,6 +27,9 @@ on:
         default: ""
   workflow_dispatch:
     inputs:
+      concurrency_suffix:
+        type: string
+        default: ""
       results:
         type: string
         default: "{}"
@@ -32,7 +40,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: security-aggregate-${{ github.workflow }}-${{ github.ref }}
+  group: security-aggregate-${{ github.workflow }}-${{ github.ref }}-${{ inputs.concurrency_suffix }}
   cancel-in-progress: true
 
 jobs:

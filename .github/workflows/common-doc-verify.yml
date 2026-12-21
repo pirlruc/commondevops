@@ -38,6 +38,13 @@ on:
         required: false
         type: boolean
         default: false
+      pinned_link_lint:
+        description: >-
+          With run_link_lint, run the linter of the pinned commondevops
+          revision instead of the caller's copy
+        required: false
+        type: boolean
+        default: false
       run_markdownlint:
         description: Run markdownlint-cli2 (token-free npm ci). Default on (DOC-LINT-003).
         required: false
@@ -123,6 +130,9 @@ on:
         type: string
         default: ""
       run_link_lint:
+        type: boolean
+        default: false
+      pinned_link_lint:
         type: boolean
         default: false
       run_markdownlint:
@@ -336,7 +346,12 @@ jobs:
         continue-on-error: true
         env:
           SCRIPTS_DIR: ${{ inputs.scripts_dir }}
+          PINNED: ${{ inputs.pinned_link_lint }}
         run: |
+          if [ "${PINNED}" = "true" ]; then
+            python3 _commondevops/scripts/lint-doc-links.py --root .
+            exit
+          fi
           links_py=""
           if [ -n "${SCRIPTS_DIR}" ] && [ -f "${SCRIPTS_DIR}/lint-doc-links.py" ]; then
             links_py="${SCRIPTS_DIR}/lint-doc-links.py"
