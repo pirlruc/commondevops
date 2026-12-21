@@ -50,7 +50,8 @@ jobs:
                 continue
                 ;;
             esac
-            if ! git log -1 --format=%B "$sha" | grep -q '^Signed-off-by: '; then
+            message="$(git log -1 --format=%B "$sha")"
+            if ! grep -q '^Signed-off-by: ' <<<"${message}"; then
               echo "missing Signed-off-by on $sha"
               missing=1
             fi

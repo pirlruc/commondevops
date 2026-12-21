@@ -58,7 +58,7 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | CMN-RUN-001 — `runs_on` on documentation callers | Done (already on the five workflows; recorded in `docs/workflows.md`) |
 | CMN-HYG-001 — doc hygiene check | Done (this wave; tag with 6.7.0) |
 | CMN-PY-001 — Python profile gate | Done (`6.19.0`) |
-| CMN-SECORCH-002 — Reusable security orchestrator + containerdevops 6.16.0 | T1/T2 done (`6.19.0`); T3 (owner stale code-scanning config delete) and T4 (live empty-list caller proof) open |
+| CMN-SECORCH-002 — Reusable security orchestrator + containerdevops 6.16.0 | T1/T2 done (`6.19.0`); T4 done (live run from another repository); T3 (owner stale code-scanning config delete) open |
 | CMN-CALLER-001, CMN-GATE-002, CMN-DRIFT-002, CMN-SUPP-003, CMN-ALERT-001, CMN-SKIPNEEDS-001, CMN-CONC-003, CMN-INREF-001, CMN-LINKLINT-001, CMN-REL-001, CMN-OPENAPI-001, CMN-SELFPACK-001 | Done (`6.21.0`) |
 | CMN-MCP-001, CMN-DIVE-001, CMN-GITLEAKS-001, CMN-IACGO-001 | Done (`6.22.0`). No deviation is open |
 
@@ -71,13 +71,13 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | methodologies (links only; not a submodule) | tag **1.19.0** |
 | containerdevops (all `uses:` and `scripts_ref`) | tag **6.18.0** → `84883f306191c83014ced56110c01ea03d4438c2` |
 | actions/checkout | `3d3c42e…` (v7.0.1) |
-| `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.21.0` index `sha256:66ee1e7ad7a60edb4797e3ffcb87573f4ea8cdb6c4fb5f9928053e5c602688a9`. Actions amd64 `sha256:7701a9e6ae85efe9bf080f6836afa74e08e054f33efeeb255f70f66416109a24`. |
-| `ghcr.io/pirlruc/ci-lint` (alpine) | `6.21.0-alpine` index `sha256:9605e4070a986de5c6ea476ceafb080ac7ad9c74acd8c63c5a61ed6ce7b871a2`. Actions amd64 `sha256:d2681a6c45dcf5a2f893db0f0ae6ced1d6be5afff5b7f09e2e3ed4e8b4082096`. |
-| `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.18.0` index `sha256:87e470100b0c8c126237e00680c88499b0547627e15956754003fad1930948f9`. Actions amd64 `sha256:cf55e1446788acad73a3e84437ce7515594430820f31f598c6469e05de9590e6`. |
-| `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.18.0-debian` index `sha256:53b8e5d8bd4abca930e50de690151e6b9b8587cb389296ae7e6bf63192322fae`. Actions amd64 `sha256:48bdef07dabec0849b97d1c282832b9102ab197384f037c7dab1a43ec91b6be9`. |
-| `ghcr.io/pirlruc/ci-iac` | `6.18.0` index `sha256:342e7bd6e25debb1b0ce3044ba4d8875609130fbe1f4a952b5052fbc4cd72b86`. Actions amd64 `sha256:0b5cf3cf49b97adf8d7f2061d1096ef6398734db53823b994a7c53db33797ad2`. |
-| Release (reusables) | **v6.22.0**. Read the commit with `git rev-list -n1 v6.22.0`. |
-| Release (images) | ci-lint **6.21.0**; ci-supply-chain and ci-iac **6.18.0**. All signed with cosign 3. |
+| `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.22.0` index `sha256:b8fe6f88d6d5bdc5e574e2125792a64adefa78e30d1955b2acd20e58aff6d77c`. Actions amd64 `sha256:2794301842c92ac6c63b75bdae7ca4f833f4cc4d20ca28b23664bf0414af38b3`. |
+| `ghcr.io/pirlruc/ci-lint` (alpine) | `6.22.0-alpine` index `sha256:4ab44a2b4b58602b5d5e7c3bb325cd6c5089554400d6340c81c304a9b3b4b5d2`. Actions amd64 `sha256:127225b8d9093c27d65cd2530eceb55b17b47dfea32f54634296ba1550668fb1`. |
+| `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.22.0` index `sha256:6b451aebd6111ee1481f8deb1d5ee115e807befa4365a05ba40b18400f1ab118`. Actions amd64 `sha256:464d8a20de5ec25e493d845eaca52a0fd25b98aedf349689a4e2ef36742a8e8d`. |
+| `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.22.0-debian` index `sha256:c73961a206f7125d6e8f36b194f0a7b05cd75be85b4e861cf8bfd7749525b0ff`. Actions amd64 `sha256:9fd6f9e490cd81c60a4e8f71d31467f461ae3b075bda9c19f5eb05212e72fe47`. |
+| `ghcr.io/pirlruc/ci-iac` | `6.22.0` index `sha256:42a96fe97bb38792bf26b89597743c89333440ff65d821a6f2e43e3c614cb231`. Actions amd64 `sha256:3c5a74fbd056eaad2c3df1302a1a61e31e55ad9c18eceaaaedaa9ad538ea001b`. |
+| Release (reusables) | **v6.22.1**. Read the commit with `git rev-list -n1 v6.22.1`. |
+| Release (images) | ci-lint, ci-supply-chain, and ci-iac **6.22.0**. All signed with cosign 3. |
 
 ## Local image sizes / posture (2026-08-12, `du -sxm /`)
 
@@ -128,9 +128,8 @@ python3 .github/scaffold/scripts/issues-sync.py \
   ci-supply-chain; ci-iac wrote nothing because the pipeline's `release-digests`
   `if:` lacks `!cancelled()` and a skipped `publish-alpine` skips it. The v6.18.0
   notes were repaired by hand from the publish logs (each publish log shows
-  `copying <amd64>` then `pushing <index>`). Both are fixed only when containerdevops
-  re-pins commondevops ≥ v6.18.0 and adds `!cancelled()`; CMN-CHECKOUT-001-T2 stays
-  open until a multi-image release shows all three sections.
+  `copying <amd64>` then `pushing <index>`). Both are fixed: the v6.22.0
+  release has all three sections.
 - **Signatures are GHCR-only:** the publish signs and attests
   `ghcr.io/<owner>/<image>@<digest>`. Docker Hub carries the same digest without
   signatures, so verify Hub pulls against `ghcr.io`. The signer identity is
@@ -210,16 +209,13 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Suggested next work
 
-1. **Digests (v6.22.1):** after the v6.22.0 images publish, write the new digests back (CI-062) and dispatch `devops-security.yml`.
-2. Close CMN-CHECKOUT-001-T2 when one release shows a digest section for each of the three images.
-3. Other ops repositories still pin older commondevops and containerdevops refs. Their adoption Epics are filed in each repository: androiddevops AND-OPS-001 (#85), cppdevops CPPD-WAVE6-001 (#228), nodedevops NDO-WAVE6-001 (#18), pydevops PDO-WAVE6-001 (#312), rustdevops RDO-CMN-001 (#22).
-4. **CMN-SECORCH-002-T3 (owner action):** after default-branch uploads populate the renamed `trivy-image-*` / `trivy-posture-*` categories, delete the 11 stale Trivy configurations (`trivy-ci-lint-debian`, `trivy-ci-lint-posture-debian`, `trivy-ci-lint-alpine`, `trivy-ci-lint-posture-alpine`, `trivy-ci-supply-chain-alpine`, `trivy-ci-supply-chain-posture-alpine`, `trivy-ci-supply-chain-debian`, `trivy-ci-supply-chain-posture-debian`, `trivy-ci-iac`, `trivy-ci-lint`, `trivy-ci-supply-chain`) in Security → Code scanning → Tool status → Delete configuration (not via the analyses DELETE API).
-5. **CMN-SECORCH-002-T4:** run the orchestrator with empty image lists from another repository.
-6. New reusable workflows that wrap scripts which exist: CMN-LIVE-001, CMN-POLICY-001, CMN-GRCHECKOUT-001.
+1. Other ops repositories still pin older commondevops and containerdevops refs. Their adoption Epics are filed in each repository: androiddevops AND-OPS-001 (#85), cppdevops CPPD-WAVE6-001 (#228), nodedevops NDO-WAVE6-001 (#18), pydevops PDO-WAVE6-001 (#312), rustdevops RDO-CMN-001 (#22).
+2. **CMN-SECORCH-002-T3 (owner action):** after default-branch uploads populate the renamed `trivy-image-*` / `trivy-posture-*` categories, delete the 11 stale Trivy configurations (`trivy-ci-lint-debian`, `trivy-ci-lint-posture-debian`, `trivy-ci-lint-alpine`, `trivy-ci-lint-posture-alpine`, `trivy-ci-supply-chain-alpine`, `trivy-ci-supply-chain-posture-alpine`, `trivy-ci-supply-chain-debian`, `trivy-ci-supply-chain-posture-debian`, `trivy-ci-iac`, `trivy-ci-lint`, `trivy-ci-supply-chain`) in Security → Code scanning → Tool status → Delete configuration (not via the analyses DELETE API).
+3. New reusable workflows that wrap scripts which exist: CMN-LIVE-001, CMN-POLICY-001, CMN-GRCHECKOUT-001.
 
 ## Recent history
 
-- 2026-12-21: **v6.22.0** rebuilds the three images on Go 1.27.5 and the current DHI bases, overrides the semgrep pins, and retires both deviations. Both scans run without an ignore entry.
+- 2026-12-21: **v6.22.0** rebuilds the three images on Go 1.27.5 and the current DHI bases, overrides the semgrep pins, and retires both deviations. Both scans run without an ignore entry. **v6.22.1** writes the digests back.
 - 2026-12-21: **v6.21.0** (ops wave 7, #488, #491, #492, #496) pins guardrails and scaffold 1.23.0, runs reusable helper scripts from the pinned checkout, closes the gaps in the suppression, horizon, digest, and threshold checks, and adds the workflow-job, alert, and signature checks.
 - 2026-12-20: scheduled runs work again in this repository and in containerdevops (artifact sweep). None had landed since 2026-10-30.
 - 2026-12-18: **v6.20.1** writes back `ci-lint` `6.20.0` digests (`2d96d343…` Debian, `65bb571a…` Alpine). **v6.20.0** (`91b2d06`, `CMN-WF-006`) rebuilt `ci-lint` on Go 1.27.5 + `klauspost/compress v1.20.5` and extended `check-sops-ciphertext.sh` / `common-sops-verify`, `common-ansible-verify`, `common-infra-lint`, and `common-tofu-verify`.
@@ -332,4 +328,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-21 — v6.21.0. Next: the image release before DOCKER-PERF-001 (2026-12-31) and DOCKER-SEC-001 (2027-01-03) are due.*
+*Last updated: 2026-12-21 — v6.22.1. No deviation is open. Next: the sibling repositories re-pin.*

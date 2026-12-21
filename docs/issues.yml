@@ -3326,7 +3326,7 @@ milestones:
         guardrail_refs:
         - CI-025
     - id: CMN-CHECKOUT-001
-      status: open
+      status: done
       title: Keep the release-digests write job off a caller-chosen checkout
       decision: >-
         In the context of the release-digests reusable, facing a contents
@@ -3361,7 +3361,7 @@ milestones:
         guardrail_refs:
         - CI-034
       - id: CMN-CHECKOUT-001-T2
-        status: open
+        status: done
         title: Keep every image's digest table when one release publishes several images
         instructions:
           files:
@@ -3705,13 +3705,13 @@ milestones:
         guardrail_refs:
         - CI-067
       - id: CMN-SECORCH-002-T4
-        status: open
-        title: Verify live empty-list dispatch of devops-security-orchestrator from an image-less caller
+        status: done
+        title: Verify a live run of devops-security-orchestrator without image lists from another repository
         instructions:
           files:
           - .github/workflows/devops-security-orchestrator.yml
         verification:
-        - An image-less sibling repo runs devops-security-orchestrator without rescans or posture_rescans; rescan and posture report skipped and aggregate succeeds
+        - Another repository runs devops-security-orchestrator without rescans or posture_rescans; rescan and posture report skipped and aggregate succeeds
         guardrail_refs:
         - CI-024
         - CI-058
@@ -4442,6 +4442,100 @@ milestones:
         - sh scripts/check-ci-local.sh
         guardrail_refs:
         - SC-DEP-004
+        - CI-025
+    - id: CMN-HARNESS-001
+      status: open
+      title: Call every reusable workflow from a second repository before a release
+      decision: >-
+        In the context of the reusable workflows here, facing self-tests that run where every helper script exists, we decided a caller harness in a second repository that runs each reusable at the release candidate, to achieve a failure before the tag when a workflow depends on files of its own repository, accepting extra Actions minutes for each release.
+      overview:
+        problem: >-
+          Four workflows ran helper scripts from the checkout of the caller and failed in every other repository. The self-CI was green. A manual run from another repository on 2026-12-21 proved the fix.
+        goal: >-
+          A release candidate runs from a repository that has none of the helper scripts, with one passing and one failing input for each gate.
+      acceptance_criteria:
+      - The harness calls each common-* workflow at a commit SHA
+      - Each gate has an input that must fail, and the harness fails when it passes
+      - The caller repository has no scripts/ folder
+      guardrail_refs:
+      - CI-034
+      - CI-035
+      - CI-057
+      tasks:
+      - id: CMN-HARNESS-001-T1
+        status: open
+        title: Add the caller harness and run it before a tag
+        instructions:
+          files:
+          - .github/workflows/caller-harness.yml
+          - docs/workflows.md
+        verification:
+        - A workflow that calls scripts/x.sh from the caller checkout fails the harness
+        guardrail_refs:
+        - CI-034
+        - CI-035
+        - CI-057
+    - id: CMN-NESTED-001
+      status: open
+      title: Check that nested ops pins track the newest release
+      decision: >-
+        In the context of reusable workflows that call another ops repository, facing nested pins that stay behind after a fix, we decided a scheduled check that compares each nested pin with the newest release, to achieve a report when a fix does not reach the callers, accepting a report that fails until the middle repository releases.
+      overview:
+        problem: >-
+          A nested pin stayed one release behind and kept a fixed defect alive for the callers. No check compares nested pins with the newest release.
+        goal: >-
+          A report lists each nested uses and scripts_ref pin, the newest release, and whether the difference has a fix.
+      acceptance_criteria:
+      - The check reads uses and scripts_ref pins of the configured ops repositories
+      - A pin older than the newest release fails after a configurable number of days
+      - A pin without a release tag is reported
+      guardrail_refs:
+      - CI-070
+      - CI-034
+      tasks:
+      - id: CMN-NESTED-001-T1
+        status: open
+        title: Add the nested pin check as an input of ops-repo-ci
+        instructions:
+          files:
+          - scripts/check_nested_pins.py
+          - .github/workflows/ops-repo-ci.yml
+        verification:
+        - A fixture with a pin one release behind fails
+        guardrail_refs:
+        - CI-070
+        - CI-034
+    - id: CMN-REVIEWDUE-001
+      status: open
+      title: Open a reminder before a deviation review date
+      decision: >-
+        In the context of deviations with a review date of at most 14 days, facing builds that fail on the day a date passes, we decided a scheduled job that opens one issue a few days before the date, to achieve a review with a new scan instead of a late renewal, accepting one more scheduled job.
+      overview:
+        problem: >-
+          The horizon check fails only after the date has passed. The next build then stops for a reason that is not in its change.
+        goal: >-
+          An issue names the deviation, the ignore lines, and the date, and it closes when the entry changes.
+      acceptance_criteria:
+      - One issue for each deviation, updated and not duplicated
+      - The number of days is an input
+      - The job has issues write and contents read only
+      guardrail_refs:
+      - DOCKER-SEC-001
+      - CI-067
+      - CI-025
+      tasks:
+      - id: CMN-REVIEWDUE-001-T1
+        status: open
+        title: Add the reminder reusable workflow
+        instructions:
+          files:
+          - scripts/deviation_reminder.py
+          - .github/workflows/common-deviation-reminder.yml
+        verification:
+        - A fixture that is due in three days opens one issue in dry-run mode
+        guardrail_refs:
+        - DOCKER-SEC-001
+        - CI-067
         - CI-025
     - id: CMN-LIVE-001
       status: open

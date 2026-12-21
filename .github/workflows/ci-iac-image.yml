@@ -62,7 +62,8 @@ jobs:
             echo "run=true" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
-          if git diff --name-only "${prev}" "${TAG}" | grep -Eq '^docker/ci-iac/'; then
+          changed="$(git diff --name-only "${prev}" "${TAG}")"
+          if grep -Eq '^docker/ci-iac/' <<<"${changed}"; then
             echo "run=true" >> "${GITHUB_OUTPUT}"
           else
             echo "docker/ci-iac unchanged since ${prev}; skip image jobs"

@@ -37,7 +37,7 @@ on:
         description: Job image. Callers that cannot pull the private package pass a public image.
         required: false
         type: string
-        default: ghcr.io/pirlruc/ci-supply-chain@sha256:48bdef07dabec0849b97d1c282832b9102ab197384f037c7dab1a43ec91b6be9 # 6.18.0 debian amd64
+        default: ghcr.io/pirlruc/ci-supply-chain@sha256:9fd6f9e490cd81c60a4e8f71d31467f461ae3b075bda9c19f5eb05212e72fe47 # 6.22.0 debian amd64
       install_runner_packages:
         description: apt-install Python and curl. For a public image that is not ci-supply-chain.
         required: false

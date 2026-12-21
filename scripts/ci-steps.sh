@@ -35,8 +35,14 @@ run_hadolint() {
 		echo "No Dockerfiles to lint"
 		return 0
 	fi
+	# DOCKER-LINT-001. The same threshold as common-infra-lint.
+	profile=docs/guardrails/docker/profile.thresholds.yml
+	level=warning
+	if [ -f "${profile}" ]; then
+		level="$(sed -n 's/^hadolint_failure_threshold: *\([a-z]*\).*/\1/p' "${profile}")"
+	fi
 	# shellcheck disable=SC2086
-	hadolint ${files}
+	hadolint --failure-threshold "${level:?no hadolint_failure_threshold in ${profile}}" ${files}
 }
 
 run_zizmor() {

@@ -90,7 +90,7 @@ jobs:
         run: |
           set -eu
           cd "${WORKDIR}"
-          if ! find . -name Package.swift -print -quit | grep -q .; then
+          if [[ -z "$(find . -name Package.swift -print -quit)" ]]; then
             echo "no Package.swift; swift gate skipped"
             exit 0
           fi
@@ -114,7 +114,7 @@ jobs:
         run: |
           set -eu
           cd "${WORKDIR}"
-          if ! find . -name Package.swift -print -quit | grep -q .; then
+          if [[ -z "$(find . -name Package.swift -print -quit)" ]]; then
             echo "no Package.swift; swift gate skipped"
             exit 0
           fi
