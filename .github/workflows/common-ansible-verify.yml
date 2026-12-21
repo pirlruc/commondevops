@@ -38,7 +38,7 @@ on:
         type: string
         default: requirements.yml
       check_script:
-        description: Caller guardrail script (skipped when absent)
+        description: Caller guardrail script. Empty, or the default path when it is absent, skips the step. Another path must exist.
         required: false
         type: string
         default: scripts/check-ansible-guardrails.py
@@ -226,6 +226,10 @@ jobs:
         run: |
           set -euo pipefail
           if [[ ! -f "${CHECK_SCRIPT}" ]]; then
+            if [[ -n "${CHECK_SCRIPT}" && "${CHECK_SCRIPT}" != "scripts/check-ansible-guardrails.py" ]]; then
+              echo "error: ${CHECK_SCRIPT} not found (CI-035)" >&2
+              exit 1
+            fi
             echo "note: ${CHECK_SCRIPT} absent; skipping caller guardrail script"
             exit 0
           fi

@@ -66,6 +66,9 @@ jobs:
 
           results = json.loads(os.environ["RESULTS"])
           advisory = set(json.loads(os.environ["ADVISORY_JOBS"]))
+          if not results:
+              print("::error::No job results. Pass toJSON(needs) (CI-035).")
+              sys.exit(1)
           failed = []
           for name, info in results.items():
               result = info.get("result", "") if isinstance(info, dict) else str(info)

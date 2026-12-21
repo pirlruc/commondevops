@@ -15,8 +15,10 @@ check_one() {
 	fi
 	checked=$((checked + 1))
 	header="$(
-		curl --retry 3 --retry-delay 2 --retry-all-errors -sI -H "Authorization: Bearer ${token}" -H "User-Agent: commondevops-token-audit" \
-			https://api.github.com/user | tr -d '\r' | awk 'BEGIN{IGNORECASE=1} /^github-authentication-token-expiration:/ {print $2, $3, $4}'
+		# An argument is visible in the process list. printf is a shell builtin.
+		printf 'Authorization: Bearer %s\n' "${token}" |
+			curl --retry 3 --retry-delay 2 --retry-all-errors -sI -H @- -H "User-Agent: commondevops-token-audit" \
+				https://api.github.com/user | tr -d '\r' | awk 'BEGIN{IGNORECASE=1} /^github-authentication-token-expiration:/ {print $2, $3, $4}'
 	)"
 	if [ -z "${header}" ]; then
 		echo "error: ${name} has no github-authentication-token-expiration header" >&2
