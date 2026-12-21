@@ -48,7 +48,11 @@ _SAMPLES = [
     ("ah.swift", j("// swiftformat: ", "disable wrap")),
     ("ai.tf", j("# checkov: ", "skip=CKV_AWS_1")),
     ("aj.Dockerfile", j("# trivy: ", "ignore CVE-1")),
+    ("ak.kt", j("x() // ", "NO", "SONAR")),
+    ("al.yml", j("uses: a/b@v1 # zizmor", ": ", "ignore[unpinned-uses]")),
     (".trivyignore", "CVE-2026-1"),
+    (".semgrepignore", "vendor/"),
+    (".gitleaksignore", "abc123:file:rule:1"),
     (".hadolint.yaml", "  - DL3008"),
     (".grype.yaml", "  - vulnerability: CVE-1"),
 ]

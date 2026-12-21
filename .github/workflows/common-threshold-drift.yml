@@ -1,18 +1,31 @@
 name: Common Threshold Drift (reusable)
 
-# Fail when the caller's vendored threshold keys disagree with the pinned
-# guardrails submodule. The script stays in the caller. Token-free.
+# Fail when a vendored threshold disagrees with the pinned guardrails submodule.
+# scripts/check_threshold_drift.py from this repository compares every key of
+# every scripts/*.profile.thresholds.yml. A caller that passes drift_script, or
+# that has scripts/check-threshold-drift.sh and passes no extra_keys, keeps its
+# own script.
 
 on:
   workflow_call:
     inputs:
       drift_script:
-        description: Caller script that compares vendored thresholds
+        description: Caller script to run in place of the shared comparison
         required: false
         type: string
-        default: scripts/check-threshold-drift.sh
+        default: ""
+      extra_keys:
+        description: Space-separated vendored keys the pack does not have
+        required: false
+        type: string
+        default: ""
+      vendored_dir:
+        description: Directory of the <pack>.profile.thresholds.yml files
+        required: false
+        type: string
+        default: scripts
       scripts_ref:
-        description: Must equal the caller's uses pin (CI-034). Not checked out.
+        description: Must equal the caller's uses pin (CI-034). The comparison script is checked out at this ref.
         required: false
         type: string
         default: ""
@@ -32,7 +45,13 @@ on:
     inputs:
       drift_script:
         type: string
-        default: scripts/check-threshold-drift.sh
+        default: ""
+      extra_keys:
+        type: string
+        default: ""
+      vendored_dir:
+        type: string
+        default: scripts
       scripts_ref:
         type: string
         default: ""
@@ -88,11 +107,35 @@ jobs:
             exit 1
           fi
 
+      - name: Checkout commondevops scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ inputs.scripts_ref || github.sha }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/check_threshold_drift.py
+            scripts/suppression_parse.py
+          sparse-checkout-cone-mode: false
+
       - name: Threshold drift
         env:
           DRIFT_SCRIPT: ${{ inputs.drift_script }}
+          EXTRA_KEYS: ${{ inputs.extra_keys }}
+          VENDORED_DIR: ${{ inputs.vendored_dir }}
         run: |
           set -eu
+          own=scripts/check-threshold-drift.sh
+          if [ -z "${DRIFT_SCRIPT}" ] && [ -z "${EXTRA_KEYS}" ] && [ -f "${own}" ]; then
+            echo "note: running ${own} from the caller. Pass extra_keys to use the shared comparison."
+            DRIFT_SCRIPT="${own}"
+          fi
+          if [ -z "${DRIFT_SCRIPT}" ]; then
+            python3 _commondevops/scripts/check_threshold_drift.py . \
+              --vendored-dir "${VENDORED_DIR}" --extra "${EXTRA_KEYS}"
+            exit 0
+          fi
           if [ ! -f "${DRIFT_SCRIPT}" ]; then
             echo "error: ${DRIFT_SCRIPT} not found" >&2
             exit 1

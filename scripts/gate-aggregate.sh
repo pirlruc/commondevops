@@ -2,7 +2,8 @@
 # Collect-then-fail (CI-035). Usage:
 #   ADVISORY=true|false bash scripts/gate-aggregate.sh name=outcome ...
 #
-# Findings (outcome != success) fail the job unless ADVISORY=true.
+# Findings (outcome != success) fail the job unless ADVISORY=true. A skipped
+# step is not a finding. A cancelled step did not finish, so it is one.
 # Callers must resolve thresholds and required tools in steps *without*
 # continue-on-error so a missing tool never reaches this aggregator.
 set -euo pipefail
@@ -16,7 +17,7 @@ for pair in "$@"; do
 		echo "usage: ADVISORY=true|false $0 name=outcome ..." >&2
 		exit 2
 	fi
-	if [[ "${outcome}" == "skipped" || "${outcome}" == "cancelled" ]]; then
+	if [[ "${outcome}" == "skipped" ]]; then
 		continue
 	fi
 	if [[ "${outcome}" != "success" ]]; then

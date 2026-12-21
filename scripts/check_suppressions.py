@@ -28,6 +28,8 @@ from suppression_gates import (
     deviation_gap_problems,
     threshold_problems,
     weaker_change,
+    weaker_gate,
+    without_recorded,
 )
 from suppression_markers import is_test_path, marker_labels
 from suppression_parse import (
@@ -60,17 +62,19 @@ __all__ = [
     "suppression_problems",
     "threshold_problems",
     "weaker_change",
+    "weaker_gate",
+    "without_recorded",
 ]
 
 
 def _changed_file_problems(root: Path, base: str, diff: str) -> list[str]:
     """Check changed threshold and deviation files for lowerings or gaps."""
     problems: list[str] = []
+    recorded = parse_deviations(_read(root, "docs/guardrail-deviations.yml"))
     for path in changed_paths(diff):
         if path.endswith("profile.thresholds.yml"):
-            problems.extend(
-                threshold_problems(git_show(base, path, root), _read(root, path), path)
-            )
+            found = threshold_problems(git_show(base, path, root), _read(root, path), path)
+            problems.extend(without_recorded(found, recorded))
         if path.endswith("guardrail-deviations.yml"):
             problems.extend(
                 deviation_gap_problems(git_show(base, path, root), _read(root, path))

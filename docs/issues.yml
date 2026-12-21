@@ -3756,7 +3756,7 @@ milestones:
       - CI-067
       tasks:
       - id: CMN-SUPP-003-T1
-        status: open
+        status: done
         title: Add the two inline markers to the suppression patterns
         instructions:
           files:
@@ -4132,8 +4132,63 @@ milestones:
         guardrail_refs:
         - CI-018
         - CI-034
+    - id: CMN-GATE-001
+      status: done
+      title: Close the gaps that let a weaker gate pass
+      decision: >-
+        In the context of the shared policy scripts, facing probes that lowered a
+        gate and stayed green, we decided to compare every key, entry, and pin and
+        to fail when nothing was compared, to achieve checks that cannot pass by
+        omission, accepting new findings in callers that relied on a gap.
+      overview:
+        problem: >-
+          The suppression diff misses a deleted threshold key, seven numeric keys,
+          and every flag, severity, and list. The ignore horizon accepts an uncited
+          CVE when another entry cites a deviation, and does not read a plain
+          .trivyignore. The published-digest check skips a pin without a tag. The
+          gate aggregate counts a cancelled step as a pass.
+        goal: Each probe fails, and has a test.
+      acceptance_criteria:
+        - A deleted key and a weaker flag, severity, or deny list fail the diff
+        - Each unscoped CVE cites a deviation in its own entry
+        - A bare image digest that is not the newest published one fails
+        - A cancelled step fails the aggregate
+      guardrail_refs:
+        - CI-035
+        - CI-062
+        - CI-067
+        - DOCKER-SEC-001
+      tasks:
+        - id: CMN-GATE-001-T1
+          status: done
+          title: Compare removed, non-numeric, and in-place changed gates
+          instructions:
+            files:
+              - scripts/suppression_gates.py
+              - scripts/suppression_parse.py
+              - scripts/check_suppressions.py
+              - scripts/gate-aggregate.sh
+          verification:
+            - sh scripts/run-script-tests.sh
+          guardrail_refs:
+            - CI-067
+            - CI-035
+        - id: CMN-GATE-001-T2
+          status: done
+          title: Check each scanner ignore entry and every published image pin
+          instructions:
+            files:
+              - scripts/check_ignore_horizon.py
+              - scripts/check_release_digests.py
+              - .github/workflows/ops-repo-ci.yml
+              - .trivyignore
+          verification:
+            - sh scripts/run-script-tests.sh
+          guardrail_refs:
+            - DOCKER-SEC-001
+            - CI-062
     - id: CMN-DRIFT-002
-      status: open
+      status: done
       title: Compare every vendored threshold with the pinned pack
       decision: >-
         In the context of repositories that vendor threshold files, facing a
@@ -4160,7 +4215,7 @@ milestones:
       - CI-035
       tasks:
       - id: CMN-DRIFT-002-T1
-        status: open
+        status: done
         title: Add the shared comparison script and make drift_script optional
         instructions:
           files:

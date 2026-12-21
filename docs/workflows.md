@@ -523,11 +523,16 @@ the checker; callers that still vendor the legacy self-contained single-file
 
 An added suppression marker is allowed
 only when the line cites `deviation: <ID>` and that entry has `epic`.
-Added lines in `.trivyignore`, `.trivyignore.yaml`, `.grype.yaml`, and
-`.hadolint.yaml` are the same kind of suppression. The entry has `epic`,
+Added lines in `.trivyignore`, `.trivyignore.yaml`, `.grype.yaml`,
+`.hadolint.yaml`, `.semgrepignore`, and `.gitleaksignore` are the same kind of
+suppression. The last two formats have no trailing comment, so the citation
+is on the comment line directly above the entry. The deviation has `epic`,
 `approved_by`, and a `review` date inside `lint_exception_max_days`.
-Lowering a numeric gate in `profile.thresholds.yml`, or adding a deviation
-without `epic` and `approved_by`, fails the job. A test file that drops
+Lowering a gate in `profile.thresholds.yml` fails the job: a weaker number,
+a flag switched off, a higher severity, or a shorter deny list. A removed key
+fails unless an approved deviation names it in `key`. A new or changed
+deviation without `epic` and `approved_by` fails, and so does one that changes
+`repo_value` and keeps its `review` date. A test file that drops
 assertions prints an advisory and does not fail. The checker exempts
 `scripts/check_suppressions.py` and `scripts/test_check_suppressions.py`
 by exact path. A caller passes `--exempt` for a fixture file. A file
@@ -546,7 +551,19 @@ this repository.
 ## `common-threshold-drift.yml`
 
 Checks out the caller, then checks out `pirlruc/guardrails` at the
-`docs/guardrails` gitlink, and runs `scripts/check-threshold-drift.sh`.
+`docs/guardrails` gitlink, and compares every key of every
+`scripts/<pack>.profile.thresholds.yml` with that pack. Lists are compared
+too. A key the pack does not have fails unless `extra_keys` names it, and a
+run that compared nothing fails (CI-035).
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `extra_keys` | `""` | Space-separated keys that only the caller has |
+| `vendored_dir` | `scripts` | Directory of the vendored profiles |
+| `drift_script` | `""` | A caller script to run in place of the comparison |
+
+A caller that has `scripts/check-threshold-drift.sh` and passes neither
+`extra_keys` nor `drift_script` keeps running that script.
 Pass `checkout_token` when that submodule is private
 (`GUARDRAILS_READ_TOKEN`). Dependabot pull requests skip this job because
 they cannot read Actions secrets.
@@ -571,7 +588,7 @@ permissions).
 | `run_scorecard` | `true` | Run OpenSSF Scorecard |
 | `scorecard_blocking` | `false` | Fail the Scorecard job on findings |
 | `run_secrets` | `true` | Run secrets and SAST |
-| `check_published_digests` | `false` | Fail when a workflow pins an older tag than the newest release that published images |
+| `check_published_digests` | `false` | Fail when a pin of an image this repository published is not the newest tag or digest (CI-062). Reads `.github/workflows/*.yml` and `scripts/*.sh` |
 | `check_ignore_horizon` | `false` | Fail when a scanner ignore is past `vuln_ignore_max_days` (DOCKER-SEC-001); needs `guardrails_token` |
 | `check_schedule_liveness` | `false` | Warn when a scheduled workflow has not run for two periods plus 24 hours (advisory, CI-063). Requires `actions: read` on the caller job |
 | `check_workflow_policy` | `false` | Fail on reusable concurrency-group (CI-058) or top-level permissions (CI-025) policy violations. Requires `contents: read` on the caller job |
