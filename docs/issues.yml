@@ -3651,7 +3651,7 @@ milestones:
         - CI-024
         - CI-058
     - id: CMN-SELFPACK-001
-      status: open
+      status: done
       title: Let the vendored issues-sync read Guardrail IDs from a pack outside docs/guardrails
       decision: >-
         In the context of the vendored scripts/issues_sync package, facing a
@@ -3678,7 +3678,7 @@ milestones:
       - PY-TEST-002
       tasks:
       - id: CMN-SELFPACK-001-T1
-        status: open
+        status: done
         title: Port the pack root option and the gitlink lookup
         instructions:
           files:

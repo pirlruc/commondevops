@@ -6,9 +6,9 @@ import time
 
 from issues_sync.checkboxes import preserve_checks
 from issues_sync.edit import edit_issue_cmd
-from issues_sync.github import create_issue, issue_body, run
+from issues_sync.github import create_issue, issue_body
 from issues_sync.index import find_issue_by_code
-from issues_sync.process import WRITE_DELAY_SECONDS
+from issues_sync.process import WRITE_DELAY_SECONDS, run
 
 
 def update_issue(

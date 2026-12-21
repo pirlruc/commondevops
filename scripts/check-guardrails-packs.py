@@ -2,7 +2,7 @@
 """Fail when a language in the tree has no docs/guardrails pack (GS-PACK-001).
 
 Vendored from github-scaffold scripts/check-guardrails-packs.py at scaffold
-1.18.0. The workflow also checks out that pin before it runs the copy there.
+1.23.0. The workflow also checks out that pin before it runs the copy there.
 """
 
 from __future__ import annotations
@@ -55,6 +55,10 @@ _RULES: tuple[tuple[str, str], ...] = (
     ("*.mlx", "matlab"),
     ("*.mlapp", "matlab"),
     ("*.slx", "matlab"),
+    # The packs name their own signal: a migration directory, and an HTML entry page.
+    ("alembic.ini", "sql"),
+    ("migrations/*.sql", "sql"),
+    ("index.html", "web"),
     # *.m is not a MATLAB signal. Objective-C uses the same suffix.
     # *.tla has no pack. A committed model is CI-068 (GR-SPEC-001).
 )
@@ -106,17 +110,13 @@ def main(argv: list[str] | None = None) -> int:
     missing = missing_packs(args.root.resolve())
     if missing:
         joined = ", ".join(missing)
-        print(
-            f"error: language in use has no docs/guardrails pack: {joined}",
-            file=sys.stderr,
-        )
+        print(f"error: language in use has no docs/guardrails pack: {joined}", file=sys.stderr)
         return 1
     print("guardrails packs ok")
     return 0
 
 
 def _write(path: Path, text: str = "x\n") -> None:
-    """Create parent directories and write UTF-8 text to ``path``."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
 
@@ -130,44 +130,17 @@ def _expect(root: Path, names: list[str], detail: str) -> bool:
     return False
 
 
-_SELF_TEST_STEPS: tuple[tuple[dict[str, str], list[str], str], ...] = (
-    ({"src/a.cpp": "x\n"}, ["cpp"], "missing cpp pack"),
-    ({"docs/guardrails/cpp/guardrails.md": "# C++\n"}, [], "present cpp pack"),
-    (
-        {
-            "Proof.lean": "x\n",
-            "lakefile.toml": "x\n",
-            "lean-toolchain": "leanprover/lean4:v4.16.0\n",
-        },
-        ["lean"],
-        "missing lean pack",
-    ),
-    (
-        {
-            "docs/guardrails/lean/guardrails.md": "# Lean\n",
-            "model.mlx": "x\n",
-            "app.mlapp": "x\n",
-            "plant.slx": "x\n",
-        },
-        ["matlab"],
-        "missing matlab pack",
-    ),
-    (
-        {
-            "docs/guardrails/matlab/guardrails.md": "# MATLAB\n",
-            "stack.tofu": "x\n",
-        },
-        ["opentofu"],
-        "missing opentofu pack",
-    ),
-    (
-        {
-            "docs/guardrails/opentofu/guardrails.md": "# OpenTofu\n",
-            "specs/Clock.tla": "x\n",
-        },
-        [],
-        "a TLA+ model must not require a pack",
-    ),
+# Files to add, the packs then missing, and what a wrong answer means. A step that
+# reports a missing pack adds that pack before the next step.
+_STEPS: tuple[tuple[tuple[str, ...], list[str], str], ...] = (
+    (("src/a.cpp",), ["cpp"], "missing cpp pack"),
+    ((), [], "present cpp pack"),
+    (("Proof.lean", "lakefile.toml", "lean-toolchain"), ["lean"], "missing lean pack"),
+    (("model.mlx", "app.mlapp", "plant.slx"), ["matlab"], "missing matlab pack"),
+    (("stack.tofu",), ["opentofu"], "missing opentofu pack"),
+    (("schema.sql",), [], "a .sql file alone must not require a pack"),
+    (("db/migrations/V1__init.sql", "web/index.html"), ["sql", "web"], "missing sql and web packs"),
+    (("specs/Clock.tla",), [], "a TLA+ model must not require a pack"),
 )
 
 
@@ -175,15 +148,15 @@ def _self_test() -> int:
     """A language with no pack fails. A covered language and an empty tree pass."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        for files, wanted, detail in _SELF_TEST_STEPS:
-            for rel, text in files.items():
-                _write(root / rel, text)
-            if not _expect(root, wanted, detail):
-                return 1
-        empty = root / "empty"
-        empty.mkdir()
-        if not _expect(empty, [], "a tree with no language"):
+        if not _expect(root, [], "a tree with no language"):
             return 1
+        for names, missing, detail in _STEPS:
+            for name in names:
+                _write(root / name)
+            if not _expect(root, missing, detail):
+                return 1
+            for pack in missing:
+                _write(root / "docs" / "guardrails" / pack / "guardrails.md")
     print("guardrails pack self-test ok")
     return 0
 

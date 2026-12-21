@@ -6,12 +6,12 @@ set -eu
 ROOT="$(git rev-parse --show-toplevel)"
 cd "${ROOT}"
 
-# Peeled commits for annotated tags guardrails 1.19.1 and github-scaffold 1.18.0.
-# methodologies is not a submodule here; decision links cite methodologies 1.15.0.
-GR_TAG="1.19.1"
-GR_EXPECT="3d404035e428b60c5f1e942411cfd5058215aa2f"
-SC_TAG="1.18.0"
-SC_EXPECT="a9a98af5448e5fafdb9965ab3c6677c86f3fdf39"
+# Peeled commits for annotated tags guardrails 1.23.0 and github-scaffold 1.23.0.
+# methodologies is not a submodule here; decision links cite methodologies 1.19.0.
+GR_TAG="1.23.0"
+GR_EXPECT="dbf920f7bdf22f763221895a05be995aa1bb6bc5"
+SC_TAG="1.23.0"
+SC_EXPECT="6147210a9d803e4d94833f325843cd50dc27fa9b"
 
 gr="$(git rev-parse 'HEAD:docs/guardrails')"
 sc="$(git rev-parse 'HEAD:.github/scaffold')"

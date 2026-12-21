@@ -7,7 +7,14 @@ from typing import Any
 
 import yaml
 
-from issues_sync.deviation_check import default_guardrails_root, deviation_id_errors
+from issues_sync.deviation_check import (
+    check_deviation_schema,
+    check_epic_exists,
+    check_review_dates,
+    default_guardrails_root,
+    deviation_id_errors,
+)
+from issues_sync.deviation_epics import manifest_epic_ids
 from issues_sync.deviation_load import load_deviations
 from issues_sync.errors import ManifestError
 from issues_sync.github import get_milestone_number
@@ -75,15 +82,21 @@ def load_manifest(
     deviations_path: Path | None = None,
     guardrails_root: Path | None = None,
 ) -> dict[str, Any]:
-    """Parse the YAML manifest and check ids, including deviation ids."""
+    """Parse the YAML manifest and check ids, including deviation checks."""
     data = yaml.safe_load(yaml_path.read_text(encoding="utf-8")) or {}
     collect_manifest_ids(data)
     errors = status_errors(data)
     if errors:
         raise ManifestError("; ".join(errors))
-    load_deviations(deviations_path or default_deviations_path(yaml_path))
-    validate_deviation_ids(
-        deviations_path or default_deviations_path(yaml_path),
-        guardrails_root or default_guardrails_root(yaml_path),
+    dev_path = deviations_path or default_deviations_path(yaml_path)
+    pack_root = guardrails_root or default_guardrails_root(yaml_path)
+    by_epic = load_deviations(dev_path)
+    validate_deviation_ids(dev_path, pack_root)
+    dev_errors = (
+        check_epic_exists(by_epic, manifest_epic_ids(data))
+        + check_review_dates(dev_path)
+        + check_deviation_schema(dev_path, pack_root)
     )
+    if dev_errors:
+        raise ManifestError("; ".join(dev_errors))
     return data
