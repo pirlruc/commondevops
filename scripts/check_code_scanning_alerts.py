@@ -35,7 +35,15 @@ Alert = dict[str, Any]
 
 
 def fetch(repo: str, path: str) -> list[Alert]:
-    """Return every page of one code-scanning list."""
+    """Return every page of one code-scanning list.
+
+    Args:
+        repo: Repository as ``owner/name``.
+        path: List path after ``code-scanning/`` with at least one query parameter.
+
+    Returns:
+        The items of all pages in one list.
+    """
     raw = subprocess.check_output(
         ["gh", "api", "--paginate", "--slurp", f"repos/{repo}/code-scanning/{path}&per_page=100"],
         text=True,
@@ -44,7 +52,18 @@ def fetch(repo: str, path: str) -> list[Alert]:
 
 
 def wait_for_analyses(repo: str, ref: str, sha: str, attempts: int, delay: float) -> set[str]:
-    """Return the categories analysed for ``sha`` once two reads agree."""
+    """Return the categories analysed for ``sha`` once two reads agree.
+
+    Args:
+        repo: Repository as ``owner/name``.
+        ref: Ref that the scans uploaded to.
+        sha: Commit that the scans analysed. Older uploads on the ref do not count.
+        attempts: Largest number of reads.
+        delay: Seconds between two reads.
+
+    Returns:
+        The settled categories, or an empty set when none arrived in time.
+    """
     seen: set[str] = set()
     for attempt in range(attempts):
         if attempt:
@@ -58,7 +77,14 @@ def wait_for_analyses(repo: str, ref: str, sha: str, attempts: int, delay: float
 
 
 def by_category(alerts: list[Alert]) -> dict[str, set[int]]:
-    """Group open alert numbers by analysis category."""
+    """Group open alert numbers by analysis category.
+
+    Args:
+        alerts: Alerts of one ref.
+
+    Returns:
+        Alert numbers per category, so that a fall in one scan does not hide a rise in another.
+    """
     groups: dict[str, set[int]] = {}
     for alert in alerts:
         category = alert["most_recent_instance"].get("category", "")
@@ -67,7 +93,15 @@ def by_category(alerts: list[Alert]) -> dict[str, set[int]]:
 
 
 def count_problems(head: list[Alert], base: list[Alert]) -> list[str]:
-    """Return the categories whose open count rises."""
+    """Return the categories whose open count rises.
+
+    Args:
+        head: Open alerts on the pull request ref.
+        base: Open alerts on the base branch.
+
+    Returns:
+        One line per category, with the numbers of the new alerts.
+    """
     before = by_category(base)
     problems: list[str] = []
     for category, numbers in sorted(by_category(head).items()):
@@ -79,7 +113,16 @@ def count_problems(head: list[Alert], base: list[Alert]) -> list[str]:
 
 
 def citation_problem(text: str, deviations: list[dict[str, str]], max_days: int) -> str | None:
-    """Return why the text has no valid deviation, or None."""
+    """Return why the text has no valid deviation, or None.
+
+    Args:
+        text: Dismissal comment or pull request body.
+        deviations: Entries of docs/guardrail-deviations.yml.
+        max_days: Furthest accepted review date, in days from today.
+
+    Returns:
+        A reason that fits after a subject, or None when the citation is valid.
+    """
     cited = _DEVIATION_CITE.search(text)
     if cited is None:
         return "cites no deviation"
@@ -92,7 +135,17 @@ def citation_problem(text: str, deviations: list[dict[str, str]], max_days: int)
 def dismissal_problems(
     alerts: list[Alert], since: str, deviations: list[dict[str, str]], max_days: int
 ) -> list[str]:
-    """Return the alerts dismissed after ``since`` without a valid deviation."""
+    """Return the alerts dismissed after ``since`` without a valid deviation.
+
+    Args:
+        alerts: Dismissed alerts of the repository.
+        since: ISO 8601 time. An earlier dismissal belongs to another pull request.
+        deviations: Entries of docs/guardrail-deviations.yml.
+        max_days: Furthest accepted review date, in days from today.
+
+    Returns:
+        One line per alert.
+    """
     problems: list[str] = []
     for alert in alerts:
         if (alert.get("dismissed_at") or "") < since:

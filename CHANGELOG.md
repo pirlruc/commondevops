@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.21.0] - 2026-12-21
+
+Workflow and tooling release: no change under `docker/`, so no image is republished. New inputs default to the old behaviour, with three exceptions that turn a false pass into a failure: a missing `spec` or `specs_dir`, a cancelled aggregate step, and a weaker or deleted gate in the suppression diff.
+
 ### Changed
 
 - `docs/guardrails` is 1.23.0 and `.github/scaffold` is 1.23.0. The sync adds the Claude Code and Antigravity copies of the agent rules.
@@ -39,6 +43,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - `common-ios-xcode` downloads the macOS SwiftLint archive. It pinned the Windows ARM build, so `run_swiftlint: true` always failed.
 - `common-release-sign` verifies each signature and the provenance before it publishes (SC-SIGN-004).
 - Parallel calls of `common-buf`, `common-swift`, `common-threshold-drift`, `common-release`, `common-release-sign`, and `common-release-digests` with different targets no longer share a concurrency group. `check_concurrency_groups.py` checks this, and that a dispatch branch does not match a called run (CMN-CONC-003).
+- `scripts/check-python-profile.sh` also reads files that git does not track yet. A new script failed only in CI.
 
 ## [6.20.1] - 2026-12-18
 

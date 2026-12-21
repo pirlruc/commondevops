@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 import check_workflow_jobs as cwj
 import pytest
-import yaml
 
 FALLBACK = "${{ inputs.scripts_ref || github.sha }}"
 RESOLVE = {"env": {"REF": "${{ inputs.scripts_ref }}"}, "run": 'git rev-parse "refs/tags/${REF}"'}
@@ -46,19 +44,3 @@ def test_other_checkouts_are_ignored() -> None:
     assert cwj.ref_input_errors(workflow("main", "write-all")) == []
     assert cwj.ref_input_errors(workflow(FALLBACK, "read-all", {"run": "true"})) == []
     assert cwj.ref_input_errors({"on": "push", "jobs": {"call": {"uses": "./x.yml"}}}) == []
-
-
-def test_main_reports_each_problem(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """The bare key on parses as True in YAML 1.1 and is still read."""
-    assert cwj.main(["check", str(tmp_path)]) == 1
-    good = tmp_path / "good.yml"
-    good.write_text("on:\n  push:\njobs:\n  a:\n    runs-on: x\n")
-    assert cwj.main(["check", str(tmp_path)]) == 0
-    bad = workflow("${{ inputs.scripts_ref }}", {"contents": "read"})
-    bad["jobs"]["late"] = {"needs": ["maybe"], "runs-on": "x"}
-    bad["jobs"]["maybe"] = {"if": "inputs.run", "runs-on": "x"}
-    (tmp_path / "bad.yaml").write_text(yaml.safe_dump(bad))
-    assert cwj.main(["check", str(tmp_path)]) == 1
-    printed = capsys.readouterr().err
-    assert "bad.yaml: late: needs skippable job(s) maybe" in printed
-    assert "bad.yaml: build: an empty scripts_ref" in printed

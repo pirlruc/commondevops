@@ -21,7 +21,15 @@ _IMMUTABLE = re.compile(r"refs/tags/|\[0-9a-f\]\{40\}")
 
 
 def _writes(job: dict[str, Any], default: object) -> bool:
-    """Return True when the job token has a write scope."""
+    """Return True when the job token has a write scope.
+
+    Args:
+        job: One parsed job.
+        default: Top-level ``permissions`` of the workflow.
+
+    Returns:
+        True for a write scope, ``write-all``, or no declaration at all.
+    """
     permissions = job.get("permissions", default)
     if isinstance(permissions, dict):
         return "write" in permissions.values()
@@ -29,13 +37,28 @@ def _writes(job: dict[str, Any], default: object) -> bool:
 
 
 def _checks_input(step: dict[str, Any], name: str) -> bool:
-    """Return True when a step tests that an input is a tag or a full SHA."""
+    """Return True when a step tests that an input is a tag or a full SHA.
+
+    Args:
+        step: One parsed step.
+        name: Input name.
+
+    Returns:
+        True when the script resolves a tag or matches a full SHA and reads the input.
+    """
     environment = " ".join(str(value) for value in (step.get("env") or {}).values())
     return bool(_IMMUTABLE.search(str(step.get("run", "")))) and f"inputs.{name}" in environment
 
 
 def _ref_input(step: dict[str, Any]) -> tuple[str, str] | None:
-    """Return ``(input name, ref expression)`` of a checkout that takes an input."""
+    """Return ``(input name, ref expression)`` of a checkout that takes an input.
+
+    Args:
+        step: One parsed step.
+
+    Returns:
+        None for any other step, and for a checkout with a fixed ref.
+    """
     if not str(step.get("uses", "")).startswith("actions/checkout@"):
         return None
     ref = str((step.get("with") or {}).get("ref", ""))
@@ -43,26 +66,46 @@ def _ref_input(step: dict[str, Any]) -> tuple[str, str] | None:
     return (found.group(1), ref) if found else None
 
 
+def _ref_problems(
+    steps: list[dict[str, Any]], taken: tuple[str, str], optional: bool, writes: bool
+) -> list[str]:
+    """Return the problems of one checkout that takes an input."""
+    key, ref = taken
+    problems: list[str] = []
+    if optional and "github.sha" not in ref:
+        problems.append(f"an empty {key} does not fall back to github.sha (CI-034)")
+    if writes and not any(_checks_input(step, key) for step in steps):
+        problems.append(f"has a write scope and does not reject a branch in {key} (CI-034)")
+    return problems
+
+
+def _job_ref_errors(job: dict[str, Any], default: object, declared: dict[str, Any]) -> list[str]:
+    """Return the CI-034 problems of one job."""
+    steps = job.get("steps") or []
+    problems: list[str] = []
+    for taken in filter(None, map(_ref_input, steps)):
+        optional = not (declared.get(taken[0]) or {}).get("required")
+        problems.extend(_ref_problems(steps, taken, optional, _writes(job, default)))
+    return problems
+
+
 def ref_input_errors(workflow: dict[str, Any]) -> list[str]:
-    """Return the CI-034 problems of one parsed workflow."""
+    """Return the CI-034 problems of one parsed workflow.
+
+    Args:
+        workflow: One parsed workflow file.
+
+    Returns:
+        One line per problem, starting with the job name.
+    """
     call = _triggers(workflow).get("workflow_call") or {}
     declared = call.get("inputs") or {}
-    errors: list[str] = []
-    for name, job in workflow.get("jobs", {}).items():
-        steps = job.get("steps") or []
-        for step in steps:
-            taken = _ref_input(step)
-            if taken is None:
-                continue
-            key, ref = taken
-            optional = not (declared.get(key) or {}).get("required")
-            if optional and "github.sha" not in ref:
-                errors.append(f"{name}: an empty {key} does not fall back to github.sha (CI-034)")
-            if _writes(job, workflow.get("permissions")) and not any(
-                _checks_input(item, key) for item in steps
-            ):
-                errors.append(f"{name}: has a write scope and does not reject a branch in {key} (CI-034)")
-    return errors
+    default = workflow.get("permissions")
+    return [
+        f"{name}: {problem}"
+        for name, job in workflow.get("jobs", {}).items()
+        for problem in _job_ref_errors(job, default, declared)
+    ]
 
 
 def _triggers(workflow: dict[Any, Any]) -> dict[str, Any]:

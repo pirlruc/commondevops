@@ -62,8 +62,9 @@ def load_thresholds(path: Path) -> dict[str, float]:
 
 
 def tracked_python_files() -> list[str]:
+    # A new file counts before git add, so a local run agrees with CI.
     proc = subprocess.run(
-        ["git", "ls-files", "-z", "scripts/*.py"],
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "scripts/*.py"],
         check=False,
         capture_output=True,
     )
