@@ -7,7 +7,7 @@ on:
   workflow_call:
     inputs:
       rescans:
-        description: JSON array of library scans. Each object has image, pkg_types, ignorefile, results_artifact, sarif_category, and blocking. verify_signature, run_dockle, dockle_ignore, dockle_accept_files, and vendor_vex are optional. vendor_vex is for advisory entries; a blocking entry with it fails. Empty array skips the job.
+        description: JSON array of library scans. Each object has image, pkg_types, ignorefile, results_artifact, sarif_category, and blocking. verify_signature, run_dockle, dockle_ignore, dockle_accept_files, and vendor_vex are optional. vendor_vex is for advisory entries; a blocking entry with it fails. Instead of image, release_image names a ghcr.io image without a tag, with an optional tag_suffix; the digest comes from the newest release of this repository that published it (CI-029). Empty array skips the job.
         required: false
         type: string
         default: "[]"
@@ -131,10 +131,47 @@ jobs:
       containerdevops_token: ${{ secrets.scripts_token }}
       checkout_token: ${{ secrets.checkout_token }}
 
-  rescan:
+  # The digest of each release_image entry. The output has no image name, because
+  # Actions drops an output with a secret in it, and the owner can be one.
+  digests:
     if: >-
       github.event.pull_request.user.login != 'dependabot[bot]' &&
-      toJSON(fromJSON(inputs.rescans)) != '[]'
+      (contains(inputs.rescans, 'release_image') || contains(inputs.posture_rescans, 'release_image'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      refs: ${{ steps.newest.outputs.refs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ inputs.scripts_ref || github.sha }}
+          token: ${{ secrets.checkout_token || github.token }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/newest_release_digest.py
+          sparse-checkout-cone-mode: false
+      - name: Find the newest published digests
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RESCANS: ${{ inputs.rescans }}
+          POSTURE: ${{ inputs.posture_rescans }}
+        run: |
+          set -euo pipefail
+          docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin <<< "${GH_TOKEN}"
+          python3 scripts/newest_release_digest.py
+
+  rescan:
+    needs: digests
+    if: >-
+      ${{ !cancelled() && (needs.digests.result == 'success' || needs.digests.result == 'skipped') &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      toJSON(fromJSON(inputs.rescans)) != '[]' }}
     strategy:
       fail-fast: false
       matrix:
@@ -144,10 +181,10 @@ jobs:
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@c6cb0fd838b2fcc604fc8b7bca513c2a423e4d0d # 6.21.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@843e96a987bbc8f1ae583b1c97c5193219d4bd3b # 6.22.0
     with:
-      image: ${{ matrix.scan.image }}
-      scripts_ref: c6cb0fd838b2fcc604fc8b7bca513c2a423e4d0d # 6.21.0
+      image: ${{ matrix.scan.release_image && format('{0}:{1}', matrix.scan.release_image, fromJSON(needs.digests.outputs.refs)[matrix.scan.results_artifact]) || matrix.scan.image }}
+      scripts_ref: 843e96a987bbc8f1ae583b1c97c5193219d4bd3b # 6.22.0
       pkg_types: ${{ matrix.scan.pkg_types }}
       ignorefile: ${{ matrix.scan.ignorefile }}
       results_artifact: ${{ matrix.scan.results_artifact }}
@@ -162,10 +199,12 @@ jobs:
       scripts_token: ${{ secrets.scripts_token }}
 
   posture:
+    needs: digests
     if: >-
+      ${{ !cancelled() && (needs.digests.result == 'success' || needs.digests.result == 'skipped') &&
       github.event_name != 'pull_request' &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
-      toJSON(fromJSON(inputs.posture_rescans)) != '[]'
+      toJSON(fromJSON(inputs.posture_rescans)) != '[]' }}
     strategy:
       fail-fast: false
       matrix:
@@ -175,10 +214,10 @@ jobs:
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@c6cb0fd838b2fcc604fc8b7bca513c2a423e4d0d # 6.21.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@843e96a987bbc8f1ae583b1c97c5193219d4bd3b # 6.22.0
     with:
-      image: ${{ matrix.scan.image }}
-      scripts_ref: c6cb0fd838b2fcc604fc8b7bca513c2a423e4d0d # 6.21.0
+      image: ${{ matrix.scan.release_image && format('{0}:{1}', matrix.scan.release_image, fromJSON(needs.digests.outputs.refs)[matrix.scan.results_artifact]) || matrix.scan.image }}
+      scripts_ref: 843e96a987bbc8f1ae583b1c97c5193219d4bd3b # 6.22.0
       pkg_types: ${{ matrix.scan.pkg_types }}
       ignorefile: ${{ matrix.scan.ignorefile }}
       results_artifact: ${{ matrix.scan.results_artifact }}
@@ -239,7 +278,7 @@ jobs:
 
   aggregate:
     if: always()
-    needs: [secrets-sast, supply-chain, scorecard, token-audit, rescan, posture, alert-regression]
+    needs: [secrets-sast, supply-chain, scorecard, token-audit, digests, rescan, posture, alert-regression]
     permissions:
       contents: read
     uses: ./.github/workflows/common-security-aggregate.yml

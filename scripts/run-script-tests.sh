@@ -10,6 +10,7 @@ cd "${SCRIPT_DIR}/.."
 PYTHON="${PYTHON:-python3}"
 
 COVERED="
+newest_release_digest
 actions_expr
 actions_render
 actions_tokens
