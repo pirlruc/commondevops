@@ -17,7 +17,7 @@ from typing import Any
 
 import yaml
 from workflow_result_names import result_name_errors
-from workflow_skip_needs import skip_needs_errors
+from workflow_skip_needs import _needs, skip_needs_errors
 
 _INPUT = re.compile(r"\binputs\.([A-Za-z0-9_-]+)")
 _SCHEDULED = re.compile(r"(\$\{\{\s*)?github\.event_name == 'schedule'(\s*\}\})?")
@@ -125,8 +125,7 @@ def required_job_errors(jobs: dict[str, Any]) -> list[str]:
     job = jobs.get("required") or {}
     if "/common-required-jobs.yml" not in str(job.get("uses", "")):
         return []
-    needs = job.get("needs") or []
-    listed = {"required", *([needs] if isinstance(needs, str) else needs)}
+    listed = {"required", *_needs(job)}
     missing = [name for name, other in jobs.items() if name not in listed and not _only_scheduled(other)]
     text = "required: does not need {}, so a failure there does not count (CI-044)"
     return [text.format(", ".join(sorted(missing)))] if missing else []
