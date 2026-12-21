@@ -12,10 +12,14 @@ on:
         type: string
         default: ""
       scripts_ref:
-        description: Must equal the caller's uses pin (CI-034). Not checked out.
+        description: Must equal the caller's uses pin (CI-034). The helper scripts are checked out at this ref.
         required: false
         type: string
         default: ""
+    secrets:
+      checkout_token:
+        description: Token that can read commondevops. Empty uses the workflow token.
+        required: false
   workflow_dispatch:
     inputs:
       base_ref:
@@ -28,7 +32,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: scope-${{ github.workflow }}-${{ github.ref }}
+  group: scope-${{ github.workflow }}-${{ github.ref }}-${{ inputs.base_ref }}
   cancel-in-progress: true
 
 jobs:
@@ -54,6 +58,18 @@ jobs:
             exit 1
           fi
 
+      - name: Checkout commondevops scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ inputs.scripts_ref || github.sha }}
+          token: ${{ secrets.checkout_token || github.token }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/scope-audit.py
+          sparse-checkout-cone-mode: false
+
       - name: Scope audit
         env:
           TITLE: ${{ github.event.pull_request.title }}
@@ -69,4 +85,4 @@ jobs:
           if [ -z "${base}" ]; then
             base="HEAD~1"
           fi
-          python3 scripts/scope-audit.py --title "${TITLE}" --body "${BODY}" --base "${base}"
+          python3 _commondevops/scripts/scope-audit.py --title "${TITLE}" --body "${BODY}" --base "${base}"

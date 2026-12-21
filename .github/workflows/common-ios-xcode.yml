@@ -59,7 +59,7 @@ on:
         type: string
         default: .maestro
       scripts_ref:
-        description: Must equal the caller's uses pin (CI-034). Not checked out.
+        description: Must equal the caller's uses pin (CI-034). The helper scripts are checked out at this ref.
         required: false
         type: string
         default: ""
@@ -68,6 +68,10 @@ on:
         required: false
         type: boolean
         default: true
+    secrets:
+      checkout_token:
+        description: Token that can read commondevops. Empty uses the workflow token.
+        required: false
   workflow_dispatch:
     inputs:
       working_directory:
@@ -110,7 +114,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: ios-${{ github.workflow }}-${{ github.ref }}
+  group: ios-${{ github.workflow }}-${{ github.ref }}-${{ inputs.working_directory }}-${{ inputs.scheme }}
   cancel-in-progress: true
 
 jobs:
@@ -135,6 +139,18 @@ jobs:
             echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
             exit 1
           fi
+
+      - name: Checkout commondevops scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ inputs.scripts_ref || github.sha }}
+          token: ${{ secrets.checkout_token || github.token }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/fetch-verified.sh
+          sparse-checkout-cone-mode: false
 
       - name: Select Xcode
         if: inputs.xcode_version != ''
@@ -173,7 +189,7 @@ jobs:
         if: inputs.run_swiftlint
         run: |
           set -eu
-          source scripts/fetch-verified.sh
+          source _commondevops/scripts/fetch-verified.sh
           mkdir -p .ios-tools
           fetch_verified \
             https://github.com/realm/SwiftLint/releases/download/0.65.1/SwiftLint.arm64.zip \
@@ -187,7 +203,7 @@ jobs:
         if: inputs.run_swiftformat
         run: |
           set -eu
-          source scripts/fetch-verified.sh
+          source _commondevops/scripts/fetch-verified.sh
           mkdir -p .ios-tools
           fetch_verified \
             https://github.com/nicklockwood/SwiftFormat/releases/download/0.64.7/swiftformat.zip \
@@ -203,7 +219,7 @@ jobs:
           FLOWS: ${{ inputs.maestro_flows }}
         run: |
           set -eu
-          source scripts/fetch-verified.sh
+          source _commondevops/scripts/fetch-verified.sh
           mkdir -p .ios-tools
           fetch_verified \
             https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.13.0/maestro.zip \

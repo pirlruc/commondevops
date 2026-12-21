@@ -471,22 +471,29 @@ Opt-in `macos-15` job. It runs `xcodebuild` for an `.xcodeproj`, an
 `.xcworkspace`, or a Swift package. `run_swiftlint`, `run_swiftformat`,
 and `run_maestro` default to false. Those tools are checksum-pinned
 release archives. A caller that does not set them does not download them.
+The download helper comes from the `scripts_ref` checkout of this repository.
 
 ## `common-tla-verify.yml`
 
 Runs TLC on each `specs/*.tla` that has a sibling `.cfg`. The jar is
-tla2tools 1.7.4 and the JRE image is digest-pinned. A directory with no
-model succeeds.
+tla2tools 1.7.4 and the JRE image is digest-pinned. A `specs_dir` that does
+not exist or has no model fails (CI-035). A caller that has no model yet
+passes `allow_missing: true`. The script comes from the `scripts_ref`
+checkout, so the caller does not vendor it.
 
 ## `common-openapi-diff.yml`
 
 Compares an OpenAPI document with the same path at the pull request base
-using oasdiff 1.42.0. A breaking change fails. A missing document succeeds.
+using oasdiff 1.42.0. A breaking change fails. A `spec` that does not exist
+fails (CI-035) unless the caller passes `allow_missing: true`. A document that
+is new in the pull request passes. The script comes from the `scripts_ref`
+checkout, so a caller can delete its copy of `openapi-diff.sh`.
 
 ## `common-scope-audit.yml`
 
 Reads task ids from the pull request title and body and lists changed
-paths that `docs/issues.yml` does not name. The job always succeeds.
+paths that `docs/issues.yml` does not name. The findings do not fail the job.
+The script comes from the `scripts_ref` checkout.
 
 ## `common-required-jobs.yml`
 

@@ -2,6 +2,8 @@
 # Fail when the revised OpenAPI document breaks the base document.
 # oasdiff 1.42.0 is checksum-pinned (CI-039). An image tag was not published
 # on GHCR for that version, so the check uses the release archive.
+# BASE and REVISED are relative to the current directory. The helper and the
+# downloaded tool live next to this script, which can be in another checkout.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -16,8 +18,8 @@ if [[ -z "${BASE}" || -z "${REVISED}" ]]; then
 	exit 2
 fi
 if [[ ! -f "${REVISED}" ]]; then
-	echo "note: ${REVISED} is missing; nothing to check"
-	exit 0
+	echo "error: ${REVISED} does not exist" >&2
+	exit 1
 fi
 if [[ ! -f "${BASE}" ]]; then
 	echo "note: base ${BASE} is missing; treating the document as new"
@@ -26,9 +28,8 @@ fi
 
 if [[ -z "${BIN}" ]]; then
 	archive="${ROOT}/.oasdiff/oasdiff.tar.gz"
-	cd "${ROOT}"
 	# shellcheck source=scripts/fetch-verified.sh
-	source scripts/fetch-verified.sh
+	source "${ROOT}/scripts/fetch-verified.sh"
 	mkdir -p "${ROOT}/.oasdiff"
 	if [[ ! -x "${ROOT}/.oasdiff/oasdiff" ]]; then
 		fetch_verified "${URL}" "${archive}" "${SUM}"
