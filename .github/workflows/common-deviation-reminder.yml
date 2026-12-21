@@ -1,0 +1,106 @@
+name: Common Deviation Reminder (reusable)
+
+# Keeps one issue open for each entry of docs/guardrail-deviations.yml that is
+# close to its review date (DOCKER-SEC-001, CI-067). Call it from a schedule.
+# Callers grant contents: read and issues: write.
+
+on:
+  workflow_call:
+    inputs:
+      days:
+        description: Days before the review date. A weekly schedule needs at least 8, so no date falls between two runs.
+        required: false
+        type: number
+        default: 8
+      dry_run:
+        description: Print the changes and write no issue
+        required: false
+        type: boolean
+        default: false
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Days before the review date. A weekly schedule needs at least 8, so no date falls between two runs.
+        type: number
+        default: 8
+      dry_run:
+        description: Print the changes and write no issue
+        type: boolean
+        default: false
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+concurrency:
+  group: >-
+    ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Deviation Reminder (reusable)'
+        && format('dispatch-{0}-{1}', github.workflow, github.ref)
+        || format('call-deviation-reminder-{0}-{1}', github.workflow, github.ref) }}
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # github.workflow_sha is the caller. The job context has the commit of this file.
+      - name: Read the commit of this workflow (CI-034)
+        id: self
+        env:
+          JOB: ${{ toJSON(job) }}
+        run: |
+          set -euo pipefail
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not name the commit of this workflow"
+            exit 1
+          fi
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout the scripts of this workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ steps.self.outputs.pin }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/deviation_reminder.py
+            scripts/scaffold-requirements.txt
+          sparse-checkout-cone-mode: false
+
+      - name: Update the review issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAYS: ${{ inputs.days }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          python3 -m venv "${RUNNER_TEMP}/reminder"
+          "${RUNNER_TEMP}/reminder/bin/pip" install -q --require-hashes -r _commondevops/scripts/scaffold-requirements.txt
+          args=(. --repository "${GITHUB_REPOSITORY}" --days "${DAYS}")
+          if [[ "${DRY_RUN}" == "true" ]]; then
+            args+=(--dry-run)
+          fi
+          "${RUNNER_TEMP}/reminder/bin/python" _commondevops/scripts/deviation_reminder.py "${args[@]}"

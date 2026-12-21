@@ -14,17 +14,32 @@ from operator import ne
 from typing import Any
 
 from actions_expr import text_of
-from actions_render import render
+from actions_render import condition, render
+from actions_tokens import ExpressionError
 
 CHECKOUT = "actions/checkout@"
+# Actions of this repository. A local run reads them from the tool checkout.
+OWN_ACTIONS = "pirlruc/commondevops/"
 # Actions with no effect on the result of a check, or with a local equivalent.
 IGNORED = ("actions/setup-python@", "actions/setup-node@", "actions/upload-artifact@")
 
 
-def _foreign_action(steps: list[dict[str, Any]]) -> str:
-    """Return the first action that has no local equivalent."""
-    actions = (str(step["uses"]) for step in steps if "uses" in step)
-    return next((name.split("@")[0] for name in actions if not name.startswith((CHECKOUT, *IGNORED))), "")
+def _is_off(step: Mapping[str, Any], contexts: Mapping[str, Any]) -> bool:
+    """Return whether the inputs alone turn a step off.
+
+    A condition that reads an earlier step has no answer yet, so the step counts.
+    """
+    known = {key: value for key, value in contexts.items() if key in ("github", "inputs")}
+    try:
+        return not condition(step.get("if"), known)
+    except ExpressionError:
+        return False
+
+
+def _foreign_action(steps: list[dict[str, Any]], contexts: Mapping[str, Any]) -> str:
+    """Return the first action that would run and has no local equivalent."""
+    actions = (str(step["uses"]) for step in steps if "uses" in step and not _is_off(step, contexts))
+    return next((name.split("@")[0] for name in actions if not name.startswith((CHECKOUT, OWN_ACTIONS, "./", *IGNORED))), "")
 
 
 def _foreign_image(container: Any, contexts: Mapping[str, Any]) -> str:
@@ -55,7 +70,7 @@ def unsupported(spec: Mapping[str, Any], contexts: Mapping[str, Any]) -> str:
         return "needs another runner"
     if "write" in (spec.get("permissions") or {}).values():
         return "has a write scope"
-    if part := _foreign_action(spec.get("steps", [])) or _foreign_image(spec.get("container"), contexts):
+    if part := _foreign_action(spec.get("steps", []), contexts) or _foreign_image(spec.get("container"), contexts):
         return f"uses {part}"
     return ""
 

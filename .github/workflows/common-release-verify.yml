@@ -1,0 +1,150 @@
+name: Common Release Verify (reusable)
+
+# Downloads a published release and verifies it as a consumer would: assets,
+# checksums, signatures, provenance, and image digests (REL-PUB-001, SC-SIGN-001).
+# Callers grant contents: read, packages: read, and attestations: read.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release to verify. An older tag works too.
+        required: true
+        type: string
+      assets:
+        description: Expected assets, as file names or globs separated by white space. Each one needs its .sha256 asset.
+        required: false
+        type: string
+        default: ""
+      require_signature:
+        description: Each asset needs a .sigstore.json bundle that verifies (SC-SIGN-001)
+        required: false
+        type: boolean
+        default: true
+      require_attestation:
+        description: Each asset needs a GitHub build-provenance attestation (SC-PROV-001). Set false in a private repository.
+        required: false
+        type: boolean
+        default: true
+      signer_workflow:
+        description: owner/repo/.github/workflows/file of the workflow that signed the assets
+        required: false
+        type: string
+        default: pirlruc/commondevops/.github/workflows/common-release-sign.yml
+      check_images:
+        description: Each digest in the release notes has to resolve, and each tag has to point to its digest
+        required: false
+        type: boolean
+        default: false
+      image_identity:
+        description: Certificate identity regexp of the images. Empty does not verify image signatures.
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to verify. An older tag works too.
+        required: true
+        type: string
+      assets:
+        description: Expected assets, as file names or globs separated by white space. Each one needs its .sha256 asset.
+        type: string
+        default: ""
+      require_signature:
+        description: Each asset needs a .sigstore.json bundle that verifies (SC-SIGN-001)
+        type: boolean
+        default: true
+      require_attestation:
+        description: Each asset needs a GitHub build-provenance attestation (SC-PROV-001). Set false in a private repository.
+        type: boolean
+        default: true
+      signer_workflow:
+        description: owner/repo/.github/workflows/file of the workflow that signed the assets
+        type: string
+        default: pirlruc/commondevops/.github/workflows/common-release-sign.yml
+      check_images:
+        description: Each digest in the release notes has to resolve, and each tag has to point to its digest
+        type: boolean
+        default: false
+      image_identity:
+        description: Certificate identity regexp of the images. Empty does not verify image signatures.
+        type: string
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: >-
+    ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Release Verify (reusable)'
+        && format('dispatch-{0}-{1}', github.workflow, github.ref)
+        || format('call-release-verify-{0}-{1}-{2}', github.workflow, github.ref, inputs.tag) }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+      attestations: read
+    steps:
+      # github.workflow_sha is the caller. The job context has the commit of this file.
+      - name: Read the commit of this workflow (CI-034)
+        id: self
+        env:
+          JOB: ${{ toJSON(job) }}
+        run: |
+          set -euo pipefail
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not name the commit of this workflow"
+            exit 1
+          fi
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout the scripts of this workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ steps.self.outputs.pin }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/release_verify.py
+          sparse-checkout-cone-mode: false
+
+      - name: Log in to GHCR
+        if: inputs.check_images
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
+        run: printf '%s' "${GHCR_TOKEN}" | docker login ghcr.io -u "${GHCR_USER}" --password-stdin
+
+      - name: Verify the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          ASSETS: ${{ inputs.assets }}
+          SIGNER: ${{ inputs.signer_workflow }}
+          IMAGE_IDENTITY: ${{ inputs.image_identity }}
+          SIGNED: ${{ inputs.require_signature }}
+          ATTESTED: ${{ inputs.require_attestation }}
+          IMAGES: ${{ inputs.check_images }}
+        run: |
+          set -euo pipefail
+          args=("${RUNNER_TEMP}/release" --repository "${GITHUB_REPOSITORY}" --tag "${TAG}")
+          args+=(--assets "${ASSETS}" --signer "${SIGNER}" --image-identity "${IMAGE_IDENTITY}")
+          [[ "${SIGNED}" != "true" ]] || args+=(--signed)
+          [[ "${ATTESTED}" != "true" ]] || args+=(--attested)
+          [[ "${IMAGES}" != "true" ]] || args+=(--images)
+          python3 _commondevops/scripts/release_verify.py "${args[@]}"

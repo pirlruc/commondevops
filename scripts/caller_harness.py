@@ -70,7 +70,7 @@ def call(name: str, values: dict[str, Any], sha: str) -> dict[str, Any]:
     if "scripts_ref" in inputs:
         given["scripts_ref"] = sha
     uses = f"pirlruc/commondevops/.github/workflows/{name}.yml@{sha}"
-    return {"permissions": permissions, "uses": uses, "with": given}
+    return {"permissions": permissions, "uses": uses, **({"with": given} if given else {})}
 
 
 def caller_workflow(cases: dict[str, Any], sha: str) -> dict[str, Any]:
@@ -125,8 +125,11 @@ def render(folder: Path, sha: str, repository: str) -> None:
 
 def run_local(folder: Path) -> int:
     """Run every call with the local runner and compare the results."""
+    cases = yaml.safe_load(CASES.read_text(encoding="utf-8"))["cases"]
+    skip = [f"{name.removeprefix('common-')}-{kind}" for name, case in cases.items() for kind in case.get("github_only", [])]
     command = [sys.executable, str(ROOT / "scripts" / "run_ops_local.py"), ".github/workflows/caller-harness.yml"]
-    done = subprocess.run([*command, "--root", str(folder)], capture_output=True, text=True, check=False)
+    options = ["--root", str(folder), "--skip", *skip]
+    done = subprocess.run([*command, *options], capture_output=True, text=True, check=False)
     print(done.stdout + done.stderr)
     results = re.findall(r"^(ok|FAILED): ([\w-]+) /", done.stdout, re.MULTILINE)
     wrong = [name for state, name in results if (state == "ok") is not name.endswith("-pass")]

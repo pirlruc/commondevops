@@ -40,6 +40,11 @@ private `ghcr.io/pirlruc` image with `container.credentials`.
 | [`common-buf.yml`](.github/workflows/common-buf.yml) | `buf lint` and `buf breaking` |
 | [`common-swift.yml`](.github/workflows/common-swift.yml) | `swift test` in `swift:6.1`. macOS is opt-in |
 | [`common-threshold-drift.yml`](.github/workflows/common-threshold-drift.yml) | Vendored threshold keys against the guardrails pin |
+| [`common-policy.yml`](.github/workflows/common-policy.yml) | Dates of scanner ignores, workflow policy, and silent schedules in one job |
+| [`common-deviation-reminder.yml`](.github/workflows/common-deviation-reminder.yml) | One issue for each deviation that is close to its review date |
+| [`common-version-preflight.yml`](.github/workflows/common-version-preflight.yml) | Version sources against each other and against the release tag |
+| [`common-release-rehearsal.yml`](.github/workflows/common-release-rehearsal.yml) | The build side of a release on a pull request. Publishes nothing |
+| [`common-release-verify.yml`](.github/workflows/common-release-verify.yml) | Assets, checksums, signatures, provenance, and image digests of a published release |
 | [`common-suppression-diff.yml`](.github/workflows/common-suppression-diff.yml) | Fail a diff that adds a suppression or lowers a gate |
 | [`common-required-jobs.yml`](.github/workflows/common-required-jobs.yml) | Fail unless every needed job succeeded or was skipped |
 

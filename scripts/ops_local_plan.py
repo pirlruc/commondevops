@@ -67,6 +67,12 @@ class Planner:
             raise ValueError(f"{found.group(1)} is pinned at {found.group(2)}, and this checkout is another commit")
         return self.tools / ".github" / "workflows" / found.group(1), self.tools
 
+    def job_context(self, base: Path) -> dict[str, str]:
+        """Return the ``job`` context, which names the repository of the workflow file."""
+        if base == self.tools:
+            return {"workflow_repository": "pirlruc/commondevops", "workflow_sha": git(base, "rev-parse", "HEAD")}
+        return {"workflow_repository": self.github["repository"], "workflow_sha": self.github["sha"]}
+
     def jobs(self, path: Path, base: Path, inputs: dict[str, Any], prefix: str = "") -> Iterator[Job]:
         """Yield each job that can run here. Record the others with a reason.
 
@@ -77,7 +83,9 @@ class Planner:
             prefix: Names of the calling jobs.
         """
         workflow = load(path)
-        contexts = {"github": self.github, "inputs": inputs, "secrets": {}, "env": {}}
+        contexts = {
+            "github": self.github, "inputs": inputs, "secrets": {}, "env": {}, "job": self.job_context(base),
+        }
         for name, spec in workflow.get("jobs", {}).items():
             label = f"{prefix}{name}"
             if not spec.get("needs") and not condition(spec.get("if"), contexts):

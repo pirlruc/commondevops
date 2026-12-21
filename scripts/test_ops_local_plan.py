@@ -53,3 +53,11 @@ def test_a_wrong_pin_or_input_is_an_error(repos: tuple[Path, Path, str], text: s
     (root / ".github/workflows/ci2.yml").write_text("on: {workflow_call: }\njobs: {}\n")
     with pytest.raises(ValueError, match=message):
         list(Planner(root, tools, github(sha)).jobs(root / ".github/workflows/ci.yml", root, {}))
+
+
+def test_the_job_context_names_the_repository_of_the_workflow(repos: tuple[Path, Path, str]) -> None:
+    """A reusable workflow checks its own scripts out at this commit (CI-034)."""
+    root, tools, sha = repos
+    planner = Planner(root, tools, github("d" * 40))
+    assert planner.job_context(tools) == {"workflow_repository": "pirlruc/commondevops", "workflow_sha": sha}
+    assert planner.job_context(root) == {"workflow_repository": "o/caller", "workflow_sha": "d" * 40}

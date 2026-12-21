@@ -1,0 +1,199 @@
+name: Common Policy (reusable)
+
+# Checks that read the caller repository and need no build: the dates of scanner
+# ignores, the policy of the workflow files, and silent schedules. One job, so a
+# caller pays for one runner. Callers grant contents: read and actions: read.
+
+on:
+  workflow_call:
+    inputs:
+      run_ignore_horizon:
+        description: Fail when a scanner ignore is past vuln_ignore_max_days (DOCKER-SEC-001). Needs the guardrails submodule and guardrails_token.
+        required: false
+        type: boolean
+        default: true
+      run_workflow_policy:
+        description: Fail on a concurrency group or a top-level permission that breaks the policy (CI-025, CI-058)
+        required: false
+        type: boolean
+        default: true
+      run_workflow_jobs:
+        description: Fail on a job skipped through its needs, a branch as the ref of a privileged job, or a shared result name (CI-034, CI-058, CI-071)
+        required: false
+        type: boolean
+        default: true
+      run_schedule_liveness:
+        description: Warn when a schedule has not run for two periods plus 24 hours (CI-072)
+        required: false
+        type: boolean
+        default: true
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+    secrets:
+      guardrails_token:
+        description: Reads the private guardrails submodule for run_ignore_horizon
+        required: false
+  workflow_dispatch:
+    inputs:
+      run_ignore_horizon:
+        description: Fail when a scanner ignore is past vuln_ignore_max_days (DOCKER-SEC-001). Needs the guardrails submodule and guardrails_token.
+        type: boolean
+        default: true
+      run_workflow_policy:
+        description: Fail on a concurrency group or a top-level permission that breaks the policy (CI-025, CI-058)
+        type: boolean
+        default: true
+      run_workflow_jobs:
+        description: Fail on a job skipped through its needs, a branch as the ref of a privileged job, or a shared result name (CI-034, CI-058, CI-071)
+        type: boolean
+        default: true
+      run_schedule_liveness:
+        description: Warn when a schedule has not run for two periods plus 24 hours (CI-072)
+        type: boolean
+        default: true
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+concurrency:
+  group: >-
+    ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Policy (reusable)'
+        && format('dispatch-{0}-{1}', github.workflow, github.ref)
+        || format('call-policy-{0}-{1}-{2}', github.workflow, github.ref, inputs.concurrency_suffix) }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    # The guardrails token is not a Dependabot secret (CI-024).
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # github.workflow_sha is the caller. The job context has the commit of this file.
+      - name: Read the commit of this workflow (CI-034)
+        id: self
+        env:
+          JOB: ${{ toJSON(job) }}
+        run: |
+          set -euo pipefail
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not name the commit of this workflow"
+            exit 1
+          fi
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout the scripts of this workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ steps.self.outputs.pin }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/check_concurrency_groups.py
+            scripts/check_ignore_horizon.py
+            scripts/check_schedule_liveness.py
+            scripts/check_workflow_jobs.py
+            scripts/check_workflow_permissions.py
+            scripts/cron_schedule.py
+            scripts/gate-aggregate.sh
+            scripts/scaffold-requirements.txt
+            scripts/workflow_result_names.py
+            scripts/workflow_skip_needs.py
+          sparse-checkout-cone-mode: false
+
+      - name: Install the parser
+        run: |
+          set -euo pipefail
+          python3 -m venv "${RUNNER_TEMP}/policy"
+          "${RUNNER_TEMP}/policy/bin/pip" install -q --require-hashes -r _commondevops/scripts/scaffold-requirements.txt
+          echo "${RUNNER_TEMP}/policy/bin" >> "${GITHUB_PATH}"
+
+      - name: Concurrency groups and permissions
+        id: workflow_policy
+        if: inputs.run_workflow_policy
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          status=0
+          python3 _commondevops/scripts/check_concurrency_groups.py .github/workflows || status=$?
+          python3 _commondevops/scripts/check_workflow_permissions.py .github/workflows || status=$?
+          exit "${status}"
+
+      - name: Workflow jobs
+        id: workflow_jobs
+        if: inputs.run_workflow_jobs
+        continue-on-error: true
+        run: python3 _commondevops/scripts/check_workflow_jobs.py .github/workflows
+
+      - name: Schedule liveness
+        id: schedule_liveness
+        if: inputs.run_schedule_liveness
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 _commondevops/scripts/check_schedule_liveness.py . --repo "${GITHUB_REPOSITORY}"
+
+      - name: Checkout guardrails
+        id: guardrails
+        if: inputs.run_ignore_horizon
+        continue-on-error: true
+        uses: pirlruc/commondevops/.github/actions/checkout-guardrails@bf852baecb93bb55c0f3c3dddf4125f2a8700333 # the commit that added it
+        with:
+          token: ${{ secrets.guardrails_token }}
+          sparse_checkout: docker/profile.thresholds.yml
+
+      - name: Scanner ignore dates
+        id: ignore_horizon
+        if: inputs.run_ignore_horizon && steps.guardrails.outcome == 'success'
+        continue-on-error: true
+        run: python3 _commondevops/scripts/check_ignore_horizon.py .
+
+      - name: Gate — policy
+        env:
+          RESULTS: >-
+            workflow_policy=${{ steps.workflow_policy.outcome }}
+            workflow_jobs=${{ steps.workflow_jobs.outcome }}
+            schedule_liveness=${{ steps.schedule_liveness.outcome }}
+            guardrails=${{ steps.guardrails.outcome }}
+            ignore_horizon=${{ steps.ignore_horizon.outcome }}
+        run: |
+          set -euo pipefail
+          ran=()
+          for result in ${RESULTS}; do
+            [[ "${result}" == *=skipped ]] || ran+=("${result}")
+          done
+          if ((${#ran[@]} == 0)); then
+            echo "::error::every check is off (CI-035)"
+            exit 1
+          fi
+          bash _commondevops/scripts/gate-aggregate.sh "${ran[@]}"

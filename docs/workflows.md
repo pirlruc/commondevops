@@ -46,6 +46,11 @@ or the reusable job fails at startup with no useful callee message.
 | `common-codeql.yml` | `contents: read`, `actions: read`, `security-events: write` |
 | `common-dependabot-metadata.yml` | `contents: read`, `pull-requests: read` |
 | `common-threshold-drift.yml` | `contents: read` |
+| `common-policy.yml` | `contents: read`, `actions: read` |
+| `common-deviation-reminder.yml` | `contents: read`, `issues: write` |
+| `common-version-preflight.yml` | `contents: read` |
+| `common-release-rehearsal.yml` | `contents: read` |
+| `common-release-verify.yml` | `contents: read`, `packages: read`, `attestations: read` |
 | `common-supply-chain.yml` | `contents: read`, `actions: read`, `security-events: write` |
 | `common-scorecard.yml` | `contents: read`, `security-events: write`, `id-token: write` |
 | `common-release.yml` | `contents: write` |
@@ -245,7 +250,7 @@ same JSON runner input. Caller job permissions are `contents: write`,
 | `static_files` | empty | Newline-separated tracked files of the caller at the tag. A path that is missing or not tracked fails. |
 | `generate_sbom` | `false` | Attach a CycloneDX and an SPDX SBOM of the tagged tree, made with syft. |
 | `attest` | `true` | GitHub provenance attestation. Set `false` in a private repository, where GitHub does not offer it. Cosign signatures stay, and their certificate names the repository in a public log. |
-| `scripts_ref` | `github.sha` | Needed with `generate_sbom`. Must equal the `uses:` pin (CI-034). |
+| `scripts_ref` | empty | Deprecated and ignored, with a warning. The scripts come from the commit of the called workflow. Removed in the next major release. |
 
 Before it publishes, the job verifies each signature and the provenance
 (SC-SIGN-004). A consumer runs the same check. The certificate names this
@@ -347,8 +352,8 @@ reusables against this repository (`scripts_ref: ${{ github.sha }}`).
 Weekly secrets/SAST, supply-chain, Scorecard, token audit, and registry rescans
 of the published linux/amd64 images through
 [`devops-security-orchestrator.yml`](#devops-security-orchestratoryml) and
-containerdevops `container-published-rescan.yml` at 6.20.0
-(`e8b01191a7244cb51b62c572c023d9052be55840`). The rescan targets move
+containerdevops `container-published-rescan.yml` at 6.21.0
+(`c6cb0fd838b2fcc604fc8b7bca513c2a423e4d0d`). The rescan targets move
 with each image release, and their SARIF categories match the `image_name`-derived
 categories uploaded by `container-image-pipeline.yml` at that same commit.
 
@@ -413,8 +418,8 @@ The same SHA is the sparse-checkout ref for this runner.
 
 ## Published-image rescan caller (CMN-RESCAN-001)
 
-Copy-ready job. Pin containerdevops **6.20.0**
-(`e8b01191a7244cb51b62c572c023d9052be55840`) for both `uses:` and `scripts_ref`.
+Copy-ready job. Pin containerdevops **6.21.0**
+(`c6cb0fd838b2fcc604fc8b7bca513c2a423e4d0d`) for both `uses:` and `scripts_ref`.
 Digest-pin the image (CI-026); do not float on `:latest`.
 
 ```yaml
@@ -425,10 +430,10 @@ Digest-pin the image (CI-026); do not float on `:latest`.
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@e8b01191a7244cb51b62c572c023d9052be55840 # 6.20.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@c6cb0fd838b2fcc604fc8b7bca513c2a423e4d0d # 6.21.0
     with:
       image: ghcr.io/pirlruc/<image>@sha256:<digest>
-      scripts_ref: e8b01191a7244cb51b62c572c023d9052be55840 # 6.20.0
+      scripts_ref: c6cb0fd838b2fcc604fc8b7bca513c2a423e4d0d # 6.21.0
       pkg_types: library
       ignorefile: docker/<image>/.trivyignore.yaml
       results_artifact: published-<image>-scan
@@ -650,9 +655,125 @@ run that compared nothing fails (CI-035).
 
 A caller that has `scripts/check-threshold-drift.sh` and passes neither
 `extra_keys` nor `drift_script` keeps running that script.
-Pass `checkout_token` when that submodule is private
+`checkout_token` is required, because that submodule is private
 (`GUARDRAILS_READ_TOKEN`). Dependabot pull requests skip this job because
 they cannot read Actions secrets.
+
+## `common-policy.yml`
+
+Checks that read the caller repository and build nothing, in one job. The four
+parts are on by default, and a call with every part off fails (CI-035). The
+scripts come from the commit of the called workflow, so there is no
+`scripts_ref`. An ops repository gets the same checks from `ops-repo-ci.yml`.
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `run_ignore_horizon` | `true` | Fail when a scanner ignore is past `vuln_ignore_max_days` (DOCKER-SEC-001). Reads the threshold from the `docs/guardrails` submodule with `guardrails_token` |
+| `run_workflow_policy` | `true` | Fail on a concurrency group or a top-level permission that breaks the policy (CI-025, CI-058) |
+| `run_workflow_jobs` | `true` | Fail on a job skipped through its `needs`, a branch as the ref of a privileged job, or a shared result name (CI-034, CI-058, CI-071) |
+| `run_schedule_liveness` | `true` | Warn when a schedule has not run for two periods plus 24 hours (CI-072) |
+| `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
+
+```yaml
+  policy:
+    permissions:
+      contents: read
+      actions: read
+    uses: pirlruc/commondevops/.github/workflows/common-policy.yml@<sha>
+    secrets:
+      guardrails_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
+```
+
+This replaces a job with one checkout for the caller, one for the scripts, and
+one for the guardrails submodule, and a wrapper script for the schedules. A
+repository without the submodule sets `run_ignore_horizon: false`. The job does
+not run on Dependabot pull requests.
+
+## `checkout-guardrails` action
+
+Checks out the private guardrails submodule at the commit that the caller pins
+(SC-DEP-004). It needs a checkout of the caller first, and it keeps no
+credentials.
+
+```yaml
+      - uses: pirlruc/commondevops/.github/actions/checkout-guardrails@<sha>
+        with:
+          token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
+```
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `token` | required | An empty token fails and names the secret |
+| `root` | `.` | Folder of the caller checkout |
+| `path` | `docs/guardrails` | Path of the submodule |
+| `repository` | `pirlruc/guardrails` | Repository of the submodule |
+| `sparse_checkout` | `""` | Files to check out, one per line. Empty checks out all |
+| `secret_name` | `GUARDRAILS_READ_TOKEN` | Name in the error message |
+
+The output `sha` is the pinned commit.
+
+## `common-deviation-reminder.yml`
+
+Keeps one issue open for each entry of `docs/guardrail-deviations.yml` whose
+`review:` date is at most `days` away. The issue names the ignore lines that cite
+the deviation. Later runs update it, and it closes when the entry changes. Call
+it from a schedule.
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `days` | `8` | A weekly schedule needs at least 8, so no date falls between two runs |
+| `dry_run` | `false` | Print the changes and write no issue |
+
+## `common-version-preflight.yml`
+
+On a pull request, the version sources have to agree. On a tag they have to match
+the tag, and no GitHub Release may exist for it (REL-VER-003, REL-PUB-001). Make
+it the first job of a release workflow, and let the other jobs need it.
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `sources` | required | One source per line: `file#key.path` for JSON or TOML, or `file\|pattern` with one group. The first match counts |
+| `tag` | tag of the event | Without a tag, the sources are compared with each other and at least two are needed |
+| `allow_existing_release` | `false` | Accept an existing release. An event of type `release` always accepts it. A draft is not visible to this job |
+
+```yaml
+    with:
+      sources: |
+        pyproject.toml#project.version
+        CHANGELOG.md|^## \[(\d+\.\d+\.\d+)\]
+```
+
+## `common-release-rehearsal.yml`
+
+Runs the build side of a release on a pull request with read permission, and
+publishes nothing. It selects the files with the script of `common-release.yml`
+and `common-release-sign.yml`, writes the checksums, and signs with a key that it
+makes and drops, so the public transparency log gets no entry.
+
+It takes `static_files`, `generate_sbom`, `attach_sbom`, `sbom_artifact`,
+`release_artifact`, `release_files`, and `runs_on` as `common-release-sign.yml`
+does. `concurrency_suffix` separates two calls in one workflow, and is part of the
+artifact name. `tag` is the planned tag: it fails on a wrong form or an existing tag. The
+files and the summary are kept for one day as the artifact `release-rehearsal`.
+The summary names what only a real release can do: the keyless signature, the
+provenance attestation, the generated notes, and the release itself.
+
+## `common-release-verify.yml`
+
+Downloads a published release and checks it as a consumer would. It also has a
+`workflow_dispatch` trigger, and it accepts an older tag.
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `tag` | required | The release to verify |
+| `assets` | `""` | Expected assets as file names or globs, separated by white space. Each one needs a `.sha256` asset that matches |
+| `require_signature` | `true` | Each asset needs a `.sigstore.json` bundle from `signer_workflow` for this repository (SC-SIGN-001) |
+| `require_attestation` | `true` | Each asset needs build provenance (SC-PROV-001). Set `false` in a private repository |
+| `signer_workflow` | `common-release-sign.yml` | `owner/repo/.github/workflows/file` of the signer |
+| `check_images` | `false` | Each digest in the release notes has to resolve, and each tag has to point to its digest |
+| `image_identity` | `""` | Certificate identity regexp of the images. Empty does not verify image signatures |
+
+A call without `assets` and without `check_images` fails.
 
 ## `ops-repo-ci.yml`
 
@@ -699,8 +820,8 @@ string `""` fails closed (`fromJSON('')` errors).
 
 | Input | Type | Default | Notes |
 |-------|------|---------|-------|
-| `rescans` | string | `"[]"` | Optional JSON array of library image scans (`image`, `pkg_types`, `ignorefile`, `results_artifact`, `sarif_category`, `blocking`, optional `verify_signature`). Empty `"[]"` skips `rescan`. |
-| `posture_rescans` | string | `"[]"` | Optional JSON array of advisory `os,library` image scans (same shape; `blocking` is always `false`). Empty `"[]"` skips `posture`. |
+| `rescans` | string | `"[]"` | Optional JSON array of library image scans (`image`, `pkg_types`, `ignorefile`, `results_artifact`, `sarif_category`, `blocking`, optional `verify_signature`, `run_dockle`, `dockle_ignore`, `dockle_accept_files`). Empty `"[]"` skips `rescan`. |
+| `posture_rescans` | string | `"[]"` | Optional JSON array of advisory `os,library` image scans (same shape; `blocking` is always `false`). `vendor_vex: true` hides the findings that the image vendor states as not affected, and lists each one. Empty `"[]"` skips `posture`. |
 | `blocking` | bool | `true` | Applies to `secrets-sast`, `supply-chain`, `scorecard` (`inputs.blocking && github.event.repository.private == false`), and `rescan` (`inputs.blocking && matrix.scan.blocking`). Does not apply to `posture` or `token-audit`. |
 | `scripts_ref` | string | `""` | `commondevops` SHA for script checkouts. Cross-repo callers pass the `uses:` pin (CI-034); empty uses `github.sha`. |
 | `container_image` | string | `""` | Job image for `secrets-sast` and `supply-chain`. Empty uses the digest-pinned `ci-lint` and `ci-supply-chain` images. Those packages need read access, and without it the job stops with `manifest unknown`. |

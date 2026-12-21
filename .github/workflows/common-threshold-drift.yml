@@ -80,22 +80,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Guardrails gitlink
-        id: guardrails
-        run: echo "sha=$(git rev-parse 'HEAD:docs/guardrails')" >> "${GITHUB_OUTPUT}"
-
-      - name: Clear the guardrails gitlink directory
-        run: rm -rf docs/guardrails
-
-      - name: Checkout guardrails at the gitlink
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: pirlruc/guardrails
-          ref: ${{ steps.guardrails.outputs.sha }}
-          token: ${{ secrets.checkout_token || github.token }}
-          persist-credentials: false
-          path: docs/guardrails
-
       - name: Require scripts_ref for cross-repo callers (CI-034)
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
@@ -118,6 +102,11 @@ jobs:
             scripts/check_threshold_drift.py
             scripts/suppression_parse.py
           sparse-checkout-cone-mode: false
+
+      - name: Checkout guardrails at the pinned commit
+        uses: pirlruc/commondevops/.github/actions/checkout-guardrails@bf852baecb93bb55c0f3c3dddf4125f2a8700333 # the commit that added it
+        with:
+          token: ${{ secrets.checkout_token }}
 
       - name: Threshold drift
         env:

@@ -16,8 +16,9 @@ from typing import Any
 
 from actions_expr import text_of
 from actions_render import condition, render, render_all
+from ops_local_action import load_action, outputs_of
 from ops_local_checkout import Places, checkout
-from ops_local_rules import IGNORED, check_upload, parse_file
+from ops_local_rules import CHECKOUT, IGNORED, OWN_ACTIONS, check_upload, parse_file
 
 _SYSTEM = ("apt-get ", "sudo ", "docker login")
 _SHELLS = {"sh": ["sh", "-e"], "bash": ["bash", "--noprofile", "--norc", "-eo", "pipefail"]}
@@ -137,6 +138,28 @@ class JobRun:
             return False
         return True
 
+    def execute(self, step: dict[str, Any], label: str) -> tuple[int, dict[str, Any]]:
+        """Run a script, an action of this repository, or a checkout.
+
+        Args:
+            step: The parsed step.
+            label: Name for the message.
+
+        Returns:
+            The exit code and the outputs.
+
+        Raises:
+            ValueError: The action has no local equivalent.
+        """
+        if "run" in step:
+            return self.script(step)
+        if step["uses"].startswith(("./", OWN_ACTIONS)):
+            return self.composite(step)
+        if not step["uses"].startswith(CHECKOUT):
+            raise ValueError(f"{label} has no local equivalent")
+        checkout(step, self.places, self.workspace, self.contexts)
+        return 0, {}
+
     def step(self, step: dict[str, Any]) -> None:
         """Run one step with the rules of Actions for conditions and outcomes."""
         label = str(step.get("name") or str(step.get("uses", "")).split("@")[0])
@@ -145,15 +168,34 @@ class JobRun:
             record["outcome"] = "skipped"
             return
         self.lines.append(f"--- {label}")
-        code = 0
-        if "run" in step:
-            code, record["outputs"] = self.script(step)
-        else:
-            checkout(step, self.places, self.workspace, self.contexts)
+        code, record["outputs"] = self.execute(step, label)
         record["outcome"] = "failure" if code else "success"
         self.lines.append(f"    {record['outcome']}")
         if code and not render(step.get("continue-on-error", False), self.contexts):
             self.result.failed = True
+
+    def composite(self, step: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        """Run the steps of an action in the workspace.
+
+        Args:
+            step: The step with ``uses``.
+
+        Returns:
+            1 when a step of the action failed, and the outputs of the action.
+        """
+        action = load_action(step, self.workspace, self.places.tools, self.contexts)
+        outer = self.contexts, self.steps, self.result.failed
+        self.steps, self.result.failed = {}, False
+        github = {**self.contexts["github"], "action_path": action.path}
+        self.contexts = {**self.contexts, "github": github, "inputs": action.inputs, "steps": self.steps}
+        self.env["GITHUB_ACTION_PATH"] = action.path
+        try:
+            for inner in action.steps:
+                self.step(inner)
+            return int(self.result.failed), outputs_of(action, self.contexts)
+        finally:
+            self.contexts, self.steps, self.result.failed = outer
+            del self.env["GITHUB_ACTION_PATH"]
 
     def run(self) -> Result:
         """Run every step and return the result."""

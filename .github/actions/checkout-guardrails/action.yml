@@ -1,0 +1,67 @@
+name: Checkout guardrails
+description: >-
+  Check out the private guardrails submodule at the commit that the caller pins.
+  Run it after a checkout of the caller. The token is used for this checkout only.
+
+inputs:
+  token:
+    description: Token that can read the guardrails repository
+    required: true
+  root:
+    description: Folder of the caller checkout
+    default: .
+  path:
+    description: Path of the submodule in the caller
+    default: docs/guardrails
+  repository:
+    description: Repository of the submodule
+    default: pirlruc/guardrails
+  sparse_checkout:
+    description: Files to check out, one per line. Empty checks out every file.
+    default: ""
+  secret_name:
+    description: Name of the secret, for the message when the token is empty
+    default: GUARDRAILS_READ_TOKEN
+
+outputs:
+  sha:
+    description: The commit that the caller pins
+    value: ${{ steps.gitlink.outputs.sha }}
+
+runs:
+  using: composite
+  steps:
+    - name: Read the pinned commit (SC-DEP-004)
+      id: gitlink
+      shell: bash
+      env:
+        HAS_TOKEN: ${{ inputs.token != '' }}
+        SECRET_NAME: ${{ inputs.secret_name }}
+        ROOT: ${{ inputs.root }}
+        SUBMODULE: ${{ inputs.path }}
+      run: |
+        set -euo pipefail
+        entry="$(git -C "${ROOT}" ls-tree HEAD -- "${SUBMODULE}")"
+        if [[ ! "${entry}" =~ ^160000\ commit\ ([0-9a-f]{40}) ]]; then
+          echo "::error::${SUBMODULE} is not a submodule of this repository"
+          exit 1
+        fi
+        sha="${BASH_REMATCH[1]}"
+        if [[ "${HAS_TOKEN}" != "true" ]]; then
+          echo "::error::The token for ${SUBMODULE} is empty. Pass the secret ${SECRET_NAME}. A pull request of Dependabot reads only the Dependabot secrets, so add it there too, or skip this job for Dependabot."
+          exit 1
+        fi
+        echo "sha=${sha}" >> "${GITHUB_OUTPUT}"
+        # The caller checkout leaves an empty folder here.
+        rm -rf "${ROOT:?}/${SUBMODULE:?}"
+
+    - name: Checkout at that commit
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: ${{ inputs.repository }}
+        ref: ${{ steps.gitlink.outputs.sha }}
+        token: ${{ inputs.token }}
+        path: ${{ inputs.root }}/${{ inputs.path }}
+        persist-credentials: false
+        sparse-checkout: ${{ inputs.sparse_checkout }}
+        sparse-checkout-cone-mode: false

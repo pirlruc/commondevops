@@ -47,3 +47,18 @@ def test_an_empty_image_keeps_the_pinned_default() -> None:
     jobs = _load("devops-security-orchestrator.yml")["jobs"]
     for job in ("secrets-sast", "supply-chain"):
         assert "@sha256:" in jobs[job]["with"]["container_image"]
+
+
+def test_the_scan_options_of_an_entry_reach_the_rescan() -> None:
+    """An option that is not forwarded is lost without a message."""
+    jobs = _load("devops-security-orchestrator.yml")["jobs"]
+    for job in ("rescan", "posture"):
+        for name in ("dockle_ignore", "dockle_accept_files", "vendor_vex"):
+            assert f"matrix.scan.{name}" in jobs[job]["with"][name], f"{job}: {name}"
+
+
+def test_only_advisory_scans_use_the_vendor_statements() -> None:
+    """The blocking scan reports every finding."""
+    given = _load("devops-security.yml")["jobs"]["security"]["with"]
+    assert not any("vendor_vex" in scan for scan in yaml.safe_load(given["rescans"]))
+    assert all(scan["vendor_vex"] is True for scan in yaml.safe_load(given["posture_rescans"]))
