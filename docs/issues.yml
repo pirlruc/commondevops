@@ -4577,7 +4577,7 @@ milestones:
         - CI-035
         - CI-038
     - id: CMN-IMGVERIFY-001
-      status: open
+      status: done
       title: Verify the signature of every org image that a repository uses
       decision: >-
         In the context of repositories that deploy or build on signed images,
@@ -4622,7 +4622,7 @@ milestones:
       - CI-058
       - CI-065
     - id: CMN-RESCANREF-001
-      status: open
+      status: done
       title: Rescan the newest published digest without a digest release
       decision: >-
         In the context of scheduled rescans of our own images, facing a commit

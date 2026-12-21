@@ -1029,7 +1029,7 @@ string `""` fails closed (`fromJSON('')` errors).
 
 | Input | Type | Default | Notes |
 |-------|------|---------|-------|
-| `rescans` | string | `"[]"` | Optional JSON array of library image scans (`image`, `pkg_types`, `ignorefile`, `results_artifact`, `sarif_category`, `blocking`, optional `verify_signature`, `run_dockle`, `dockle_ignore`, `dockle_accept_files`). Empty `"[]"` skips `rescan`. |
+| `rescans` | string | `"[]"` | Optional JSON array of library image scans (`image`, `pkg_types`, `ignorefile`, `results_artifact`, `sarif_category`, `blocking`, optional `verify_signature`, `run_dockle`, `dockle_ignore`, `dockle_accept_files`). `release_image` replaces `image`, see below. Empty `"[]"` skips `rescan`. |
 | `posture_rescans` | string | `"[]"` | Optional JSON array of advisory `os,library` image scans (same shape; `blocking` is always `false`). `vendor_vex: true` hides the findings that the image vendor states as not affected, and lists each one. Empty `"[]"` skips `posture`. |
 | `blocking` | bool | `true` | Applies to `secrets-sast`, `supply-chain`, `scorecard` (`inputs.blocking && github.event.repository.private == false`), and `rescan` (`inputs.blocking && matrix.scan.blocking`). Does not apply to `posture` or `token-audit`. |
 | `scripts_ref` | string | `""` | `commondevops` SHA for script checkouts. Cross-repo callers pass the `uses:` pin (CI-034); empty uses `github.sha`. |
@@ -1049,6 +1049,24 @@ string `""` fails closed (`fromJSON('')` errors).
 Caller job `permissions:`: `contents: read`, `packages: read`, `actions: read`,
 `security-events: write`, `id-token: write`. GitHub checks every job's
 permissions at startup even when `rescan` and `posture` are skipped (CI-031).
+
+Scan the newest published image without a literal digest (CI-029):
+
+```json
+[{"release_image": "ghcr.io/<owner>/<image>", "tag_suffix": "-debian", "pkg_types": "library",
+  "results_artifact": "published-image", "sarif_category": "trivy-image", "blocking": true,
+  "verify_signature": true}]
+```
+
+- The digest comes from the `## Image digests` section that
+  `common-release-digests` writes in the release notes of the calling
+  repository. The job `digests` prints it.
+- The newest release that published the image counts. A release without a new
+  image is skipped.
+- A release that published the image and has no digest section fails, and so does
+  a registry that the job cannot read.
+- `results_artifact` must be unique in both lists.
+- Keep a literal digest for an image that a job runs in (CI-026).
 
 Minimal image-less caller (no image rescans):
 

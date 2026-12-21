@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.27.0] - 2026-12-21
+
+Workflow release: no image is republished. No existing gate changes.
+
+### Added
+
+- `devops-security-orchestrator`: an entry of `rescans` or `posture_rescans` takes `release_image` and `tag_suffix` instead of `image`. The scan reads the digest from the newest release that published the image, so an image release needs no second commit for the rescan (CI-029, CMN-RESCANREF-001).
+
+### Changed
+
+- The weekly security run scans the newest published images by release and not by a literal digest. The images that jobs run in stay literal digests (CI-026).
+- Every containerdevops caller pins 6.22.0. Its `container-compose-rescan` verifies the signature of the images that Compose files and Dockerfiles use (CMN-IMGVERIFY-001).
+
 ## [6.26.0] - 2026-12-21
 
 Workflow release: no image is republished. No existing gate changes.
