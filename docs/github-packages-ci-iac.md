@@ -8,13 +8,13 @@ age, and ansible-lint. The same digest is published to Docker Hub as
 Pull with a token that has `read:packages` on this private package:
 
 ```bash
-docker pull ghcr.io/pirlruc/ci-iac:6.18.0
+docker pull ghcr.io/pirlruc/ci-iac:6.22.0
 ```
 
 Pin the digest. `latest` moves on the monthly rebuild.
 
 ```bash
-docker pull ghcr.io/pirlruc/ci-iac@sha256:0b5cf3cf49b97adf8d7f2061d1096ef6398734db53823b994a7c53db33797ad2
+docker pull ghcr.io/pirlruc/ci-iac@sha256:3c5a74fbd056eaad2c3df1302a1a61e31e55ad9c18eceaaaedaa9ad538ea001b
 ```
 
 The package is private. Actions jobs that use it need `packages: read`, and
@@ -23,7 +23,7 @@ Pin the linux/amd64 manifest, not the index, in `container.image`:
 
 ```yaml
 container:
-  image: ghcr.io/pirlruc/ci-iac@sha256:0b5cf3cf49b97adf8d7f2061d1096ef6398734db53823b994a7c53db33797ad2
+  image: ghcr.io/pirlruc/ci-iac@sha256:3c5a74fbd056eaad2c3df1302a1a61e31e55ad9c18eceaaaedaa9ad538ea001b
   credentials:
     username: ${{ github.actor }}
     password: ${{ github.token }}

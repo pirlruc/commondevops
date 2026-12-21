@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.22.1] - 2026-12-21
+
+Digest release: no change under `docker/`, so no image is republished.
+
+### Changed
+
+- Reusable defaults, rescans, and package docs pin the 6.22.0 image digests (CI-062). The v6.22.0 release has a digest section for each of the three images, which closes CMN-CHECKOUT-001.
+
+### Fixed
+
+- `common-scorecard` fails on a cancelled Scorecard step, which counted as a pass (CI-035). The error for a missing SARIF names the branch limit of Scorecard.
+
+### Added
+
+- `docs/issues.yml` proposes CMN-HARNESS-001 (call each reusable from a second repository), CMN-NESTED-001 (nested pins against the newest release), and CMN-REVIEWDUE-001 (a reminder before a review date). No workflow changes.
+
 ## [6.22.0] - 2026-12-21
 
 Image release: `ci-lint`, `ci-supply-chain`, and `ci-iac` are republished, and no scan needs an ignore entry. Two changes can report new findings to a caller: the newer tools on the runner, and `common-supply-chain`, which now scans `scripts/requirements.txt`.
