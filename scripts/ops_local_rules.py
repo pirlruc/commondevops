@@ -60,6 +60,22 @@ def unsupported(spec: Mapping[str, Any], contexts: Mapping[str, Any]) -> str:
     return ""
 
 
+def check_upload(step: Mapping[str, Any], contexts: Mapping[str, Any]) -> None:
+    """Reject an artifact name that GitHub rejects. The upload itself does not run.
+
+    Args:
+        step: A step with an ignored action.
+        contexts: Expression contexts of the job.
+
+    Raises:
+        ValueError: The name has a character that an artifact cannot have.
+    """
+    if str(step["uses"]).startswith("actions/upload-artifact@"):
+        name = text_of(render((step.get("with") or {}).get("name", "artifact"), contexts))
+        if not name or set(name) & set('":<>|*?\r\n\\/'):
+            raise ValueError(f"the artifact name is not valid: {name!r}")
+
+
 def parse_file(text: str) -> dict[str, str]:
     """Read ``name=value`` and ``name<<END`` entries of GITHUB_OUTPUT and GITHUB_ENV.
 

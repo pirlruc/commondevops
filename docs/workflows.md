@@ -375,8 +375,10 @@ the required checks.
 With `concurrency_suffix`, each artifact and SARIF category of
 `common-secrets-sast`, `common-supply-chain`, and `common-scorecard` ends in
 `-<suffix>`, so two calls in one run do not collide. An empty suffix keeps the
-names without one. `check_workflow_jobs` fails when a reusable has the input and
-does not use it in such a name.
+names without one. The suffix can be a path: in an artifact name, each character
+other than a letter, a digit, `.`, `_`, and `-` becomes `-`. `check_workflow_jobs`
+fails when a reusable has the input and does not use it in such a name, or when
+an artifact name has the raw suffix.
 
 ## Call every reusable workflow from a second repository
 
