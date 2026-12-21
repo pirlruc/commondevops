@@ -75,12 +75,16 @@ jobs:
           BUF_IMAGE: bufbuild/buf@sha256:3b7fb27f8ff153037b3f781924c6aa1327352f14ee547cf45fd75f6d994fe0eb
         run: |
           set -eu
-          cd "${WORKDIR}"
-          if [[ -z "$(find . -name '*.proto' -print -quit)" ]]; then
+          if [[ -z "$(find "${WORKDIR}" -name '*.proto' -print -quit)" ]]; then
             echo "no .proto files; buf gate skipped"
             exit 0
           fi
-          docker run --rm -v "${PWD}:/workspace" -w /workspace "${BUF_IMAGE}" lint
+          # .git is at the root, so mount the root and pass the directory. git
+          # prints it without ./ and with a trailing slash, or empty at the root.
+          dir="$(cd "${WORKDIR}" && git rev-parse --show-prefix)"
+          dir="${dir%/}"
+          buf() { docker run --rm -v "${PWD}:/workspace" -w /workspace "${BUF_IMAGE}" "$@"; }
+          buf lint "${dir:-.}"
           # buf treats branch= as a branch name. HEAD~1 is not one, so a push
           # compares against the previous commit SHA via ref=.
           if [ -n "${BASE_REF}" ]; then
@@ -98,4 +102,4 @@ jobs:
             fi
             against=".git#ref=${before}"
           fi
-          docker run --rm -v "${PWD}:/workspace" -w /workspace "${BUF_IMAGE}" breaking --against "${against}"
+          buf breaking "${dir:-.}" --against "${against}${dir:+,subdir=${dir}}"

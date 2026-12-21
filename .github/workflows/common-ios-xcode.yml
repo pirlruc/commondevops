@@ -180,8 +180,8 @@ jobs:
             fi
             args=(-scheme "${scheme}" "${args[@]}")
           else
-            echo "note: no project, workspace, or Package.swift in ${WORKDIR}"
-            exit 0
+            echo "error: no project, workspace, or Package.swift in ${WORKDIR} (CI-035)" >&2
+            exit 1
           fi
           xcodebuild "${args[@]}"
 
@@ -227,8 +227,8 @@ jobs:
             ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff
           unzip -qo .ios-tools/maestro.zip -d .ios-tools
           if [ ! -d "${FLOWS}" ]; then
-            echo "note: ${FLOWS} is missing"
-            exit 0
+            echo "error: run_maestro is true and ${FLOWS} is missing (CI-035)" >&2
+            exit 1
           fi
           bin="$(find .ios-tools -type f -name maestro | head -n 1)"
           "${bin}" test "${FLOWS}"

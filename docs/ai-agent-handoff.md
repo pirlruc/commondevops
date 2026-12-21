@@ -6,7 +6,7 @@
 |-------|-------|
 | **Folder** | `ops/commondevops/` |
 | **Remote** | <https://github.com/pirlruc/commondevops> (public). Image publishes are finished. The owner can set the repo private. Do not change visibility from an agent session. |
-| **Branch** | `main`. Release **v6.21.0**. Guardrails **1.23.0** (`dbf920f7bdf22f763221895a05be995aa1bb6bc5`). Scaffold **1.23.0** (`6147210a9d803e4d94833f325843cd50dc27fa9b`), infra archetype. |
+| **Branch** | `main`. Release **v6.23.0**. Guardrails **1.23.0** (`dbf920f7bdf22f763221895a05be995aa1bb6bc5`). Scaffold **1.23.0** (`6147210a9d803e4d94833f325843cd50dc27fa9b`), infra archetype. |
 | **Role** | Reusable GitHub Actions for infra lint, secrets/SAST, supply-chain, Scorecard, OpenTofu, SOPS, release + `ci-lint` / `ci-supply-chain` / `ci-iac` images |
 | **Type** | CI infrastructure |
 
@@ -19,7 +19,7 @@ matching `scripts_ref` + `checkout_token`. `common-doc-verify.yml` /
 `common-scaffold-verify.yml` ship in 4.1.0; older pins do not have them.
 
 Companion: [containerdevops](https://github.com/pirlruc/containerdevops)
-**6.18.0** (`84883f306191c83014ced56110c01ea03d4438c2`). Callers compose GHCR
+**6.20.0** (`e8b01191a7244cb51b62c572c023d9052be55840`). Callers compose GHCR
 refs from `handoff_package` + `digest`.
 `common-doc-verify.yml` / `common-scaffold-verify.yml` shipped in **4.1.0**
 (`dcd9ca1c4eb8faedba170fef5dbecc61d7b284b3`) and remain. Callers must re-pin
@@ -69,14 +69,14 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | guardrails submodule | tag **1.23.0** → `dbf920f7bdf22f763221895a05be995aa1bb6bc5` |
 | github-scaffold submodule | tag **1.23.0** → `6147210a9d803e4d94833f325843cd50dc27fa9b` |
 | methodologies (links only; not a submodule) | tag **1.19.0** |
-| containerdevops (all `uses:` and `scripts_ref`) | tag **6.18.0** → `84883f306191c83014ced56110c01ea03d4438c2` |
+| containerdevops (all `uses:` and `scripts_ref`) | tag **6.20.0** → `e8b01191a7244cb51b62c572c023d9052be55840` |
 | actions/checkout | `3d3c42e…` (v7.0.1) |
 | `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.22.0` index `sha256:b8fe6f88d6d5bdc5e574e2125792a64adefa78e30d1955b2acd20e58aff6d77c`. Actions amd64 `sha256:2794301842c92ac6c63b75bdae7ca4f833f4cc4d20ca28b23664bf0414af38b3`. |
 | `ghcr.io/pirlruc/ci-lint` (alpine) | `6.22.0-alpine` index `sha256:4ab44a2b4b58602b5d5e7c3bb325cd6c5089554400d6340c81c304a9b3b4b5d2`. Actions amd64 `sha256:127225b8d9093c27d65cd2530eceb55b17b47dfea32f54634296ba1550668fb1`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.22.0` index `sha256:6b451aebd6111ee1481f8deb1d5ee115e807befa4365a05ba40b18400f1ab118`. Actions amd64 `sha256:464d8a20de5ec25e493d845eaca52a0fd25b98aedf349689a4e2ef36742a8e8d`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.22.0-debian` index `sha256:c73961a206f7125d6e8f36b194f0a7b05cd75be85b4e861cf8bfd7749525b0ff`. Actions amd64 `sha256:9fd6f9e490cd81c60a4e8f71d31467f461ae3b075bda9c19f5eb05212e72fe47`. |
 | `ghcr.io/pirlruc/ci-iac` | `6.22.0` index `sha256:42a96fe97bb38792bf26b89597743c89333440ff65d821a6f2e43e3c614cb231`. Actions amd64 `sha256:3c5a74fbd056eaad2c3df1302a1a61e31e55ad9c18eceaaaedaa9ad538ea001b`. |
-| Release (reusables) | **v6.22.1**. Read the commit with `git rev-list -n1 v6.22.1`. |
+| Release (reusables) | **v6.23.0**. Read the commit with `git rev-list -n1 v6.23.0`. |
 | Release (images) | ci-lint, ci-supply-chain, and ci-iac **6.22.0**. All signed with cosign 3. |
 
 ## Local image sizes / posture (2026-08-12, `du -sxm /`)
@@ -135,6 +135,10 @@ python3 .github/scaffold/scripts/issues-sync.py \
   signatures, so verify Hub pulls against `ghcr.io`. The signer identity is
   containerdevops `container-publish.yml`, not a commondevops workflow. The packages
   are private, so an anonymous local `cosign verify` returns 401.
+  Images up to 6.22.0 have a signature on the `linux/amd64` digest only, not on
+  the digest of the tag. The next image release signs both (containerdevops 6.20.0).
+- **buf and `.git`:** `common-buf` runs at the repository root and passes the
+  directory, because buf reads `.git` for the breaking check.
 - **OpenSSL in the images:** the DHI bases ship 3.5.10. Do not upgrade it in a
   final stage again: the replaced files stay in a lower layer and cost dive
   efficiency. Each Dockerfile fails when an older base comes back.
@@ -214,6 +218,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Recent history
 
+- 2026-12-21: **v6.23.0** (ops wave 8) pins containerdevops 6.20.0, fixes `common-buf` below the root, and makes four reusables fail when they have nothing to check (CMN-GATE-003).
 - 2026-12-21: **v6.22.0** rebuilds the three images on Go 1.27.5 and the current DHI bases, overrides the semgrep pins, and retires both deviations. Both scans run without an ignore entry. **v6.22.1** writes the digests back.
 - 2026-12-21: **v6.21.0** (ops wave 7, #488, #491, #492, #496) pins guardrails and scaffold 1.23.0, runs reusable helper scripts from the pinned checkout, closes the gaps in the suppression, horizon, digest, and threshold checks, and adds the workflow-job, alert, and signature checks.
 - 2026-12-20: scheduled runs work again in this repository and in containerdevops (artifact sweep). None had landed since 2026-10-30.
@@ -327,4 +332,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-21 — v6.22.1. No deviation is open. Next: the sibling repositories re-pin.*
+*Last updated: 2026-12-21 — v6.23.0. No deviation is open. Next: the sibling repositories re-pin.*

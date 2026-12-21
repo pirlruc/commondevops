@@ -105,7 +105,9 @@ jobs:
     with:
       scripts_ref: ${{ inputs.scripts_ref != '' && inputs.scripts_ref || github.sha }}
     secrets:
+      scorecard_token: ${{ secrets.repo_token }}
       guardrails_token: ${{ secrets.guardrails_token }}
+      containerdevops_token: ${{ secrets.scripts_token }}
       checkout_token: ${{ secrets.checkout_token }}
 
   rescan:
@@ -121,10 +123,10 @@ jobs:
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@84883f306191c83014ced56110c01ea03d4438c2 # 6.18.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@e8b01191a7244cb51b62c572c023d9052be55840 # 6.20.0
     with:
       image: ${{ matrix.scan.image }}
-      scripts_ref: 84883f306191c83014ced56110c01ea03d4438c2 # 6.18.0
+      scripts_ref: e8b01191a7244cb51b62c572c023d9052be55840 # 6.20.0
       pkg_types: ${{ matrix.scan.pkg_types }}
       ignorefile: ${{ matrix.scan.ignorefile }}
       results_artifact: ${{ matrix.scan.results_artifact }}
@@ -149,10 +151,10 @@ jobs:
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@84883f306191c83014ced56110c01ea03d4438c2 # 6.18.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@e8b01191a7244cb51b62c572c023d9052be55840 # 6.20.0
     with:
       image: ${{ matrix.scan.image }}
-      scripts_ref: 84883f306191c83014ced56110c01ea03d4438c2 # 6.18.0
+      scripts_ref: e8b01191a7244cb51b62c572c023d9052be55840 # 6.20.0
       pkg_types: ${{ matrix.scan.pkg_types }}
       ignorefile: ${{ matrix.scan.ignorefile }}
       results_artifact: ${{ matrix.scan.results_artifact }}

@@ -339,8 +339,8 @@ reusables against this repository (`scripts_ref: ${{ github.sha }}`).
 Weekly secrets/SAST, supply-chain, Scorecard, token audit, and registry rescans
 of the published linux/amd64 images through
 [`devops-security-orchestrator.yml`](#devops-security-orchestratoryml) and
-containerdevops `container-published-rescan.yml` at 6.18.0
-(`84883f306191c83014ced56110c01ea03d4438c2`). The rescan targets move
+containerdevops `container-published-rescan.yml` at 6.20.0
+(`e8b01191a7244cb51b62c572c023d9052be55840`). The rescan targets move
 with each image release, and their SARIF categories match the `image_name`-derived
 categories uploaded by `container-image-pipeline.yml` at that same commit.
 
@@ -371,8 +371,8 @@ The same SHA is the sparse-checkout ref for this runner.
 
 ## Published-image rescan caller (CMN-RESCAN-001)
 
-Copy-ready job. Pin containerdevops **6.18.0**
-(`84883f306191c83014ced56110c01ea03d4438c2`) for both `uses:` and `scripts_ref`.
+Copy-ready job. Pin containerdevops **6.20.0**
+(`e8b01191a7244cb51b62c572c023d9052be55840`) for both `uses:` and `scripts_ref`.
 Digest-pin the image (CI-026); do not float on `:latest`.
 
 ```yaml
@@ -383,10 +383,10 @@ Digest-pin the image (CI-026); do not float on `:latest`.
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@84883f306191c83014ced56110c01ea03d4438c2 # 6.18.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@e8b01191a7244cb51b62c572c023d9052be55840 # 6.20.0
     with:
       image: ghcr.io/pirlruc/<image>@sha256:<digest>
-      scripts_ref: 84883f306191c83014ced56110c01ea03d4438c2 # 6.18.0
+      scripts_ref: e8b01191a7244cb51b62c572c023d9052be55840 # 6.20.0
       pkg_types: library
       ignorefile: docker/<image>/.trivyignore.yaml
       results_artifact: published-<image>-scan
@@ -488,6 +488,8 @@ against the previous commit SHA on a push (`.git#ref=`, not `branch=`).
 The image is `bufbuild/buf` 1.61.0 by digest.
 A tree with no `.proto` files succeeds. The first commit skips breaking.
 `blocking` defaults to true.
+`working_directory` can be a subdirectory. buf runs at the repository root,
+because `.git` is there, and compares that directory only.
 Cross-repo callers pass `scripts_ref` equal to the `uses:` pin. The runner
 needs Docker, which `ubuntu-24.04` provides.
 
@@ -505,6 +507,8 @@ Opt-in `macos-15` job. It runs `xcodebuild` for an `.xcodeproj`, an
 `.xcworkspace`, or a Swift package. `run_swiftlint`, `run_swiftformat`,
 and `run_maestro` default to false. Those tools are checksum-pinned
 release archives. A caller that does not set them does not download them.
+The job fails when there is nothing to build, and when `run_maestro` is true
+and the flows directory is missing (CI-035).
 The download helper comes from the `scripts_ref` checkout of this repository.
 
 ## `common-tla-verify.yml`
@@ -655,8 +659,8 @@ string `""` fails closed (`fromJSON('')` errors).
 | Secret | Required | Notes |
 |--------|----------|-------|
 | `checkout_token` | no | PAT with `contents: read` on `pirlruc/commondevops` for private cross-repo callers; forwarded to `secrets-sast`, `supply-chain`, and `token-audit` for read-only script checkouts (`persist-credentials: false`). |
-| `scripts_token` | no | Token to read `pirlruc/containerdevops` scripts when `rescans` or `posture_rescans` is non-empty (`CONTAINERDEVOPS_READ_TOKEN`). |
-| `repo_token` | no | PAT with `repo` scope forwarded to `common-scorecard.yml` (`SCORECARD_TOKEN`). |
+| `scripts_token` | no | Expiry audited. Token to read `pirlruc/containerdevops` scripts when `rescans` or `posture_rescans` is non-empty (`CONTAINERDEVOPS_READ_TOKEN`). |
+| `repo_token` | no | Expiry audited. PAT with `repo` scope forwarded to `common-scorecard.yml` (`SCORECARD_TOKEN`). |
 | `guardrails_token` | no | Token audited by `common-token-audit.yml` (`GUARDRAILS_READ_TOKEN`). |
 
 Caller job `permissions:`: `contents: read`, `packages: read`, `actions: read`,

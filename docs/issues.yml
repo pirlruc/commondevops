@@ -4537,6 +4537,114 @@ milestones:
         - DOCKER-SEC-001
         - CI-067
         - CI-025
+    - id: CMN-GATE-003
+      status: done
+      title: Fail when an existing reusable has nothing to check
+      decision: >-
+        In the context of reusables that callers trust as gates, facing steps
+        that pass when their input is missing, we decided to fail on a named
+        input that does not exist, to achieve a green result that means a check
+        ran, accepting that a caller with a wrong path starts to fail.
+      overview:
+        problem: >-
+          common-ios-xcode, common-ansible-verify, and common-security-aggregate
+          passed without work. common-buf could not compare a subdirectory. The
+          token audit skipped two tokens that the orchestrator accepts.
+        goal: Each of these inputs is checked or fails.
+      acceptance_criteria:
+      - Each change has a test that fails without it
+      - The default script path of common-ansible-verify stays optional
+      - A tree with no proto or Swift files still passes, as documented
+      guardrail_refs:
+      - CI-035
+      - CI-038
+      - PROTO-API-001
+      tasks:
+      - id: CMN-GATE-003-T1
+        status: done
+        title: Close the gaps and test the steps
+        instructions:
+          files:
+          - .github/workflows/common-buf.yml
+          - .github/workflows/common-ios-xcode.yml
+          - .github/workflows/common-ansible-verify.yml
+          - .github/workflows/common-security-aggregate.yml
+          - .github/workflows/devops-security-orchestrator.yml
+          - scripts/test_reusable_steps.py
+        verification:
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - CI-035
+        - CI-038
+    - id: CMN-IMGVERIFY-001
+      status: open
+      title: Verify the signature of every org image that a repository uses
+      decision: >-
+        In the context of repositories that deploy or build on signed images,
+        facing a verification that each consumer runs by hand or not at all, we
+        decided to propose one reusable workflow that reads the image references
+        and verifies them, to achieve a check before each deploy, accepting a
+        registry login for private packages.
+      overview:
+        problem: >-
+          SC-SIGN-002 asks the consumer to verify before a deploy or pull. Only
+          the published-image rescans of the publisher do it today.
+        goal: A caller lists its Compose files and Dockerfiles, and the job verifies each image of the named owners.
+      acceptance_criteria:
+      - References come from Compose files with every profile, and from Dockerfile FROM lines
+      - An image of a named owner without a valid signature fails
+      - A list with no matching image fails unless the caller allows it
+      - The certificate identity is an input with no default that matches a whole owner
+      guardrail_refs:
+      - SC-SIGN-002
+      - CI-035
+      - DOCKER-COMPOSE-001
+    - id: CMN-ARTNAME-001
+      status: open
+      title: Keep artifact and SARIF names unique in parallel calls
+      decision: >-
+        In the context of reusables that accept a concurrency_suffix, facing two
+        parallel calls that write the same artifact name and SARIF category, we
+        decided to propose names that carry the suffix, to achieve results that
+        do not replace each other, accepting new category names for callers that
+        already pass a suffix.
+      overview:
+        problem: >-
+          common-supply-chain, common-scorecard, common-secrets-sast, and the
+          containerdevops IaC workflow keep fixed names. The second upload fails
+          or closes the alerts of the first. No known caller does this today.
+        goal: Two calls with different suffixes keep both results.
+      acceptance_criteria:
+      - An empty suffix keeps the names of today
+      - A lint reports a workflow with a concurrency_suffix input and a fixed name
+      guardrail_refs:
+      - CI-042
+      - CI-058
+      - CI-065
+    - id: CMN-RESCANREF-001
+      status: open
+      title: Rescan the newest published digest without a digest release
+      decision: >-
+        In the context of scheduled rescans of our own images, facing a commit
+        and a patch release after each image release only to move the digests, we
+        decided to propose a rescan that resolves the newest release at scan
+        time, to achieve one release for each image change, accepting that the
+        log and not the file names the scanned digest.
+      overview:
+        problem: >-
+          CI-029 asks for the newest digest at scan time and no write-back
+          commit. Each image release needs a second one now, and the scheduled
+          rescan checks the old image until then.
+        goal: The rescan reads the digest from the newest release that published the image.
+      acceptance_criteria:
+      - The digest comes from the release notes section that common-release-digests writes
+      - The job prints the digest and verifies its signature
+      - A release without a digest section fails
+      - Pins that a job runs in stay literal digests (CI-026)
+      guardrail_refs:
+      - CI-029
+      - CI-062
+      - CI-026
     - id: CMN-LIVE-001
       status: open
       title: Check schedule liveness from any repository with one reusable job

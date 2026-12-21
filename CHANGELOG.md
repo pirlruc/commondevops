@@ -5,14 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-### Fixed
+## [6.23.0] - 2026-12-21
 
-- Eight workflow steps no longer pipe a command into `grep -q` under `pipefail`, where the result depends on timing (shellcheck SC2337). An image release could skip its publish, `common-dco` could report a signed commit, and `common-buf` or `common-swift` could find no files.
-- `scripts/check-ci-local.sh` uses a host actionlint, shellcheck, or hadolint only at the pinned version, and runs the image otherwise. hadolint uses the threshold of CI (CI-008).
+Workflow release: no image is republished. Four gates that passed without a check now fail, and the token audit covers two more tokens.
 
 ### Changed
 
-- `scripts/install-common-tools.sh` installs shellcheck 0.12.0, the version in ci-lint 6.22.0. It adds SC2337, so a caller of `common-infra-lint` can see new findings.
+- Every containerdevops caller pins 6.20.0. The next image release signs the digest that its tags resolve to (SC-SIGN-001).
+- `devops-security-orchestrator` audits the expiry of `repo_token` and `scripts_token` too. A token without an expiry, or with more than 90 days left, now fails the audit (CI-038, CMN-GATE-003).
+
+### Fixed
+
+- `common-buf` works with a `working_directory` below the root. `buf breaking` looked for `.git` inside that directory and failed.
+- `common-ios-xcode` fails when there is nothing to build, and when `run_maestro` is true and the flows directory is missing. `common-ansible-verify` fails when a named `check_script` does not exist. `common-security-aggregate` fails without job results (CI-035, CMN-GATE-003).
+- `check-token-expiry.sh` gives curl the token on stdin. It was a command argument, which every local process can read.
+
+### Added
+
+- `docs/issues.yml` proposes CMN-IMGVERIFY-001 (verify the signature of every org image that a repository uses), CMN-ARTNAME-001 (unique artifact and SARIF names in parallel calls), and CMN-RESCANREF-001 (rescan the newest digest without a digest release). No workflow changes.
 
 ## [6.22.1] - 2026-12-21
 
@@ -20,10 +30,13 @@ Digest and fix release: no change under `docker/`, so no image is republished.
 
 ### Changed
 
+- `scripts/install-common-tools.sh` installs shellcheck 0.12.0, the version in ci-lint 6.22.0. It adds SC2337, so a caller of `common-infra-lint` can see new findings.
 - Reusable defaults, rescans, and package docs pin the 6.22.0 image digests (CI-062). The v6.22.0 release has a digest section for each of the three images, which closes CMN-CHECKOUT-001.
 
 ### Fixed
 
+- Eight workflow steps no longer pipe a command into `grep -q` under `pipefail`, where the result depends on timing (shellcheck SC2337). An image release could skip its publish, `common-dco` could report a signed commit, and `common-buf` or `common-swift` could find no files.
+- `scripts/check-ci-local.sh` uses a host actionlint, shellcheck, or hadolint only at the pinned version, and runs the image otherwise. hadolint uses the threshold of CI (CI-008).
 - `common-scorecard` fails on a cancelled Scorecard step, which counted as a pass (CI-035). The error for a missing SARIF names the branch limit of Scorecard.
 
 ### Added
