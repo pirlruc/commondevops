@@ -30,6 +30,13 @@ on:
         required: false
         type: string
         default: ""
+      unproven_routes:
+        description: >-
+          Routes other than a GET whose identifiers no GET can prove to the
+          member, one 'METHOD /path: reason' per line.
+        required: false
+        type: string
+        default: ""
       timeout_minutes:
         description: Time limit of the job
         required: false
@@ -70,6 +77,12 @@ on:
         description: >-
           Routes that an outsider may read, one 'METHOD /path: reason' per line.
           A route without a tenant belongs here too.
+        type: string
+        default: ""
+      unproven_routes:
+        description: >-
+          Routes other than a GET whose identifiers no GET can prove to the
+          member, one 'METHOD /path: reason' per line.
         type: string
         default: ""
       timeout_minutes:
@@ -131,6 +144,7 @@ jobs:
           path: _commondevops
           sparse-checkout: |
             scripts/check_tenant_outsider.py
+            scripts/tenant_proof.py
             scripts/scaffold-requirements.txt
           sparse-checkout-cone-mode: false
 
@@ -152,6 +166,8 @@ jobs:
           BASE_URL: ${{ inputs.base_url }}
           SEEDS: ${{ inputs.seeds }}
           OPEN_ROUTES: ${{ inputs.open_routes }}
+          UNPROVEN_ROUTES: ${{ inputs.unproven_routes }}
         run: |
           python3 _commondevops/scripts/check_tenant_outsider.py \
-            --spec "${SPEC}" --base-url "${BASE_URL}" --seeds "${SEEDS}" --open-routes "${OPEN_ROUTES}"
+            --spec "${SPEC}" --base-url "${BASE_URL}" --seeds "${SEEDS}" --open-routes "${OPEN_ROUTES}" \
+            --unproven-routes "${UNPROVEN_ROUTES}"

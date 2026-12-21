@@ -92,7 +92,7 @@ def execute(jobs: list[Job], places: Places, workers: int) -> list[Result]:
 
     def one(job: Job) -> Result:
         slug = re.sub(r"[^a-z0-9]+", "-", job.name.lower())
-        own = Places(places.root, places.tools, places.work / slug, places.home / slug, places.python)
+        own = Places(places.root, places.tools, places.work / slug, places.home / slug, places.python, places.sources)
         started = time.monotonic()
         result = JobRun(job, own).run()
         print(f"{'FAILED' if result.failed else 'ok'}: {job.name} ({time.monotonic() - started:.0f} s)", flush=True)
@@ -107,6 +107,8 @@ def _arguments(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workflow", type=Path, help="Workflow file of the caller")
     parser.add_argument("--root", type=Path, default=Path.cwd())
+    parser.add_argument("--source", nargs=2, action="append", default=[], metavar=("NAME", "FOLDER"),
+                        help="Another repository with reusable workflows, and its folder on this machine")
     parser.add_argument("--only", nargs="*", default=[], help="Parts of job names to run")
     parser.add_argument("--skip", nargs="*", default=[], help="Parts of job names to leave out")
     parser.add_argument("--workers", type=int, default=6)
@@ -159,12 +161,14 @@ def main(argv: list[str]) -> int:
     options = _arguments(argv)
     root = options.root.resolve()
     print_versions()
-    planner = Planner(root, HERE, github_context(root))
+    sources = {name: Path(folder).resolve() for name, folder in options.source}
+    planner = Planner(root, HERE, github_context(root), sources)
     jobs, left_out = select(list(planner.jobs(root / options.workflow, root, {})), options.only, options.skip)
     CACHE.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="run-", dir=CACHE))
     try:
-        results = execute(jobs, Places(root, HERE, work, CACHE / "home", python_folder(root)), options.workers)
+        places = Places(root, HERE, work, CACHE / "home", python_folder(root), sources)
+        results = execute(jobs, places, options.workers)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     failed = report(results, [*planner.not_run, *left_out], options.verbose)

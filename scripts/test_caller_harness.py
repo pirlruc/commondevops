@@ -14,18 +14,15 @@ from typing import Any
 
 import caller_harness as ch
 import pytest
-import yaml
 
 SHA = "a" * 40
-DATA = yaml.safe_load(ch.CASES.read_text())
+SOURCE = ch.Source()
+DATA = SOURCE.data()
 
 
 def test_every_reusable_has_both_inputs_or_a_reason() -> None:
     """A new workflow cannot be forgotten."""
-    names = {path.stem for path in ch.WORKFLOWS.glob("common-*.yml")}
-    assert set(DATA["cases"]) == names
-    gaps = [name for name, case in DATA["cases"].items() if not {"pass", "fail"} <= set(case) and not case.get("why")]
-    assert gaps == []
+    assert SOURCE.gaps() == []
 
 
 def test_the_caller_has_no_scripts_folder() -> None:
@@ -33,7 +30,7 @@ def test_the_caller_has_no_scripts_folder() -> None:
     assert [name for name in {**DATA["files"], **DATA["changes"]} if name.startswith("scripts/")] == []
 
 
-CALLS = {name: job for name, job in ch.caller_workflow(DATA["cases"], SHA)["jobs"].items() if name != "verdict"}
+CALLS = {name: job for name, job in ch.caller_workflow(SOURCE, SHA)["jobs"].items() if name != "verdict"}
 
 
 @pytest.mark.parametrize("name", CALLS)
@@ -41,14 +38,14 @@ def test_every_call_is_pinned_and_known(name: str) -> None:
     """The commit under test is in uses and in scripts_ref, and no input is made up."""
     job = CALLS[name]
     assert job["uses"].endswith(f"@{SHA}")
-    inputs, _ = ch._interface(job["uses"].split("/")[-1].split(".")[0])
+    inputs, _ = SOURCE.interface(job["uses"].split("/")[-1].split(".")[0])
     assert set(job.get("with", {})) <= inputs
     assert job.get("with", {}).get("scripts_ref", SHA) == SHA
 
 
 def test_the_verdict_waits_for_every_call() -> None:
     """The image name in the fixture is replaced by the pin."""
-    assert ch.caller_workflow(DATA["cases"], SHA)["jobs"]["verdict"]["needs"] == list(CALLS)
+    assert ch.caller_workflow(SOURCE, SHA)["jobs"]["verdict"]["needs"] == list(CALLS)
     image = CALLS["tofu-verify-pass"]["with"]["image"]
     assert image.startswith("docker.io/") and "@sha256:" in image, "the GHCR package is private"
 
@@ -72,7 +69,7 @@ def test_the_verdict_needs_the_expected_result(results: dict[str, str], code: in
 
 def test_the_rendered_repository_has_two_commits(tmp_path: Path) -> None:
     """The comparison gates need an earlier version."""
-    ch.render(tmp_path, SHA, "o/second")
+    ch.render(SOURCE, tmp_path, SHA, "o/second")
     assert ch.git(tmp_path, "rev-list", "--count", "HEAD") == "2"
     assert ch.git(tmp_path, "branch", "--show-current") == f"feature-harness-{SHA[:12]}"
     assert "paths: {}" not in ch.git(tmp_path, "show", "HEAD~1:api/bad.yaml")
@@ -94,7 +91,7 @@ def finished(stdout: str) -> Any:
 def test_a_local_run_compares_each_result(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, out: str, code: int) -> None:
     """The exit code of the runner is not enough, because some calls must fail."""
     monkeypatch.setattr(ch.subprocess, "run", finished(out))
-    assert ch.run_local(tmp_path) == code
+    assert ch.run_local(SOURCE, tmp_path) == code
 
 
 @pytest.mark.parametrize(("conclusion", "code"), [("success", 0), ("failure", 1), (None, 1)])
@@ -115,7 +112,7 @@ def test_a_pushed_branch_is_always_deleted(
 def test_the_mode_selects_the_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mode: str) -> None:
     """The rendered folder is temporary."""
     monkeypatch.setattr(ch.Path, "home", lambda: tmp_path)
-    monkeypatch.setattr(ch, "run_local", lambda folder: 10 + (folder / "README.md").is_file())
+    monkeypatch.setattr(ch, "run_local", lambda _, folder: 10 + (folder / "README.md").is_file())
     monkeypatch.setattr(ch, "run_remote", lambda *_: 20)
     assert ch.main([mode]) == {"local": 11, "push": 20}[mode]
     assert list((tmp_path / ".cache" / "commondevops-local").iterdir()) == []

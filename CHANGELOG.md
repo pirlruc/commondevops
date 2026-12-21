@@ -5,6 +5,31 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.28.0] - 2026-12-21
+
+Workflow release: no image is republished.
+
+### Stricter gates
+
+- `common-tenant-outsider`: a path item that is a `$ref` fails, because its routes were skipped. A POST, PUT, PATCH, or DELETE fails when no GET proves its identifiers to the member, because a made-up identifier also answers 404. Name a route without such a GET in the new input `unproven_routes` (CMN-TENANT-002).
+- `ops-repo-ci` with `check_workflow_jobs`: a call of `common-required-jobs` has to need every other job of its workflow (CI-044, CMN-REQUIRED-001).
+- `devops-security-orchestrator`: an entry with `release_image` scans `latest` when a scheduled build moved it after the newest release (CI-029, CMN-RESCANREF-002).
+- shfmt 3.15.0 and lychee 0.24.2 on the runner. The new shfmt can report a script that 3.11.0 accepted (CMN-TOOLPIN-002).
+
+### Added
+
+- `common-python-scripts-test`: the input `omit`, for tests beside the scripts (CMN-PYTEST-002).
+- `scripts/caller_harness.py`: `--source` and `--root` test the reusable workflows of another repository with its own case file (CMN-HARNESS-002).
+- The self-CI has one job `required` over all others (CMN-REQUIRED-001).
+
+### Fixed
+
+- `common-release-verify` prints the first error line of a long tool output, and not only its end (CMN-RELCHECK-002).
+
+### Deviations
+
+- CI-034, until 2027-03-31: newer reusable workflows read their commit from the job context and not from an input (CMN-JOBSHA-001).
+
 ## [6.27.0] - 2026-12-21
 
 Workflow release: no image is republished. No existing gate changes.

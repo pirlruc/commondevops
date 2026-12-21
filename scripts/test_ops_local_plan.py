@@ -12,6 +12,7 @@ import pytest
 from local_repos import github
 from local_workflows import caller_file, create
 from ops_local_plan import Planner
+from ops_local_tree import git
 
 
 @pytest.fixture
@@ -60,4 +61,15 @@ def test_the_job_context_names_the_repository_of_the_workflow(repos: tuple[Path,
     root, tools, sha = repos
     planner = Planner(root, tools, github("d" * 40))
     assert planner.job_context(tools) == {"workflow_repository": "pirlruc/commondevops", "workflow_sha": sha}
+    named = Planner(root, tools, github("d" * 40), {"o/source": root})
+    assert named.job_context(root) == {"workflow_repository": "o/source", "workflow_sha": git(root, "rev-parse", "HEAD")}
     assert planner.job_context(root) == {"workflow_repository": "o/caller", "workflow_sha": "d" * 40}
+
+
+def test_another_repository_on_this_machine_is_called(repos: tuple[Path, Path, str]) -> None:
+    """The harness of a sibling repository tests its own workflows (CMN-HARNESS-002)."""
+    root, tools, sha = repos
+    text = (root / ".github/workflows/ci.yml").read_text().replace("pirlruc/commondevops", "o/source")
+    (root / ".github/workflows/ci.yml").write_text(text)
+    planner = Planner(root, root, github(sha), {"o/source": tools})
+    assert [job.name for job in planner.jobs(root / ".github/workflows/ci.yml", root, {})] == ["ops / say"]

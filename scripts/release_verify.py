@@ -21,6 +21,7 @@ from pathlib import Path
 
 COSIGN = "ghcr.io/sigstore/cosign/cosign:v3.1.6@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769"
 ISSUER = "https://token.actions.githubusercontent.com"
+LONGEST = 300
 DERIVED = (".sha256", ".sigstore.json")
 _SHA = r"sha256:[0-9a-f]{64}"
 _ROW = re.compile(rf"^\| `(\S+?):([\w.-]+)` \| `({_SHA})` \| \S+ `({_SHA})` \|", re.MULTILINE)
@@ -30,6 +31,14 @@ def run(*command: str) -> tuple[bool, str]:
     """Run a command and return whether it passed, with its output."""
     done = subprocess.run(command, capture_output=True, text=True, check=False, timeout=180)
     return done.returncode == 0, (done.stdout + done.stderr).strip()
+
+
+def excerpt(output: str) -> str:
+    """Return the first line with an error and the end of a long output."""
+    if len(output) <= LONGEST:
+        return output
+    first = next((line.strip() for line in output.splitlines() if "error" in line.lower()), output.splitlines()[0])
+    return f"{first[:LONGEST]} ... {output[-LONGEST:]}"
 
 
 def cosign(folder: Path, *args: str) -> tuple[bool, str]:
@@ -87,7 +96,7 @@ def signature(folder: Path, name: str, repository: str, signer: str) -> Iterator
         "--certificate-oidc-issuer", ISSUER, "--certificate-github-workflow-repository", repository, name,
     )
     if not passed:
-        yield f"{name}: the signature does not verify: {output[-300:]}"
+        yield f"{name}: the signature does not verify: {excerpt(output)}"
 
 
 def provenance(folder: Path, name: str, repository: str, signer: str) -> Iterator[str]:
@@ -95,13 +104,13 @@ def provenance(folder: Path, name: str, repository: str, signer: str) -> Iterato
     command = ["gh", "attestation", "verify", str(folder / name), "--repo", repository, "--signer-workflow", signer]
     passed, output = run(*command)
     if not passed:
-        yield f"{name}: the provenance does not verify: {output[-300:]}"
+        yield f"{name}: the provenance does not verify: {excerpt(output)}"
 
 
 def digest_of(reference: str) -> str:
     """Return the digest that a reference resolves to, or the message of the registry."""
     passed, output = run("docker", "buildx", "imagetools", "inspect", "--format", "{{json .Manifest.Digest}}", reference)
-    return str(json.loads(output)) if passed else output[-300:]
+    return str(json.loads(output)) if passed else excerpt(output)
 
 
 def image_signatures(references: list[str], identity: str) -> Iterator[str]:
@@ -110,7 +119,7 @@ def image_signatures(references: list[str], identity: str) -> Iterator[str]:
         options = ("--certificate-identity-regexp", identity, "--certificate-oidc-issuer", ISSUER)
         passed, output = cosign(Path(), "verify", *options, reference)
         if not passed:
-            yield f"{reference}: the signature does not verify: {output[-300:]}"
+            yield f"{reference}: the signature does not verify: {excerpt(output)}"
 
 
 def image_problems(body: str, identity: str) -> Iterator[str]:

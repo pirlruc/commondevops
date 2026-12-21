@@ -55,6 +55,7 @@ suppression_markers
 suppression_parse
 suppression_patterns
 suppression_rules
+tenant_proof
 version_preflight
 workflow_result_names
 workflow_skip_needs

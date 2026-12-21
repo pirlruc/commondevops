@@ -4780,3 +4780,266 @@ milestones:
         - sh scripts/check-ci-local.sh
         guardrail_refs:
         - DOC-LINT-001
+    - id: CMN-TENANT-002
+      status: done
+      title: Prove every identifier before a refusal counts
+      decision: >-
+        In the context of common-tenant-outsider, facing routes that are left
+        out and refusals that a made-up identifier also gets, we decided that
+        a path item in another file fails and that a GET has to prove the
+        identifiers of each write route, to achieve a result that means the
+        tenant was checked, accepting that an API without such a GET names the
+        route with a reason.
+      overview:
+        problem: >-
+          A path item that is a $ref had its routes skipped in silence. A
+          POST, PUT, or DELETE with an identifier that does not exist answers
+          404 to everybody, and the check counted that as a refusal.
+        goal: >-
+          No documented route is skipped, and no refusal counts before the
+          identifier was real.
+      acceptance_criteria:
+      - A path item with $ref fails with the instruction to bundle the document
+      - A write route fails when no member GET has the same identifiers
+      - unproven_routes takes one route and reason per line
+      guardrail_refs:
+      - APP-TENANT-001
+      - CI-035
+      tasks:
+      - id: CMN-TENANT-002-T1
+        status: done
+        title: Fail on a $ref path and on an unproven identifier
+        instructions:
+          files:
+          - scripts/check_tenant_outsider.py
+          - scripts/tenant_proof.py
+          - .github/workflows/common-tenant-outsider.yml
+        verification:
+        - A unit test fails on the old script and passes on the new one
+    - id: CMN-PYTEST-002
+      status: done
+      title: Let a caller choose the files that coverage leaves out
+      decision: >-
+        In the context of common-python-scripts-test, facing repositories that
+        keep tests beside the scripts, we decided to add an omit input, to
+        achieve coverage of these scripts, accepting that a caller can leave
+        out a file that needs a test.
+      overview:
+        problem: >-
+          The workflow leaves out the whole tests folder. When the tests are
+          in the folder of the scripts, no file is left to count.
+        goal: >-
+          A repository with scripts/test_*.py can use the workflow at the
+          floor of 95%.
+      acceptance_criteria:
+      - omit takes comma-separated patterns
+      - An empty value keeps the old behaviour
+      guardrail_refs:
+      - PY-TEST-002
+      - CI-034
+      tasks:
+      - id: CMN-PYTEST-002-T1
+        status: done
+        title: Add the omit input
+        instructions:
+          files:
+          - .github/workflows/common-python-scripts-test.yml
+          - docs/workflows.md
+        verification:
+        - sh scripts/check-ci-local.sh
+    - id: CMN-RESCANREF-002
+      status: done
+      title: Rescan latest when a scheduled build moved it
+      decision: >-
+        In the context of rescans that read the newest release, facing monthly
+        builds that publish latest without a release, we decided to scan
+        latest when it is another image than the release, to achieve a scan of
+        what callers pull, accepting one more registry request for each image.
+      overview:
+        problem: >-
+          A scheduled build moves latest and writes no release notes, so the
+          weekly rescan kept reading the older release image.
+        goal: >-
+          The rescan reads the image that latest points to.
+      acceptance_criteria:
+      - A latest tag with another linux/amd64 digest is scanned
+      - An image without a latest tag keeps the release digest
+      - A registry error fails
+      guardrail_refs:
+      - CI-029
+      - CI-027
+      tasks:
+      - id: CMN-RESCANREF-002-T1
+        status: done
+        title: Compare latest with the newest release
+        instructions:
+          files:
+          - scripts/newest_release_digest.py
+        verification:
+        - A unit test fails on the old script and passes on the new one
+    - id: CMN-RELCHECK-002
+      status: done
+      title: Keep the cause in a long verification message
+      decision: >-
+        In the context of common-release-verify, facing tool output longer
+        than the message limit, we decided to print the first error line and
+        the end, to achieve a message that names the cause, accepting a longer
+        line.
+      overview:
+        problem: >-
+          Only the last 300 characters were printed, so the reason at the
+          start of the output was lost.
+        goal: >-
+          The annotation shows the first error and the last line.
+      acceptance_criteria:
+      - A long output keeps its first line with an error
+      guardrail_refs:
+      - CI-035
+      tasks:
+      - id: CMN-RELCHECK-002-T1
+        status: done
+        title: Print the first error line
+        instructions:
+          files:
+          - scripts/release_verify.py
+        verification:
+        - A unit test fails on the old script and passes on the new one
+    - id: CMN-HARNESS-002
+      status: done
+      title: Run the caller harness for another ops repository
+      decision: >-
+        In the context of the other ops repositories, facing reusable
+        workflows that are only tested from their own repository, we decided
+        to give the harness the tested repository and its case file as
+        arguments, to achieve one harness for all, accepting that a change
+        here can affect them at their next pin.
+      overview:
+        problem: >-
+          The harness names commondevops and the common- prefix in its code,
+          so no other repository can use it. It also did not ask for a case
+          for the reusable workflows without that prefix.
+        goal: >-
+          Any ops repository tests its reusable workflows with its own case
+          file.
+      acceptance_criteria:
+      - --source and --root select the tested repository
+      - Each reusable workflow without a case or a reason stops the run
+      - A case file can copy fixture folders of the tested repository
+      guardrail_refs:
+      - CI-034
+      - CI-035
+      - CI-057
+      tasks:
+      - id: CMN-HARNESS-002-T1
+        status: done
+        title: Take the repository and the case file as arguments
+        instructions:
+          files:
+          - scripts/caller_harness.py
+          - scripts/ops_local_plan.py
+          - fixtures/harness/cases.yml
+        verification:
+        - python scripts/caller_harness.py local
+    - id: CMN-REQUIRED-001
+      status: open
+      title: Block a merge on every job with one required check
+      decision: >-
+        In the context of the default branch rules, facing tests, secret
+        scans, and CodeQL that can fail without blocking a merge, we decided
+        to add one job that needs every other job and to require it, to
+        achieve a merge only after all checks, accepting that a flaky job now
+        blocks one.
+      overview:
+        problem: >-
+          The ruleset requires two of seventeen jobs. A pull request with
+          failing tests can be merged.
+        goal: >-
+          Every job of the CI workflow counts, also a new one.
+      acceptance_criteria:
+      - The job needs each other job of the workflow directly
+      - check_workflow_jobs fails when one is missing
+      - The ruleset requires the check, and a skipped job still passes
+      guardrail_refs:
+      - CI-032
+      - CI-044
+      - CI-071
+      tasks:
+      - id: CMN-REQUIRED-001-T1
+        status: done
+        title: Add the required job and check its needs
+        instructions:
+          files:
+          - .github/workflows/devops-ci.yml
+          - scripts/check_workflow_jobs.py
+        verification:
+        - sh scripts/check-ci-local.sh
+      - id: CMN-REQUIRED-001-T2
+        status: open
+        title: Require the check in the default-branch ruleset
+        instructions:
+          files:
+          - docs/ai-agent-handoff.md
+        verification:
+        - A draft pull request with a failing job cannot merge
+    - id: CMN-TOOLPIN-002
+      status: done
+      title: Update shfmt and lychee
+      decision: >-
+        In the context of the tools that are installed on the runner, facing
+        two pins that are more than a year old, we decided to move shfmt to
+        3.15.0 and lychee to 0.24.2, to achieve current fixes, accepting that
+        new formatting rules can report a script.
+      overview:
+        problem: >-
+          shfmt 3.11.0 and lychee 0.18.1 are far behind, and no bot updates
+          them.
+        goal: >-
+          Both tools are at the newest release that is at least 7 days old.
+      acceptance_criteria:
+      - The installer accepts the new lychee archive layout
+      - The shell scripts of this repository pass the new shfmt
+      guardrail_refs:
+      - CI-054
+      - CI-039
+      tasks:
+      - id: CMN-TOOLPIN-002-T1
+        status: done
+        title: Move both pins
+        instructions:
+          files:
+          - scripts/install-common-tools.sh
+        verification:
+        - sh scripts/check-ci-local.sh
+    - id: CMN-JOBSHA-001
+      status: open
+      title: Read the script revision from the job context
+      decision: >-
+        In the context of reusable workflows that check out their own scripts,
+        facing an input that each caller repeats beside its pin, we decided to
+        read the commit from the job context and to record a deviation from
+        CI-034, to achieve one pin that cannot differ, accepting a dated
+        exception until the rule allows this source.
+      overview:
+        problem: >-
+          CI-034 asks for an explicit input. Newer reusable workflows read
+          job.workflow_sha, which GitHub sets to the commit of the called
+          workflow. The rule does not name that source yet, and no deviation
+          was recorded.
+        goal: >-
+          The departure is recorded with a review date, and ends when the rule
+          accepts the job context (guardrails GR-JOBSHA-001).
+      acceptance_criteria:
+      - The deviation names the workflows, an owner, and a review date
+      - A workflow without the value fails closed
+      - The entry is removed when the rule ships
+      guardrail_refs:
+      - CI-034
+      tasks:
+      - id: CMN-JOBSHA-001-T1
+        status: open
+        title: Remove the deviation after the rule ships
+        instructions:
+          files:
+          - docs/guardrail-deviations.yml
+        verification:
+        - The pinned CI-034 names the job context as a source

@@ -1,6 +1,6 @@
 # Inputs for scripts/caller_harness.py (CMN-HARNESS-001).
 #
-# Every common-*.yml is here. "pass" and "fail" are the inputs of one call each.
+# Every reusable workflow is here. "pass" and "fail" are the inputs of one call each.
 # "why" says why one of them is missing. The harness adds scripts_ref where the
 # workflow has that input. The files are inline, because a scanner of this
 # repository would report the broken ones. None of them is below scripts/.
@@ -110,6 +110,7 @@ files:
             allowed = self.headers.get("X-User") == "member" or sys.argv[2] == "open"
             self.send_response(200 if allowed else 404)
             self.end_headers()
+        do_DELETE = do_GET
     http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), Api).serve_forever()
   tenant/start.sh: |
     nohup python3 tenant/server.py "$1" "$2" > /dev/null 2>&1 < /dev/null &
@@ -119,7 +120,7 @@ files:
     openapi: 3.0.3
     info: {title: Harness, version: "1"}
     paths:
-      /tenants/{id}: {get: {responses: {"200": {description: ok}}}}
+      /tenants/{id}: {get: {responses: {"200": {description: ok}}}, delete: {responses: {"204": {description: gone}}}}
   tenant/seeds.json: |
     {"outsider": {"X-User": "outsider"}, "member": {"X-User": "member"}, "params": {"id": "1"}}
   leak/run.sh: |
@@ -301,3 +302,9 @@ cases:
     why: It creates a release.
   common-release-digests:
     why: It edits a release.
+  artifact-sweep:
+    why: It deletes the artifacts of the caller.
+  devops-security-orchestrator:
+    why: It calls the common workflows that have their own cases, and reads the release of the caller.
+  ops-repo-ci:
+    why: It calls the common workflows that have their own cases, and needs the scaffold.

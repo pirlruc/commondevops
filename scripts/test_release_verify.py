@@ -131,6 +131,15 @@ def test_only_a_login_without_a_helper_is_mounted(tmp_path: Path, tools: Tools) 
         assert (str(login) in tools.calls[-1]) is mounted
 
 
+def test_a_long_message_keeps_its_first_error() -> None:
+    """The cause is often at the start and the summary at the end."""
+    text = "pulling\nError: no signatures found\n" + "x\n" * 400 + "exit 10"
+    assert rv.excerpt(text).startswith("Error: no signatures found ... ")
+    assert rv.excerpt(text).endswith("exit 10")
+    assert rv.excerpt("y" * 400).startswith("y" * 300)
+    assert rv.excerpt("short") == "short"
+
+
 def test_run_returns_the_result_and_the_output() -> None:
     """Both streams count, because the tools write errors to the second."""
     assert rv.run("sh", "-c", "echo out; echo err >&2; exit 3") == (False, "out\nerr")

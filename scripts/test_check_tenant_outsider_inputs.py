@@ -61,6 +61,15 @@ def test_both_identities_are_needed(api: Path, capsys: pytest.CaptureFixture[str
     assert message in capsys.readouterr().out
 
 
+def test_a_path_in_another_file_fails(api: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Its routes would be left out in silence."""
+    paths = {"/health": {"get": {}}, "/tenants/{tenantId}": {"$ref": "tenant.yaml"}}
+    (api / "openapi.yaml").write_text(json.dumps({"paths": paths}))
+    assert check(api) == 1
+    assert "/tenants/{tenantId} is a $ref" in capsys.readouterr().out
+    assert not Api.seen
+
+
 def test_a_document_without_routes_and_a_stopped_stack_fail(api: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Both end with a message and not with a traceback."""
     assert check(api, url="http://127.0.0.1:1") == 1

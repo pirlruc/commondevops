@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the jobs of every workflow: skipped needs (CI-071), ref inputs (CI-034),
-and result names that parallel calls share (CI-058).
+result names that parallel calls share (CI-058), and the needs of the job that
+stands for all others in the required checks (CI-044).
 
 A checkout of a caller's ``ref`` input falls back to ``github.sha`` when the
 input is empty. A job with a write scope also rejects a branch name: an earlier
@@ -110,6 +111,26 @@ def ref_input_errors(workflow: dict[str, Any]) -> list[str]:
     ]
 
 
+def required_job_errors(jobs: dict[str, Any]) -> list[str]:
+    """Return the jobs that a call of ``common-required-jobs`` does not need.
+
+    The list has to be direct. When a needed job depends on a failed one, it is
+    skipped, and the call accepts that.
+
+    Args:
+        jobs: The ``jobs`` of one workflow.
+    """
+    problems: list[str] = []
+    for name, job in jobs.items():
+        if "/common-required-jobs.yml" not in str(job.get("uses", "")):
+            continue
+        needs = job.get("needs") or []
+        listed = {needs} if isinstance(needs, str) else set(needs)
+        if missing := sorted(set(jobs) - listed - {name}):
+            problems.append(f"{name}: does not need {', '.join(missing)}, so a failure there does not count (CI-044)")
+    return problems
+
+
 def _triggers(workflow: dict[Any, Any]) -> dict[str, Any]:
     """Return the ``on`` mapping. YAML 1.1 reads the bare key as True."""
     triggers = workflow.get("on", workflow.get(True))
@@ -128,6 +149,7 @@ def main(argv: list[str]) -> int:
         workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
         errors = [
             *skip_needs_errors(workflow.get("jobs", {})),
+            *required_job_errors(workflow.get("jobs", {})),
             *ref_input_errors(workflow),
             *result_name_errors(workflow),
         ]

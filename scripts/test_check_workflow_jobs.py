@@ -44,3 +44,11 @@ def test_other_checkouts_are_ignored() -> None:
     assert cwj.ref_input_errors(workflow("main", "write-all")) == []
     assert cwj.ref_input_errors(workflow(FALLBACK, "read-all", {"run": "true"})) == []
     assert cwj.ref_input_errors({"on": "push", "jobs": {"call": {"uses": "./x.yml"}}}) == []
+
+
+def test_the_required_job_needs_every_other_job() -> None:
+    """A test job that fails skips the build after it, and skipped passes."""
+    jobs: dict[str, Any] = {"test": {}, "build": {"needs": "test"}, "all": {"needs": "build", "uses": "o/r/common-required-jobs.yml@v1"}}
+    assert cwj.required_job_errors(jobs) == ["all: does not need test, so a failure there does not count (CI-044)"]
+    jobs["all"]["needs"] = ["build", "test"]
+    assert cwj.required_job_errors(jobs) == []

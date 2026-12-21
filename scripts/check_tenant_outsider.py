@@ -9,8 +9,9 @@ seed file is JSON:
      "routes": {"POST /tenants/{tenantId}/notes": {"body": {"text": "x"}, "query": {}, "params": {}}}}
 
 The member owns the seeded data. A GET that does not answer the member proves
-nothing about the outsider, so it fails too. The stack has to be on this machine,
-because the outsider also calls DELETE.
+nothing about the outsider, so it fails too. The member calls no other method, so
+a GET below the same identifiers has to prove them for a POST, PUT, or DELETE.
+The stack has to be on this machine, because the outsider also calls DELETE.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from typing import Any
 from urllib.parse import quote, urlencode, urlsplit
 
 import yaml
+from tenant_proof import is_proven, proof_of
 
 METHODS = ("get", "put", "post", "delete", "patch", "head", "options", "trace")
 LOCAL = ("127.0.0.1", "localhost", "::1")
@@ -62,17 +64,29 @@ def documented_routes(spec: Path) -> list[str]:
     """Return ``METHOD /path`` for each operation of the document.
 
     Raises:
-        ValueError: The document has no operation.
+        ValueError: The document has no operation, or a path is in another place.
     """
-    paths = (yaml.safe_load(spec.read_text(encoding="utf-8")) or {}).get("paths") or {}
+    document = yaml.safe_load(spec.read_text(encoding="utf-8")) or {}
+    paths: dict[str, Any] = document.get("paths") or {}
+    reject_references(paths)
     routes = [f"{method.upper()} {path}" for path, item in paths.items() for method in METHODS if method in item]
     if not routes:
         raise ValueError(f"{spec} documents no route")
     return routes
 
 
-def read_open_routes(text: str, routes: list[str]) -> set[str]:
-    """Return the routes that an outsider may read.
+def reject_references(paths: dict[str, Any]) -> None:
+    """Raise when a path item is in another place, because its routes are not known.
+
+    Raises:
+        ValueError: The names of these paths.
+    """
+    if elsewhere := [path for path, item in paths.items() if "$ref" in item]:
+        raise ValueError(f"{', '.join(elsewhere)} is a $ref, so its routes are not known. Bundle the document first")
+
+
+def read_exceptions(text: str, routes: list[str]) -> set[str]:
+    """Return the routes that the caller names with a reason.
 
     Args:
         text: One ``METHOD /path: reason`` per line.
@@ -151,7 +165,38 @@ def seeded_routes(routes: list[str], seeds: Seeds) -> tuple[list[str], list[str]
     return ready, problems
 
 
-def find_problems(base: str, routes: list[str], seeds: Seeds) -> list[str]:
+def member_answers(base: str, routes: list[str], seeds: Seeds) -> dict[str, int]:
+    """Call each GET as the member and return the status by route."""
+    return {route: ask(base, route, seeds, seeds.member) for route in routes if route.startswith("GET ")}
+
+
+def judge_proof(route: str, seeds: Seeds, proven: list[str]) -> str:
+    """Return why a refusal on a route could be a made-up identifier, or an empty text.
+
+    Args:
+        route: A route other than a GET.
+        seeds: Identities and identifiers.
+        proven: Targets that answered the member.
+    """
+    proof = proof_of(target_of(route, seeds), route)
+    if is_proven(proof, proven):
+        return ""
+    return f"{route} has no GET that proves {proof} to the member, so a 404 can be a made-up identifier. Fix the seed, or name the route in unproven_routes"
+
+
+def unproven_writes(routes: list[str], seeds: Seeds, answers: dict[str, int]) -> list[str]:
+    """Return one line for each route whose identifiers no GET proved.
+
+    Args:
+        routes: Routes to prove.
+        seeds: Identities and identifiers.
+        answers: Status of each GET that the member called.
+    """
+    proven = [target_of(route, seeds) for route, status in answers.items() if not judge_member(route, status)]
+    return [judge_proof(route, seeds, proven) for route in routes if route not in answers]
+
+
+def find_problems(base: str, routes: list[str], seeds: Seeds, public: set[str], unproven: set[str]) -> list[str]:
     """Call the routes as the member and then as the outsider.
 
     The member reads first. An outsider that can delete would change the result.
@@ -160,10 +205,15 @@ def find_problems(base: str, routes: list[str], seeds: Seeds) -> list[str]:
         base: Base URL on this machine.
         routes: Routes that belong to a tenant.
         seeds: Identities and identifiers.
+        public: Open routes. A GET there can prove an identifier, and is not judged.
+        unproven: Routes whose identifiers no GET has to prove.
     """
     ready, problems = seeded_routes(routes, seeds)
-    reads = [route for route in ready if route.startswith("GET ")]
-    problems += [judge_member(route, ask(base, route, seeds, seeds.member)) for route in reads]
+    answers = member_answers(base, ready, seeds)
+    problems += [judge_member(route, status) for route, status in answers.items()]
+    helpers, _ = seeded_routes(sorted(route for route in public if "{" in route), seeds)
+    answers |= member_answers(base, helpers, seeds)
+    problems += unproven_writes(sorted(set(ready) - unproven, key=ready.index), seeds, answers)
     problems += [judge_outsider(route, ask(base, route, seeds, seeds.outsider)) for route in ready]
     return [problem for problem in problems if problem]
 
@@ -177,12 +227,13 @@ def check(options: argparse.Namespace) -> list[str]:
     if urlsplit(options.base_url).hostname not in LOCAL:
         raise ValueError(f"{options.base_url} is not on this machine")
     routes = documented_routes(options.spec)
-    open_routes = read_open_routes(options.open_routes, routes)
+    open_routes = read_exceptions(options.open_routes, routes)
+    unproven = read_exceptions(options.unproven_routes, routes)
     tested = [route for route in routes if route not in open_routes]
     if not tested:
         raise ValueError("every route is open, so nothing was tested")
-    print(f"{len(tested)} routes as an outsider, {len(open_routes)} open by request")
-    return find_problems(options.base_url, tested, read_seeds(options.seeds))
+    print(f"{len(tested)} routes as an outsider, {len(open_routes)} open by request, {len(unproven)} without a proof by request")
+    return find_problems(options.base_url, tested, read_seeds(options.seeds), open_routes, unproven)
 
 
 def main(argv: list[str]) -> int:
@@ -192,6 +243,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--seeds", type=Path, required=True)
     parser.add_argument("--open-routes", default="", help="One 'METHOD /path: reason' per line")
+    parser.add_argument("--unproven-routes", default="", help="Routes without a GET that proves their identifiers, in the same form")
     try:
         problems = check(parser.parse_args(argv))
     except (OSError, ValueError, yaml.YAMLError, http.client.HTTPException) as error:

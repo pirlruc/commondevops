@@ -16,6 +16,11 @@ on:
         required: false
         type: string
         default: scripts
+      omit:
+        description: Comma-separated file patterns that coverage does not count. Empty leaves out the tests folder.
+        required: false
+        type: string
+        default: ""
       runner:
         description: unittest or pytest
         required: false
@@ -69,6 +74,10 @@ on:
         description: Folder of the scripts. It is on PYTHONPATH and is what coverage counts.
         type: string
         default: scripts
+      omit:
+        description: Comma-separated file patterns that coverage does not count. Empty leaves out the tests folder.
+        type: string
+        default: ""
       runner:
         description: unittest or pytest
         type: string
@@ -187,6 +196,7 @@ jobs:
           RUNNER: ${{ inputs.runner }}
           SOURCE: ${{ inputs.source }}
           TESTS: ${{ inputs.tests }}
+          OMIT: ${{ inputs.omit }}
         run: |
           set -euo pipefail
           export PYTHONPATH="${SOURCE}${PYTHONPATH:+:${PYTHONPATH}}"
@@ -195,7 +205,7 @@ jobs:
             pytest) command=(pytest "${TESTS}") ;;
             *) echo "::error::runner is unittest or pytest"; exit 1 ;;
           esac
-          coverage run --branch --source="${SOURCE}" --omit="${TESTS%/}/*" -m "${command[@]}" 2>&1 | tee "${RUNNER_TEMP}/tests.log"
+          coverage run --branch --source="${SOURCE}" --omit="${OMIT:-${TESTS%/}/*}" -m "${command[@]}" 2>&1 | tee "${RUNNER_TEMP}/tests.log"
           if grep -qE '^(Ran 0 tests|NO TESTS RAN)' "${RUNNER_TEMP}/tests.log"; then
             echo "::error::no test ran (CI-035)"
             exit 1
