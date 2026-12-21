@@ -18,6 +18,8 @@ from actions_render import condition, render
 from actions_tokens import ExpressionError
 
 CHECKOUT = "actions/checkout@"
+# Actions of this repository. A local run reads them from the tool checkout.
+OWN_ACTIONS = "pirlruc/commondevops/"
 # Actions with no effect on the result of a check, or with a local equivalent.
 IGNORED = ("actions/setup-python@", "actions/setup-node@", "actions/upload-artifact@")
 
@@ -37,7 +39,7 @@ def _is_off(step: Mapping[str, Any], contexts: Mapping[str, Any]) -> bool:
 def _foreign_action(steps: list[dict[str, Any]], contexts: Mapping[str, Any]) -> str:
     """Return the first action that would run and has no local equivalent."""
     actions = (str(step["uses"]) for step in steps if "uses" in step and not _is_off(step, contexts))
-    return next((name.split("@")[0] for name in actions if not name.startswith((CHECKOUT, "./", *IGNORED))), "")
+    return next((name.split("@")[0] for name in actions if not name.startswith((CHECKOUT, OWN_ACTIONS, "./", *IGNORED))), "")
 
 
 def _foreign_image(container: Any, contexts: Mapping[str, Any]) -> str:

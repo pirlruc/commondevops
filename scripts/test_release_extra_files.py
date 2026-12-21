@@ -1,7 +1,7 @@
 """Static files, the SBOM, and a signature without provenance in common-release-sign.
 
-The job can write a release, so every file it adds must come from the tag, and
-the scripts it runs must come from a full commit SHA.
+The job can write a release, so every file it adds must come from the tag. The
+scripts come from the commit of the workflow, and no input can change that.
 """
 
 from __future__ import annotations
@@ -10,10 +10,11 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from release_steps import run, step, workspace
+import yaml
+from release_steps import WORKFLOWS, run, step, workspace
 
 FLOW = "common-release-sign.yml"
-SHA = "a" * 40
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture
@@ -27,6 +28,7 @@ def work(tmp_path: Path) -> Path:
     (tmp_path / "sbom").mkdir()
     for name in ("sbom-cdx.json", "sbom-spdx.json"):
         (tmp_path / "sbom" / name).write_text("{}")
+    (tmp_path / "_commondevops").symlink_to(ROOT)
     return workspace(tmp_path)
 
 
@@ -56,20 +58,22 @@ def test_a_duplicate_name_fails(work: Path) -> None:
     assert add(work, "api/openapi.yaml\napi/openapi.yaml") == 1
 
 
-@pytest.mark.parametrize(
-    ("ref", "attach", "repository", "code"),
-    [
-        (SHA, "false", "o/caller", 0),
-        ("", "false", "o/caller", 1),
-        ("main", "false", "o/caller", 1),
-        (SHA, "true", "o/caller", 1),
-    ],
-)
-def test_the_sbom_needs_a_commit(work: Path, ref: str, attach: str, repository: str, code: int) -> None:
-    """The job can write a release, so a branch is rejected."""
+@pytest.mark.parametrize(("generate", "attach", "code"), [("true", "false", 0), ("false", "true", 0), ("true", "true", 1)])
+def test_only_one_sbom_source(work: Path, generate: str, attach: str, code: int) -> None:
+    """Both write the same names. The old scripts_ref input does not matter."""
     script = step(FLOW, "release", "Check the SBOM inputs")
-    env = {"SCRIPTS_REF": ref or SHA, "EXPLICIT": ref, "ATTACH_SBOM": attach, "GITHUB_REPOSITORY": repository}
-    assert run(work, script, **env)[0] == code
+    assert run(work, script, SCRIPTS_REF="main", GENERATE_SBOM=generate, ATTACH_SBOM=attach)[0] == code
+
+
+@pytest.mark.parametrize("flow", [FLOW, "common-release.yml", "common-release-rehearsal.yml", "common-policy.yml"])
+@pytest.mark.parametrize(("job", "code"), [('{"workflow_sha": "%s"}' % ("a" * 40), 0), ("{}", 1), ('{"workflow_sha": "main"}', 1)])
+def test_the_scripts_come_from_the_commit_of_the_workflow(work: Path, flow: str, job: str, code: int) -> None:
+    """Without a full commit the job stops (CI-034)."""
+    name = next(iter(yaml.safe_load((WORKFLOWS / flow).read_text())["jobs"]))
+    output = work / "output"
+    output.write_text("")
+    result, _ = run(work, step(flow, name, "Read the commit of this workflow"), JOB=job, GITHUB_OUTPUT=str(output))
+    assert (result, output.read_text()) == (code, "" if code else f"sha={'a' * 40}\n")
 
 
 @pytest.mark.parametrize(("attest", "calls"), [("true", 1), ("false", 0)])

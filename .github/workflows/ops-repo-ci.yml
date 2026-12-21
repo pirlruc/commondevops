@@ -267,20 +267,11 @@ jobs:
           persist-credentials: false
           sparse-checkout: scripts/check_ignore_horizon.py
           sparse-checkout-cone-mode: false
-      - id: guardrails
-        working-directory: caller
-        run: echo "sha=$(git rev-parse HEAD:docs/guardrails)" >> "$GITHUB_OUTPUT"
-      - name: Clear the gitlink placeholder
-        run: rm -rf caller/docs/guardrails
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pirlruc/commondevops/.github/actions/checkout-guardrails@bf852baecb93bb55c0f3c3dddf4125f2a8700333 # the commit that added it
         with:
-          repository: pirlruc/guardrails
-          ref: ${{ steps.guardrails.outputs.sha }}
           token: ${{ secrets.guardrails_token }}
-          path: caller/docs/guardrails
-          persist-credentials: false
-          sparse-checkout: docker/profile.thresholds.yml
-          sparse-checkout-cone-mode: false
+          root: caller
+          sparse_checkout: docker/profile.thresholds.yml
       - name: Check scanner ignore dates
         run: python3 tool/scripts/check_ignore_horizon.py caller
 

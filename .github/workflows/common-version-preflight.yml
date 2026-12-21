@@ -1,0 +1,91 @@
+name: Common Version Preflight (reusable)
+
+# Call it on pull requests, where the version sources have to agree, and as the
+# first job of a release, where they have to match the tag (REL-VER-003). On a
+# tag it also fails when the release exists already (REL-PUB-001).
+# Callers grant contents: read.
+
+on:
+  workflow_call:
+    inputs:
+      sources:
+        description: >-
+          One version source per line. file#key.path reads JSON or TOML.
+          file|pattern reads the one group of the first match in any text file.
+        required: true
+        type: string
+      tag:
+        description: Release tag. Empty uses the tag of the event, and compares only the sources when there is none.
+        required: false
+        type: string
+        default: ""
+      allow_existing_release:
+        description: Accept a release that exists for the tag. An event of type release always accepts it.
+        required: false
+        type: boolean
+        default: false
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+concurrency:
+  group: call-version-preflight-${{ github.workflow }}-${{ github.ref }}-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.tag || github.sha }}
+
+      # github.workflow_sha is the caller. The job context has the commit of this file.
+      - name: Read the commit of this workflow (CI-034)
+        id: self
+        env:
+          JOB: ${{ toJSON(job) }}
+        run: |
+          set -euo pipefail
+          sha="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${sha}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not name the commit of this workflow"
+            exit 1
+          fi
+          echo "sha=${sha}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout the scripts of this workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ steps.self.outputs.sha }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/version_preflight.py
+          sparse-checkout-cone-mode: false
+
+      - name: Compare the version sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCES: ${{ inputs.sources }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
+          CHECK_RELEASE: ${{ !inputs.allow_existing_release && github.event_name != 'release' }}
+        run: |
+          set -euo pipefail
+          args=(--sources "${SOURCES}" --tag "${TAG}")
+          if [[ "${CHECK_RELEASE}" == "true" ]]; then
+            args+=(--repository "${GITHUB_REPOSITORY}")
+          fi
+          python3 _commondevops/scripts/version_preflight.py "${args[@]}"

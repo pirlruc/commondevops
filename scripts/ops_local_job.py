@@ -18,7 +18,7 @@ from actions_expr import text_of
 from actions_render import condition, render, render_all
 from ops_local_action import load_action, outputs_of
 from ops_local_checkout import Places, checkout
-from ops_local_rules import CHECKOUT, IGNORED, check_upload, parse_file
+from ops_local_rules import CHECKOUT, IGNORED, OWN_ACTIONS, check_upload, parse_file
 
 _SYSTEM = ("apt-get ", "sudo ", "docker login")
 _SHELLS = {"sh": ["sh", "-e"], "bash": ["bash", "--noprofile", "--norc", "-eo", "pipefail"]}
@@ -149,7 +149,7 @@ class JobRun:
         code = 0
         if "run" in step:
             code, record["outputs"] = self.script(step)
-        elif str(step["uses"]).startswith("./"):
+        elif str(step["uses"]).startswith(("./", OWN_ACTIONS)):
             code, record["outputs"] = self.composite(step)
         elif str(step["uses"]).startswith(CHECKOUT):
             checkout(step, self.places, self.workspace, self.contexts)
@@ -164,12 +164,12 @@ class JobRun:
         """Run the steps of an action in the workspace.
 
         Args:
-            step: The step with ``uses: ./path``.
+            step: The step with ``uses``.
 
         Returns:
             1 when a step of the action failed, and the outputs of the action.
         """
-        action = load_action(step, self.workspace, self.contexts)
+        action = load_action(step, self.workspace, self.places.tools, self.contexts)
         outer = self.contexts, self.steps, self.result.failed
         self.steps, self.result.failed = {}, False
         github = {**self.contexts["github"], "action_path": action.path}

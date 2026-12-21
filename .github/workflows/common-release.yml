@@ -143,6 +143,33 @@ jobs:
           fi
           echo "Tag ${TAG} OK → $(git rev-list -n1 "${TAG}")"
 
+      # github.workflow_sha is the caller. The job context has the commit of this file.
+      - name: Read the commit of this workflow (CI-034)
+        id: self
+        if: inputs.release_artifact != ''
+        env:
+          JOB: ${{ toJSON(job) }}
+        run: |
+          set -euo pipefail
+          sha="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${sha}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not name the commit of this workflow"
+            exit 1
+          fi
+          echo "sha=${sha}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout the scripts of this workflow
+        if: inputs.release_artifact != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ steps.self.outputs.sha }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/release_files.py
+          sparse-checkout-cone-mode: false
+
       - name: Download SBOM artifact
         if: inputs.attach_sbom
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -161,55 +188,7 @@ jobs:
         if: inputs.release_artifact != ''
         env:
           RELEASE_FILES: ${{ inputs.release_files }}
-        run: |
-          set -euo pipefail
-          mkdir -p release-out
-          declare -A wanted=()
-          if [[ -n "${RELEASE_FILES}" ]]; then
-            while IFS= read -r name || [[ -n "${name}" ]]; do
-              name="${name#"${name%%[![:space:]]*}"}"
-              name="${name%"${name##*[![:space:]]}"}"
-              [[ -z "${name}" || "${name}" == \#* ]] && continue
-              wanted["${name}"]=0
-            done <<< "${RELEASE_FILES}"
-          fi
-          while IFS= read -r -d '' src; do
-            rel="${src#release-attach/}"
-            base="$(basename "${src}")"
-            [[ "${base}" == *.sha256 ]] && continue
-            take=0
-            if [[ -z "${RELEASE_FILES}" ]]; then
-              take=1
-            elif [[ -v wanted["${rel}"] || -v wanted["${base}"] ]]; then
-              take=1
-              wanted["${rel}"]=1
-              wanted["${base}"]=1
-            fi
-            [[ "${take}" -eq 0 ]] && continue
-            if [[ -e "release-out/${base}" ]]; then
-              echo "::error::duplicate file name ${base} in the release artifact"
-              exit 1
-            fi
-            cp "${src}" "release-out/${base}"
-          done < <(find release-attach -type f -print0)
-          if [[ -n "${RELEASE_FILES}" ]]; then
-            for name in "${!wanted[@]}"; do
-              if [[ "${wanted[${name}]}" -eq 0 ]]; then
-                echo "::error::${name} is not in the release artifact"
-                exit 1
-              fi
-            done
-          fi
-          shopt -s nullglob
-          found=(release-out/*)
-          if ((${#found[@]} == 0)); then
-            echo "::error::release artifact produced no files"
-            exit 1
-          fi
-          for file in "${found[@]}"; do
-            base="$(basename "${file}")"
-            ( cd release-out && sha256sum "${base}" > "${base}.sha256" )
-          done
+        run: python3 _commondevops/scripts/release_files.py artifact --names "${RELEASE_FILES}"
 
       - name: Refuse inline signing
         if: inputs.sign

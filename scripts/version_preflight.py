@@ -24,9 +24,9 @@ def _by_key(path: Path, key: str) -> str:
     value = tomllib.loads(text) if path.suffix == ".toml" else json.loads(text)
     for part in key.split("."):
         value = value.get(part) if isinstance(value, dict) else None
-    if not isinstance(value, str):
-        raise ValueError(f"{path} has no text at {key}")
-    return value
+    if isinstance(value, str):
+        return value
+    raise ValueError(f"{path} has no text at {key}")
 
 
 def _by_pattern(path: Path, pattern: str) -> str:

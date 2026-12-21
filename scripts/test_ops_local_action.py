@@ -73,3 +73,13 @@ def test_only_a_foreign_action_that_would_run_excludes_the_job(tmp_path: Path) -
     assert unsupported({**spec, "steps": [late]}, contexts) == "uses org/x"
     result = execute(tmp_path, {"name": "Foreign", "uses": "org/x@v1"})
     assert "Foreign has no local equivalent" in result.log
+
+
+def test_an_action_of_this_repository_comes_from_the_tool_checkout(tmp_path: Path) -> None:
+    """The job has no copy of it in the workspace."""
+    folder = tmp_path / "tools" / ".github/actions/x"
+    folder.mkdir(parents=True)
+    (folder / "action.yml").write_text(ACTION)
+    result = execute(tmp_path, {"uses": f"pirlruc/commondevops/.github/actions/x@{'a' * 40}", "with": {"word": "yes"}})
+    assert not result.failed
+    assert "\nx\n" in result.log

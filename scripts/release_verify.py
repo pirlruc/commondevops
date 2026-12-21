@@ -36,7 +36,8 @@ def cosign(folder: Path, *args: str) -> tuple[bool, str]:
     """Run the pinned cosign image with a folder and the registry login of this user."""
     login = Path(os.environ.get("DOCKER_CONFIG", Path.home() / ".docker")) / "config.json"
     mounts = ["-v", f"{folder.resolve()}:/work:ro"]
-    if login.is_file():
+    # A credential helper of the host does not exist in the image.
+    if login.is_file() and not json.loads(login.read_text(encoding="utf-8")).get("credsStore"):
         mounts += ["-v", f"{login}:/docker/config.json:ro", "-e", "DOCKER_CONFIG=/docker"]
     user = f"{os.getuid()}:{os.getgid()}"
     base = ["docker", "run", "--rm", "--user", user, "--tmpfs", "/tmp:mode=1777", "-e", "HOME=/tmp", "-w", "/work"]

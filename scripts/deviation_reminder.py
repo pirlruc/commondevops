@@ -139,7 +139,7 @@ def main(argv: list[str], today: dt.date | None = None) -> int:
     options = parser.parse_args(argv)
     try:
         wanted = due(options.root, options.days, today or dt.datetime.now(dt.UTC).date())
-    except (OSError, KeyError, TypeError, ValueError) as error:
+    except (OSError, AttributeError, KeyError, TypeError, ValueError) as error:
         print(f"::error::docs/guardrail-deviations.yml: {error}")
         return 1
     sync(options.repository, wanted, options.dry_run)
