@@ -34,8 +34,10 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          mapfile -t rows < <(gh api --paginate "/repos/${REPO}/actions/artifacts?per_page=100" \
-            --jq '.artifacts[] | select(.expired|not) | select(.name|startswith("container-image") or contains(".dockerbuild")) | [.id,.name] | @tsv')
+          # A process substitution hides a failed call (CI-035).
+          found="$(gh api --paginate "/repos/${REPO}/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.expired|not) | select(.name|startswith("container-image") or contains(".dockerbuild")) | [.id,.name] | @tsv')"
+          mapfile -t rows <<< "${found}"
           deleted=0
           for row in "${rows[@]}"; do
             [[ -z "${row}" ]] && continue
@@ -53,8 +55,10 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          mapfile -t rows < <(gh api --paginate "/repos/${REPO}/actions/caches?per_page=100" \
-            --jq '.actions_caches[] | select(.ref | startswith("refs/pull/") or startswith("refs/tags/") or contains("/refs/tags/")) | [.id, .ref, .key] | @tsv')
+          # A process substitution hides a failed call (CI-035).
+          found="$(gh api --paginate "/repos/${REPO}/actions/caches?per_page=100" \
+            --jq '.actions_caches[] | select(.ref | startswith("refs/pull/") or startswith("refs/tags/") or contains("/refs/tags/")) | [.id, .ref, .key] | @tsv')"
+          mapfile -t rows <<< "${found}"
           deleted=0
           for row in "${rows[@]}"; do
             [[ -z "${row}" ]] && continue

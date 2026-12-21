@@ -102,7 +102,7 @@ def test_grype_review_and_tree(tmp_path: Path) -> None:
     )
     past = "# Review: 2026-01-01\nignore:\n"
     assert any(
-        "past" in item for item in horizon.check_grype(Path("g"), past, TODAY, LIMIT)
+        "expired" in item for item in horizon.check_grype(Path("g"), past, TODAY, LIMIT)
     )
     ok = tmp_path / ".grype.yaml"
     ok.write_text("# Review: 2027-01-04\nignore:\n", encoding="utf-8")
@@ -168,3 +168,21 @@ def test_main_reports_the_repository_and_a_bad_tree(
         "# Review: 2020-01-01\nignore:\n", encoding="utf-8"
     )
     assert horizon.main(["check", str(tmp_path)]) == 1
+
+
+def test_an_empty_grype_list_needs_no_date() -> None:
+    """Nothing is ignored."""
+    assert horizon.check_grype(Path("g"), "ignore: []\n", TODAY, LIMIT) == []
+    assert horizon.check_grype(Path("g"), "ignore: [{vulnerability: X}]\n", TODAY, LIMIT)
+
+
+def test_only_the_two_submodules_are_skipped(tmp_path: Path) -> None:
+    """A repository or a folder named like a submodule was skipped as a whole."""
+    root = tmp_path / "guardrails"
+    for folder in ("docker/scaffold", "docs/guardrails/x", ".github/scaffold/x"):
+        path = root / folder / ".trivyignore"
+        path.parent.mkdir(parents=True)
+        path.write_text("CVE-1\n")
+    assert {line.split(":")[0] for line in horizon.check_tree(root, TODAY, LIMIT)} == {
+        str(root / "docker/scaffold/.trivyignore")
+    }

@@ -265,7 +265,9 @@ jobs:
           ref: ${{ inputs.scripts_ref || github.sha }}
           path: tool
           persist-credentials: false
-          sparse-checkout: scripts/check_ignore_horizon.py
+          sparse-checkout: |
+            scripts/check_ignore_horizon.py
+            scripts/ignore_entries.py
           sparse-checkout-cone-mode: false
       - uses: pirlruc/commondevops/.github/actions/checkout-guardrails@bf852baecb93bb55c0f3c3dddf4125f2a8700333 # the commit that added it
         with:

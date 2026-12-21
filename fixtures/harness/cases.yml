@@ -277,8 +277,9 @@ cases:
     fail: {pin_script: ops/missing.sh}
     why: The caller owns the pin script.
   common-suppression-diff:
+    pass: {base_ref: HEAD~1, pinned_script: true}
+    # The caller has no checker of its own.
     fail: {base_ref: HEAD~1}
-    why: The caller owns the suppression checker, and the harness has no scripts folder.
   common-threshold-drift:
     fail: {vendored_dir: config/drift}
     why: The harness has no guardrails submodule to agree with.

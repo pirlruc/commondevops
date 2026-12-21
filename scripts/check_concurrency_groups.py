@@ -65,7 +65,19 @@ def missing_terms(text: str, side: str) -> list[str]:
     targets = TARGET_RE.findall(declared.group(1)) if declared else []
     if targets and "inputs." not in side:
         missing.append(f"an inputs term for the target ({', '.join(targets)})")
-    return missing
+    return missing + (missing_lists(declared.group(1), side) if declared else [])
+
+
+def missing_lists(inputs: str, side: str) -> list[str]:
+    """Return each list input that replaces an input of the group and is not in it.
+
+    ``dockerfiles`` replaces ``dockerfile``, which then has its default in every call.
+    """
+    named = set(re.findall(r"inputs\.(\w+)", side))
+    if "concurrency_suffix" in named:
+        return []
+    lists = re.findall(r"(?m)^      (\w+)s:", inputs)
+    return [f"inputs.{name}s" for name in lists if name in named and f"{name}s" not in named]
 
 
 def dispatch_problems(text: str, group: str, name: str) -> list[str]:

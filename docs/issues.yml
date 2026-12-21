@@ -5074,3 +5074,91 @@ milestones:
           - scripts/check_concurrency_groups.py
         verification:
         - python -m pytest scripts/test_check_concurrency_targets.py
+    - id: CMN-GATEINT-001
+      status: open
+      title: Fail or warn when a gate did not check its input
+      decision: >-
+        In the context of gates that other repositories trust, facing input
+        that some of them skip in silence, we decided to fail on input that a
+        gate cannot read and to offer the checker from the pin, to achieve a
+        pass that means the check ran, accepting that a caller can see new
+        findings.
+      overview:
+        problem: >-
+          The ignore horizon skipped an entry that does not start with id. The
+          concurrency check accepted a group without the list that replaces
+          its target. The artifact sweep passed without a list. A failed
+          upload to code scanning was silent. A pull request could change the
+          suppression checker that judges it.
+        goal: >-
+          Each of these gates checks its whole input, or says that it did not.
+      acceptance_criteria:
+      - Every YAML form of a Trivy ignore entry is checked or fails
+      - A failed API call fails the artifact sweep
+      - The self-CI runs the suppression checker of the base commit
+      - Ruff checks every script
+      guardrail_refs:
+      - CI-035
+      - CI-058
+      - CI-067
+      - DOCKER-SEC-001
+      tasks:
+      - id: CMN-GATEINT-001-T1
+        status: open
+        title: Read every ignore entry and name a missing list in a group
+        instructions:
+          files:
+          - scripts/check_ignore_horizon.py
+          - scripts/check_concurrency_groups.py
+        verification:
+        - python -m pytest scripts/test_check_ignore_horizon.py scripts/test_check_concurrency_targets.py
+      - id: CMN-GATEINT-001-T2
+        status: open
+        title: Run the pinned suppression checker and report what did not run
+        instructions:
+          files:
+          - .github/workflows/common-suppression-diff.yml
+          - .github/workflows/artifact-sweep.yml
+          - .github/workflows/common-supply-chain.yml
+          - .github/workflows/common-scorecard.yml
+          - .github/workflows/common-scaffold-verify.yml
+          - .github/workflows/devops-ci.yml
+          - scripts/test_gate_integrity.py
+          - scripts/test_pinned_checker.py
+          - scripts/test_self_ci.py
+        verification:
+        - python -m pytest scripts/test_gate_integrity.py
+    - id: CMN-PUBSAFE-001
+      status: open
+      title: Sign scheduled rebuilds and publish every image change
+      decision: >-
+        In the context of three images that a schedule rebuilds each month,
+        facing rebuilds without a signature and a release scope that starts at
+        the previous tag, we decided to use the image pipeline of
+        containerdevops 6.24.0 with its release_paths, to achieve signed and
+        current images from one copy of the logic, accepting a new pin.
+      overview:
+        problem: >-
+          The pinned pipeline read the visibility from the event, which a
+          schedule does not have. Three copies of the scope script compared a
+          release with the previous tag, also when that tag had no image. A
+          new run could cancel one that was publishing.
+        goal: >-
+          Every published tag has a signature, and no image change is left out.
+      acceptance_criteria:
+      - The image callers pin containerdevops 6.24.0 and pass release_paths
+      - Only a pull request run is cancelled by a newer one
+      guardrail_refs:
+      - SC-SIGN-001
+      - CI-058
+      tasks:
+      - id: CMN-PUBSAFE-001-T1
+        status: open
+        title: Pin containerdevops 6.24.0 and remove the scope scripts
+        instructions:
+          files:
+          - .github/workflows/ci-lint-image.yml
+          - .github/workflows/ci-supply-chain-image.yml
+          - .github/workflows/ci-iac-image.yml
+        verification:
+        - A workflow-only release does not republish the images
