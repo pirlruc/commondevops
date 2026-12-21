@@ -67,7 +67,7 @@ public, so `checkout_token` is optional.
 | CMN-RESCANREF-001 | Done (`6.27.0`) |
 | CMN-TENANT-002, CMN-PYTEST-002, CMN-RESCANREF-002, CMN-RELCHECK-002, CMN-HARNESS-002, CMN-TOOLPIN-002 | Done (`6.28.0`) |
 | CMN-REQUIRED-001 | Done (`6.28.0`). The default-branch ruleset requires `required / aggregate` since 2026-12-21 |
-| CMN-CONCNAME-001 | Done on `main`. Ships in v6.29.0 |
+| CMN-CONCNAME-001, CMN-GATEINT-001, CMN-PUBSAFE-001 | Done (`6.29.0`) |
 | CMN-JOBSHA-001 | Open. CI-034 deviation until 2027-03-31, waits for guardrails GR-JOBSHA-001 |
 | CMN-IMGVERIFY-001 | Done in containerdevops 6.22.0 as `verify_prefixes` of `container-compose-rescan.yml` |
 
