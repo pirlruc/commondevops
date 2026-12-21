@@ -25,6 +25,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ROOT / "fixtures" / "harness" / "cases.yml"
 WORKFLOWS = ROOT / ".github" / "workflows"
+IAC_PAGE = ROOT / "docs" / "docker-hub-ci-iac.md"
 pause = time.sleep
 IDENTITY = ("-c", "user.name=harness", "-c", "user.email=harness@localhost", "-c", "commit.gpgsign=false")
 VERDICT = """python3 - <<'PY'
@@ -49,16 +50,15 @@ def _interface(name: str) -> tuple[set[str], dict[str, str]]:
 
 
 def iac_image() -> str:
-    """Return the ci-iac image that this repository pins, on Docker Hub.
+    """Return the newest ci-iac image, from the pull command of its Docker Hub page.
 
     The GHCR package is private, so the second repository gets "manifest unknown"
     there. Docker Hub has the same digest and needs no login.
     """
-    text = (WORKFLOWS / "devops-security.yml").read_text(encoding="utf-8")
-    found = re.search(r"ghcr\.io/pirlruc/ci-iac:[\w.-]+@sha256:[0-9a-f]{64}", text)
+    found = re.search(r"docker pull (pirlruc/ci-iac@sha256:[0-9a-f]{64})", IAC_PAGE.read_text(encoding="utf-8"))
     if not found:
-        raise ValueError("devops-security.yml has no ci-iac pin")
-    return found.group(0).replace("ghcr.io/", "docker.io/", 1)
+        raise ValueError(f"{IAC_PAGE.name} has no ci-iac digest")
+    return f"docker.io/{found.group(1)}"
 
 
 def call(name: str, values: dict[str, Any], sha: str) -> dict[str, Any]:

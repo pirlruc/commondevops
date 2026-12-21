@@ -122,8 +122,9 @@ def test_the_mode_selects_the_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
 
 
 def test_a_missing_image_pin_is_an_error(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """The OpenTofu case needs the image that this repository pins."""
-    (tmp_path / "devops-security.yml").write_text("on: push\n")
-    monkeypatch.setattr(ch, "WORKFLOWS", tmp_path)
-    with pytest.raises(ValueError, match="no ci-iac pin"):
+    """The OpenTofu case needs the image that this repository publishes."""
+    page = tmp_path / "page.md"
+    page.write_text("docker pull pirlruc/ci-iac:latest\n")
+    monkeypatch.setattr(ch, "IAC_PAGE", page)
+    with pytest.raises(ValueError, match="no ci-iac digest"):
         ch.iac_image()

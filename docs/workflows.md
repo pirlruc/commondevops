@@ -361,8 +361,8 @@ Weekly secrets/SAST, supply-chain, Scorecard, token audit, and registry rescans
 of the published linux/amd64 images through
 [`devops-security-orchestrator.yml`](#devops-security-orchestratoryml) and
 containerdevops `container-published-rescan.yml` at 6.21.0
-(`c6cb0fd838b2fcc604fc8b7bca513c2a423e4d0d`). The rescan targets move
-with each image release, and their SARIF categories match the `image_name`-derived
+(`c6cb0fd838b2fcc604fc8b7bca513c2a423e4d0d`). The rescan reads the
+digests of the newest release that published each image (CI-029). The SARIF categories match the `image_name`-derived
 categories uploaded by `container-image-pipeline.yml` at that same commit.
 
 ---
