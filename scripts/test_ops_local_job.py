@@ -63,3 +63,13 @@ def test_shell_and_folder_follow_the_job(tmp_path: Path) -> None:
     defaults = {"run": {"working-directory": "sub", "shell": "bash"}}
     log = execute(tmp_path, {"run": "mkdir sub", "working-directory": "."}, show, defaults=defaults, container={"image": "x"}).log
     assert "bash:yes\nsub" in log
+
+
+def test_an_artifact_name_that_github_rejects_fails(tmp_path: Path) -> None:
+    """The upload does not run here, so only the name shows the fault."""
+    upload = {"uses": "actions/upload-artifact@v7", "with": {"name": "results-${{ inputs.word }}"}}
+    assert not execute(tmp_path / "a", upload).failed
+    upload["with"] = {"name": "results-docker/Dockerfile"}
+    result = execute(tmp_path / "b", upload)
+    assert result.failed
+    assert "the artifact name is not valid" in result.log

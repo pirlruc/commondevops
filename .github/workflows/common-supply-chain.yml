@@ -158,6 +158,8 @@ jobs:
       # Ubuntu 24.04 pip is externally managed. --user installs need this
       # on a public image; the private image ignores it.
       PIP_BREAK_SYSTEM_PACKAGES: "1"
+    outputs:
+      artifact: ${{ steps.names.outputs.artifact }}
     steps:
       - name: Install Python and curl on a public image
         if: inputs.install_runner_packages
@@ -311,11 +313,23 @@ jobs:
           if [[ "${SPDX}" != "skipped" && -n "${SPDX}" ]]; then args+=(spdx_deny="${SPDX}"); fi
           bash _commondevops/scripts/gate-aggregate.sh "${args[@]}"
 
+      # An artifact name cannot hold a slash, and a caller can pass a path (CI-058).
+      - name: Name the results
+        id: names
+        if: always()
+        working-directory: ${{ github.workspace }}
+        env:
+          SUFFIX: ${{ inputs.concurrency_suffix }}
+        run: |
+          set -euo pipefail
+          suffix="$(printf '%s' "${SUFFIX}" | tr -c 'A-Za-z0-9._-' '-')"
+          echo "artifact=common-supply-chain-results${suffix:+-${suffix}}" >> "${GITHUB_OUTPUT}"
+
       - name: Upload scan results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: common-supply-chain-results${{ inputs.concurrency_suffix && format('-{0}', inputs.concurrency_suffix) || '' }}
+          name: ${{ steps.names.outputs.artifact }}
           path: ${{ inputs.working_directory }}/scan-results/
           if-no-files-found: ignore
           retention-days: ${{ inputs.results_retention_days }}
@@ -336,7 +350,7 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: common-supply-chain-results${{ inputs.concurrency_suffix && format('-{0}', inputs.concurrency_suffix) || '' }}
+          name: ${{ needs.supply-chain.outputs.artifact }}
           path: scan-results
       - name: Upload Trivy SARIF
         if: hashFiles('scan-results/trivy.sarif') != ''

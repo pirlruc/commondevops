@@ -108,10 +108,10 @@ cases:
     pass: {blocking: true, shell_scripts: ops/good.sh, run_link_lint: true, pinned_link_lint: true, run_hygiene: true}
     fail: {blocking: true, shell_scripts: ops/bad.sh}
   common-secrets-sast:
-    pass: {blocking: true, working_directory: sast/good, semgrep_config: rule.yml, concurrency_suffix: pass}
+    pass: {blocking: true, working_directory: sast/good, semgrep_config: rule.yml, concurrency_suffix: ./sast/good}
     fail: {blocking: true, working_directory: sast/bad, semgrep_config: rule.yml, concurrency_suffix: fail}
   common-supply-chain:
-    pass: {blocking: true, working_directory: chain/good, upload_sarif: false, concurrency_suffix: pass}
+    pass: {blocking: true, working_directory: chain/good, upload_sarif: false, concurrency_suffix: ./chain/good}
     fail: {blocking: true, working_directory: chain/bad, upload_sarif: false, concurrency_suffix: fail}
   common-buf:
     pass: {working_directory: proto/good}

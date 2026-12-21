@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.24.1] - 2026-12-21
+
+Workflow release: no image is republished. Skip 6.24.0 when you pass a path as `concurrency_suffix`.
+
+### Fixed
+
+- `common-secrets-sast`, `common-supply-chain`, and `common-scorecard` replace each character of `concurrency_suffix` that an artifact name cannot hold with `-`. With a path as the suffix, such as `docker/Dockerfile`, the upload in 6.24.0 failed the job (CI-058).
+- `check_workflow_jobs` rejects an artifact name with the raw suffix, and the local runner rejects a name that GitHub does not accept.
+
 ## [6.24.0] - 2026-12-21
 
 Workflow release: no image is republished. Read **Stricter gates** first. A caller that passed without a check can now fail.

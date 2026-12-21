@@ -18,7 +18,7 @@ from actions_expr import text_of
 from actions_render import condition, render, render_all
 from ops_local_action import load_action, outputs_of
 from ops_local_checkout import Places, checkout
-from ops_local_rules import CHECKOUT, IGNORED, parse_file
+from ops_local_rules import CHECKOUT, IGNORED, check_upload, parse_file
 
 _SYSTEM = ("apt-get ", "sudo ", "docker login")
 _SHELLS = {"sh": ["sh", "-e"], "bash": ["bash", "--noprofile", "--norc", "-eo", "pipefail"]}
@@ -128,7 +128,10 @@ class JobRun:
         gated = step.get("if")
         if self.result.failed and "always()" not in str(gated):
             return False
-        if str(step.get("uses", "")).startswith(IGNORED) or not condition(gated, self.contexts):
+        if not condition(gated, self.contexts):
+            return False
+        if str(step.get("uses", "")).startswith(IGNORED):
+            check_upload(step, self.contexts)
             return False
         if any(word in str(step.get("run", "")) for word in _SYSTEM):
             self.result.skipped.append(f"{label} (changes the system)")

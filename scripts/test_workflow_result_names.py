@@ -41,9 +41,19 @@ def test_a_fixed_name_is_reported(uses: str, values: dict[str, str] | None, foun
 
 def test_other_names_pass() -> None:
     """An input, a matrix value, another action, and a workflow without the input."""
-    assert wrn.result_name_errors(workflow(UPLOAD, {"name": "r${{ inputs.concurrency_suffix }}"})) == []
+    assert wrn.result_name_errors(workflow(UPLOAD, {"name": "${{ inputs.results_artifact }}"})) == []
     assert wrn.result_name_errors(workflow(SARIF, {"category": "${{ matrix.c }}"})) == []
     assert wrn.result_name_errors(workflow("actions/checkout@v7", {"name": "x"})) == []
     assert wrn.result_name_errors(workflow(UPLOAD, {"name": "x"}, suffix=False)) == []
     assert wrn.result_name_errors({"on": "push"}) == []
     assert wrn.result_name_errors({"on": {"push": None}}) == []
+
+
+def test_a_step_has_to_clean_the_suffix() -> None:
+    """A caller passes a path, and the upload then fails on the slash."""
+    raw = workflow(UPLOAD, {"name": "r-${{ inputs.concurrency_suffix }}"})
+    assert "has the raw concurrency_suffix" in wrn.result_name_errors(raw)[0]
+    clean = workflow(UPLOAD, {"name": "${{ steps.names.outputs.artifact }}"})
+    assert "does not carry concurrency_suffix" in wrn.result_name_errors(clean)[0]
+    clean["jobs"]["scan"]["steps"].insert(0, {"id": "names", "env": {"SUFFIX": "${{ inputs.concurrency_suffix }}"}})
+    assert wrn.result_name_errors(clean) == []
