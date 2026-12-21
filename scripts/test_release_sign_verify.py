@@ -19,7 +19,7 @@ def work(tmp_path: Path) -> Path:
 def test_sign_verifies_before_it_publishes(work: Path, broken: str, expected: int) -> None:
     """A bad signature or provenance stops the job (SC-SIGN-004)."""
     script = step("common-release-sign.yml", "release", "Verify signatures")
-    values = {"SUBJECTS": "release-out/app.tgz\n", "PROVENANCE": "p.jsonl", "GITHUB_REPOSITORY": "o/r"}
+    values = {"SUBJECTS": "release-out/app.tgz\n", "PROVENANCE": "p.jsonl", "GITHUB_REPOSITORY": "o/r", "ATTEST": "true"}
     code, log = run(work, script, FAIL=broken, **values)
     assert code == expected
     assert "--certificate-github-workflow-repository o/r release-out/app.tgz" in log

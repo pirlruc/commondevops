@@ -53,6 +53,7 @@ def test_update_existing_uploads_without_replacing(work: Path, workflow: str) ->
 @pytest.mark.parametrize("workflow", RELEASES)
 def test_nothing_to_add_fails(work: Path, workflow: str) -> None:
     """An existing release and no file is an error. A new release needs no file."""
+    (work / "release-out" / "app.tgz").unlink()
     code, _ = publish(work, workflow, UPDATE_EXISTING="true", RELEASE_ARTIFACT="")
     assert code == 1
     assert publish(work, workflow, RELEASE_ARTIFACT="")[0] == 0
