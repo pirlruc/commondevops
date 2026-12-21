@@ -1,7 +1,7 @@
 ---
 # Thin caller — publishes ghcr.io/pirlruc/ci-supply-chain (+ Docker Hub when secrets set).
 # Alpine owns unsuffixed tags. The job graph is container-image-pipeline.
-# containerdevops pin is 6.21.0 (derives artifact and SARIF names from image_name).
+# containerdevops pin is 6.22.0 (derives artifact and SARIF names from image_name).
 name: CI Supply Chain Image
 
 on:
@@ -84,7 +84,7 @@ jobs:
       security-events: write
       id-token: write
       attestations: write
-    uses: pirlruc/containerdevops/.github/workflows/container-image-pipeline.yml@c6cb0fd838b2fcc604fc8b7bca513c2a423e4d0d # 6.21.0
+    uses: pirlruc/containerdevops/.github/workflows/container-image-pipeline.yml@843e96a987bbc8f1ae583b1c97c5193219d4bd3b # 6.22.0
     with:
       image_name: ci-supply-chain
       context: docker/ci-supply-chain
@@ -108,7 +108,7 @@ jobs:
       vendor_vex: true
       dhi_login: true
       tag_latest: ${{ github.event_name != 'release' || github.event.release.prerelease == false }}
-      scripts_ref: c6cb0fd838b2fcc604fc8b7bca513c2a423e4d0d # 6.21.0
+      scripts_ref: 843e96a987bbc8f1ae583b1c97c5193219d4bd3b # 6.22.0
       blocking: ${{ github.event_name == 'workflow_dispatch' && inputs.blocking || github.event_name != 'workflow_dispatch' }}
       publish: ${{ github.event_name == 'release' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
     secrets:
