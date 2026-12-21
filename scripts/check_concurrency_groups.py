@@ -8,6 +8,9 @@ that a caller can use for several targets also names an input in that format.
 A called workflow sees the event of its caller. A dispatch branch therefore
 compares github.workflow with the workflow's own name. Without that, parallel
 calls from a dispatched caller share one group and cancel each other.
+
+github.workflow is the caller. Two reusable workflows whose groups start with the
+same text therefore cancel each other in one caller, so each has its own text.
 """
 
 from __future__ import annotations
@@ -16,8 +19,8 @@ import re
 import sys
 from pathlib import Path
 
-FORMAT_RE = re.compile(r"format\('([^']*)'(?P<args>[^)]*)\)")
-GROUP_RE = re.compile(r"(?m)^concurrency:\n(?:  .*\n)+")
+from concurrency_texts import FORMAT_RE, GROUP_RE, shared_groups
+
 NAME_RE = re.compile(r"(?m)^name:\s*(.+?)\s*$")
 DISPATCH = "github.event_name == 'workflow_dispatch'"
 CALL_INPUTS_RE = re.compile(r"(?m)^  workflow_call:\n((?:    .*\n|\n)+)")
@@ -79,8 +82,10 @@ def main(argv: list[str]) -> int:
     root = Path(argv[1] if len(argv) > 1 else ".github/workflows")
     paths = sorted([*root.glob("*.yml"), *root.glob("*.yaml")])
     found: list[str] = [] if paths else [f"{root}: no workflow file, so nothing was checked (CI-035)"]
-    for path in paths:
-        found.extend(problems(path.read_text(encoding="utf-8"), path.name))
+    texts = {path.name: path.read_text(encoding="utf-8") for path in paths}
+    for name, text in texts.items():
+        found.extend(problems(text, name))
+    found.extend(shared_groups(texts))
     if found:
         print("\n".join(found), file=sys.stderr)
         return 1

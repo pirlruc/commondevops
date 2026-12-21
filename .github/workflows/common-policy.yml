@@ -127,6 +127,7 @@ jobs:
             scripts/cron_schedule.py
             scripts/gate-aggregate.sh
             scripts/scaffold-requirements.txt
+            scripts/concurrency_texts.py
             scripts/workflow_result_names.py
             scripts/workflow_skip_needs.py
           sparse-checkout-cone-mode: false
