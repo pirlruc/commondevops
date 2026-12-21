@@ -203,7 +203,7 @@ jobs:
 
       - name: Coverage
         id: coverage
-        if: inputs.min_coverage > 0 && steps.tests.outcome == 'success'
+        if: inputs.min_coverage != 0 && steps.tests.outcome == 'success'
         continue-on-error: true
         env:
           MIN_COVERAGE: ${{ inputs.min_coverage }}

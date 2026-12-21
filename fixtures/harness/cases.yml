@@ -200,6 +200,8 @@ cases:
     pass: {upgrade_command: bash migration/tool.sh pass up, downgrade_command: bash migration/tool.sh pass down, seed_command: bash migration/tool.sh pass seed, counts_command: bash migration/tool.sh pass counts, revision_command: bash migration/tool.sh pass revision, concurrency_suffix: pass}
     fail: {upgrade_command: bash migration/tool.sh fail up, downgrade_command: bash migration/tool.sh fail stuck, seed_command: bash migration/tool.sh fail seed, counts_command: bash migration/tool.sh fail counts, revision_command: bash migration/tool.sh fail revision, concurrency_suffix: fail}
   common-canary:
+    # The local runner acts as a pull request, which a canary rejects.
+    github_only: [pass]
     pass: {command: 'echo "{\"news\": {\"count\": 3, \"floor\": 1}}" > canary.json', concurrency_suffix: pass}
     fail: {command: 'echo "{\"news\": {\"count\": 0, \"floor\": 1}}" > canary.json', concurrency_suffix: fail}
   common-python-scripts-test:
