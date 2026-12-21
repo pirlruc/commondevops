@@ -6,7 +6,7 @@
 |-------|-------|
 | **Folder** | `ops/commondevops/` |
 | **Remote** | <https://github.com/pirlruc/commondevops> (public). Image publishes are finished. The owner can set the repo private. Do not change visibility from an agent session. |
-| **Branch** | `main`. Release **v6.25.0**. Guardrails **1.23.0** (`dbf920f7bdf22f763221895a05be995aa1bb6bc5`). Scaffold **1.23.0** (`6147210a9d803e4d94833f325843cd50dc27fa9b`), infra archetype. |
+| **Branch** | `main`. Release **v6.26.0**. Guardrails **1.23.0** (`dbf920f7bdf22f763221895a05be995aa1bb6bc5`). Scaffold **1.23.0** (`6147210a9d803e4d94833f325843cd50dc27fa9b`), infra archetype. |
 | **Role** | Reusable GitHub Actions for infra lint, secrets/SAST, supply-chain, Scorecard, OpenTofu, SOPS, release + `ci-lint` / `ci-supply-chain` / `ci-iac` images |
 | **Type** | CI infrastructure |
 
@@ -63,6 +63,7 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | CMN-MCP-001, CMN-DIVE-001, CMN-GITLEAKS-001, CMN-IACGO-001 | Done (`6.22.0`). No deviation is open |
 | CMN-RECON-003, CMN-SECORCH-003, CMN-ARTNAME-001, CMN-NESTED-001, CMN-REL-002, CMN-PARITY-002, CMN-HARNESS-001 | Done (`6.24.0`) |
 | CMN-LIVE-001, CMN-POLICY-001, CMN-GRCHECKOUT-001, CMN-REVIEWDUE-001, CMN-PREFLIGHT-001, CMN-VERSION-001, CMN-RELCHECK-001, CMN-REHEARSE-001 | Done (`6.25.0`) |
+| CMN-CONTRACT-001, CMN-CLIENT-001, CMN-TENANT-001, CMN-HERMETIC-001, CMN-LEAK-001, CMN-MIGRATE-001, CMN-CANARY-001, CMN-PYTEST-001, CMN-CFG-001, CMN-ACTEST-001 | Done (`6.26.0`) |
 
 ## Pins
 
@@ -78,7 +79,7 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.22.0` index `sha256:6b451aebd6111ee1481f8deb1d5ee115e807befa4365a05ba40b18400f1ab118`. Actions amd64 `sha256:464d8a20de5ec25e493d845eaca52a0fd25b98aedf349689a4e2ef36742a8e8d`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.22.0-debian` index `sha256:c73961a206f7125d6e8f36b194f0a7b05cd75be85b4e861cf8bfd7749525b0ff`. Actions amd64 `sha256:9fd6f9e490cd81c60a4e8f71d31467f461ae3b075bda9c19f5eb05212e72fe47`. |
 | `ghcr.io/pirlruc/ci-iac` | `6.22.0` index `sha256:42a96fe97bb38792bf26b89597743c89333440ff65d821a6f2e43e3c614cb231`. Actions amd64 `sha256:3c5a74fbd056eaad2c3df1302a1a61e31e55ad9c18eceaaaedaa9ad538ea001b`. |
-| Release (reusables) | **v6.25.0**. Read the commit with `git rev-list -n1 v6.25.0`. |
+| Release (reusables) | **v6.26.0**. Read the commit with `git rev-list -n1 v6.26.0`. |
 | Release (images) | ci-lint, ci-supply-chain, and ci-iac **6.22.0**. All signed with cosign 3. |
 
 ## Local image sizes / posture (2026-08-12, `du -sxm /`)
@@ -224,10 +225,11 @@ python3 .github/scaffold/scripts/issues-sync.py \
 ## Suggested next work
 
 1. Other ops repositories still pin older commondevops and containerdevops refs. Their adoption Epics are filed in each repository: androiddevops AND-OPS-001 (#85), cppdevops CPPD-WAVE6-001 (#228), nodedevops NDO-WAVE6-001 (#18), pydevops PDO-WAVE6-001 (#312), rustdevops RDO-CMN-001 (#22).
-2. 6.26.0: test and data workflows. 6.27.0: CMN-RESCANREF-001, after a containerdevops release.
+2. 6.27.0: CMN-RESCANREF-001, after a containerdevops release.
 
 ## Recent history
 
+- 2026-12-21: **v6.26.0** adds eight reusables for contracts, tenants, data and configuration, and the `mock-api` action.
 - 2026-12-21: **v6.25.0** adds five reusables for policy and releases and the `checkout-guardrails` action, and pins containerdevops 6.21.0.
 - 2026-12-21: **v6.24.1** cleans `concurrency_suffix` for artifact names. 6.24.0 failed for a caller that passes a path.
 - 2026-12-21: **v6.24.0** (ops wave 10) makes gates fail when they check nothing, installs the pinned tool instead of the one on the runner, and adds the local runner and the caller harness.
@@ -345,4 +347,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-21 — v6.25.0. No deviation is open. Next: 6.26.0, test and data workflows.*
+*Last updated: 2026-12-21 — v6.26.0. No deviation is open. Next: containerdevops 6.22.0, then 6.27.0 (rescan of the newest release).*
