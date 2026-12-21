@@ -28,6 +28,8 @@ def test_every_job_runs_or_is_named(repos: tuple[Path, Path, str]) -> None:
     assert [job.name for job in jobs] == ["ops / say"]
     assert planner.not_run == [
         "ops / scan: uses org/scan-action",
+        "ops / swift: uses swift:6",
+        "ops / text: uses debian:13",
         "ops / put: has a write scope",
         "ops / mac: needs another runner",
         "ops / many: uses a matrix",

@@ -61,5 +61,5 @@ def test_shell_and_folder_follow_the_job(tmp_path: Path) -> None:
     """A container job runs sh. The defaults of the job come first."""
     show = {"run": 'echo "bash:${BASH_VERSION:+yes}"; basename "$PWD"'}
     defaults = {"run": {"working-directory": "sub", "shell": "bash"}}
-    log = execute(tmp_path, {"run": "mkdir sub", "working-directory": "."}, show, defaults=defaults, container={}).log
+    log = execute(tmp_path, {"run": "mkdir sub", "working-directory": "."}, show, defaults=defaults, container={"image": "x"}).log
     assert "bash:yes\nsub" in log

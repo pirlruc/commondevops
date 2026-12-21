@@ -33,6 +33,13 @@ def test_uncommitted_files_are_checked(caller: Path) -> None:
     assert "changed\nn" in result.log
 
 
+def test_a_clean_caller_keeps_its_history(tmp_path: Path) -> None:
+    """HEAD~1 is the same commit as in CI."""
+    sha = repository(tmp_path / "caller", {"a.txt": "a\n"})
+    result = execute(tmp_path, {"uses": CHECKOUT}, {"run": "git rev-parse HEAD"})
+    assert sha in result.log
+
+
 def test_only_the_sparse_files_of_the_tools_exist(caller: Path) -> None:
     """A step that needs a file outside the sparse list fails here as in CI."""
     tools = {"repository": "pirlruc/commondevops", "path": "_tools", "sparse-checkout": "scripts/a.sh\n"}

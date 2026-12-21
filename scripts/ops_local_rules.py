@@ -27,6 +27,16 @@ def _foreign_action(steps: list[dict[str, Any]]) -> str:
     return next((name.split("@")[0] for name in actions if not name.startswith((CHECKOUT, *IGNORED))), "")
 
 
+def _foreign_image(container: Any, contexts: Mapping[str, Any]) -> str:
+    """Return the job image unless it is one of our CI images.
+
+    Those only hold the pinned tools, which the local run installs itself.
+    """
+    image = container.get("image", "") if isinstance(container, dict) else container or ""
+    name = text_of(render(image, contexts))
+    return "" if name.startswith("ghcr.io/pirlruc/ci-") else name.split("@")[0]
+
+
 def unsupported(spec: Mapping[str, Any], contexts: Mapping[str, Any]) -> str:
     """Return why a job cannot run here, or an empty string.
 
@@ -45,8 +55,9 @@ def unsupported(spec: Mapping[str, Any], contexts: Mapping[str, Any]) -> str:
         return "needs another runner"
     if "write" in (spec.get("permissions") or {}).values():
         return "has a write scope"
-    action = _foreign_action(spec.get("steps", []))
-    return f"uses {action}" if action else ""
+    if part := _foreign_action(spec.get("steps", [])) or _foreign_image(spec.get("container"), contexts):
+        return f"uses {part}"
+    return ""
 
 
 def parse_file(text: str) -> dict[str, str]:

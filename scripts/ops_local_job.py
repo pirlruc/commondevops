@@ -19,7 +19,7 @@ from actions_render import condition, render, render_all
 from ops_local_checkout import Places, checkout
 from ops_local_rules import IGNORED, parse_file
 
-_SYSTEM = ("apt-get ", "sudo ")
+_SYSTEM = ("apt-get ", "sudo ", "docker login")
 _SHELLS = {"sh": ["sh", "-e"], "bash": ["bash", "--noprofile", "--norc", "-eo", "pipefail"]}
 
 

@@ -78,7 +78,9 @@ def clone_with_changes(root: Path, target: Path) -> None:
             (target / path).mkdir(parents=True, exist_ok=True)
             git(target, "update-index", "--add", "--cacheinfo", f"160000,{sha},{path}")
     git(target, "add", "-A")
-    git(target, *IDENTITY, "commit", "-q", "--allow-empty", "-m", "chore: local changes")
+    # An empty commit would move HEAD~1, which some gates compare with.
+    if git(target, "status", "--porcelain"):
+        git(target, *IDENTITY, "commit", "-q", "-m", "chore: local changes")
 
 
 def submodule_at(root: Path, path: str, sha: str) -> Path:

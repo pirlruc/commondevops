@@ -53,3 +53,11 @@ def test_swift_runs_with_a_package(work: Path) -> None:
     (work / "empty" / "Package.swift").write_text("x")
     script = step("common-swift.yml", "swift-linux", "swift test")
     assert run(work, script, WORKDIR="empty", ALLOW_MISSING="false") == (0, "swift test\n")
+
+
+def test_a_caller_without_submodules_has_no_gitlink(work: Path) -> None:
+    """Plain git rev-parse prints its argument when the path does not exist."""
+    script = step("common-scaffold-verify.yml", "verify", "Submodule gitlinks")
+    output = work / "output"
+    assert run(work, script, GITHUB_OUTPUT=str(output))[0] == 0
+    assert output.read_text() == "guardrails=\nscaffold=\n"
