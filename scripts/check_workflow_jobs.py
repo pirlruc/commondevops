@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Check the jobs of every workflow: skipped needs (CI-071) and ref inputs (CI-034).
+"""Check the jobs of every workflow: skipped needs (CI-071), ref inputs (CI-034),
+and result names that parallel calls share (CI-058).
 
 A checkout of a caller's ``ref`` input falls back to ``github.sha`` when the
 input is empty. A job with a write scope also rejects a branch name: an earlier
@@ -14,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from workflow_result_names import result_name_errors
 from workflow_skip_needs import skip_needs_errors
 
 _INPUT = re.compile(r"\binputs\.([A-Za-z0-9_-]+)")
@@ -124,7 +126,11 @@ def main(argv: list[str]) -> int:
     found: list[str] = []
     for path in files:
         workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-        errors = [*skip_needs_errors(workflow.get("jobs", {})), *ref_input_errors(workflow)]
+        errors = [
+            *skip_needs_errors(workflow.get("jobs", {})),
+            *ref_input_errors(workflow),
+            *result_name_errors(workflow),
+        ]
         found.extend(f"{path.name}: {item}" for item in errors)
     if found:
         print("\n".join(found), file=sys.stderr)

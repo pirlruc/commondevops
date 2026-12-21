@@ -17,7 +17,7 @@ on:
         type: boolean
         default: false
       base_ref:
-        description: Git ref of the previous document. Empty uses the pull request base.
+        description: Git ref of the previous document. Empty uses the pull request base, or the previous commit on a push.
         required: false
         type: string
         default: ""
@@ -101,6 +101,7 @@ jobs:
           SPEC: ${{ inputs.spec }}
           BASE_REF: ${{ inputs.base_ref }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
           ALLOW_MISSING: ${{ inputs.allow_missing }}
         run: |
           set -eu
@@ -112,18 +113,29 @@ jobs:
             echo "::error::${SPEC} does not exist. Fix spec, or pass allow_missing: true." >&2
             exit 1
           fi
-          base="${BASE_REF}"
-          if [ -z "${base}" ]; then
-            base="${PR_BASE}"
+          # A name given by the caller, or by the pull request, must resolve.
+          base="${BASE_REF:-${PR_BASE}}"
+          if [ -n "${base}" ]; then
+            commit="$(git rev-parse --verify --quiet "${base}^{commit}" ||
+              git rev-parse --verify --quiet "origin/${base}^{commit}" || true)"
+            if [ -z "${commit}" ]; then
+              echo "::error::${base} is not a commit in this checkout. Fix base_ref." >&2
+              exit 1
+            fi
+          else
+            # A push compares with the commit before it. After a force push that
+            # commit can be gone, and the parent is the base.
+            commit="$(git rev-parse --verify --quiet "${BEFORE_SHA:-HEAD~1}^{commit}" ||
+              git rev-parse --verify --quiet "HEAD~1^{commit}" || true)"
           fi
-          if [ -z "${base}" ]; then
-            echo "note: no base ref; treating the document as new"
+          if [ -z "${commit}" ]; then
+            echo "::notice::no earlier commit, so ${SPEC} was not compared"
+            exit 0
+          fi
+          if ! git cat-file -e "${commit}:${SPEC}" 2>/dev/null; then
+            echo "::notice::${SPEC} is new since ${commit}, so it was not compared"
             exit 0
           fi
           mkdir -p .openapi-base
-          if git cat-file -e "${base}:${SPEC}" 2>/dev/null; then
-            git show "${base}:${SPEC}" > .openapi-base/previous.yaml
-            bash _commondevops/scripts/openapi-diff.sh .openapi-base/previous.yaml "${SPEC}"
-          else
-            echo "note: ${SPEC} is new at ${base}"
-          fi
+          git show "${commit}:${SPEC}" > .openapi-base/previous.yaml
+          bash _commondevops/scripts/openapi-diff.sh .openapi-base/previous.yaml "${SPEC}"

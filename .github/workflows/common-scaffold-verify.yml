@@ -18,6 +18,13 @@ on:
         required: false
         type: string
         default: ""
+      sync_wait_minutes:
+        description: >-
+          On a push to the default branch, how long a done item may stay open
+          before the check fails. The issue sync follows the merge. At most 20.
+        required: false
+        type: number
+        default: 10
       runs_on:
         description: >-
           JSON value for runs-on. The default is the GitHub-hosted
@@ -41,6 +48,9 @@ on:
       scripts_ref:
         type: string
         default: ""
+      sync_wait_minutes:
+        type: number
+        default: 10
 
       runs_on:
         description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
@@ -65,7 +75,7 @@ jobs:
     # Token-free checks run on Dependabot PRs (CMN-RECON-001 / CI-024).
     # The done-vs-open lookup is a later step and stays skipped for Dependabot.
     runs-on: ${{ fromJSON(inputs.runs_on) }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
       issues: read
@@ -89,7 +99,7 @@ jobs:
           path: _commondevops
           sparse-checkout: |
             scripts/scaffold-requirements.txt
-            scripts/check-done-open.py
+            scripts/check_done_open.py
             scripts/check-guardrails-packs.py
             scripts/issues-sync.py
             scripts/issues_sync/**
@@ -162,7 +172,7 @@ jobs:
           persist-credentials: false
           path: _commondevops
           sparse-checkout: |
-            scripts/check-done-open.py
+            scripts/check_done_open.py
             scripts/scaffold-requirements.txt
             scripts/check-guardrails-packs.py
           sparse-checkout-cone-mode: false
@@ -175,12 +185,17 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
+          WAIT: ${{ inputs.sync_wait_minutes }}
         run: |
+          if [ "${WAIT}" -gt 20 ]; then
+            echo "error: sync_wait_minutes is ${WAIT}, more than 20" >&2
+            exit 1
+          fi
           if [ ! -x .ci-venv/bin/python ]; then
             python3 -m venv .ci-venv
             .ci-venv/bin/pip install -q --require-hashes -r _commondevops/scripts/scaffold-requirements.txt
           fi
-          .ci-venv/bin/python _commondevops/scripts/check-done-open.py docs/issues.yml
+          .ci-venv/bin/python _commondevops/scripts/check_done_open.py docs/issues.yml --wait-minutes "${WAIT}"
 
       - name: Language in use has a guardrails pack
         id: packs

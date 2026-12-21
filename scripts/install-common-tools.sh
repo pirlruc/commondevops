@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Install pinned common CI tooling into $HOME/.local/bin when not present.
+# Install pinned common CI tooling into $HOME/.local/bin when PATH has
+# no copy or another release.
 # Optional: INSTALL_ONLY=actionlint,hadolint,shellcheck  (comma-separated).
 #
 # DHI-sourced tools (syft, grype, trivy, shellcheck in ci-supply-chain / ci-lint)
@@ -55,25 +56,48 @@ should_install() {
 	[[ ",${only}," == *",${name},"* ]]
 }
 
-install_if_missing() {
-	local name="$1"
+# The release a tool reports, or nothing. A source build in the CI images prints
+# "dev" or 0.0.x, which is no release.
+tool_release() {
+	local name="$1" flag="--version" text
+	[[ "${name}" == "gitleaks" ]] && flag="version"
+	text="$("${name}" "${flag}" 2>&1 </dev/null || true)"
+	if [[ "${text}" =~ (^|[^0-9.])([0-9]+\.[0-9]+\.[0-9]+)([^0-9.]|$) && "${BASH_REMATCH[2]}" != 0.0.* ]]; then
+		echo "${BASH_REMATCH[2]}"
+	fi
+}
+
+# CI-039: a runner ships its own shellcheck, so presence on PATH is not enough.
+install_pinned() {
+	local name="$1" pin_name="${1^^}_VERSION" pinned found
 	shift
+	pinned="${!pin_name}"
 	if ! should_install "${name}"; then
 		return 0
 	fi
 	if command -v "${name}" >/dev/null 2>&1; then
-		echo "${name}: already on PATH ($(command -v "${name}"))"
-		return 0
+		found="$(tool_release "${name}")"
+		if [[ "${found}" == "${pinned}" ]]; then
+			echo "${name} ${pinned}: already on PATH ($(command -v "${name}"))"
+			return 0
+		fi
+		if [[ -z "${found}" ]]; then
+			echo "note: ${name} on PATH ($(command -v "${name}")) reports no release, so it was not compared with ${pinned}"
+			return 0
+		fi
+		echo "${name} ${found} on PATH is not the pinned ${pinned}"
 	fi
-	echo "Installing ${name}…"
+	echo "Installing ${name} ${pinned}…"
 	"$@"
-	if ! command -v "${name}" >/dev/null 2>&1; then
-		echo "error: ${name} not on PATH after install (PATH=${PATH})" >&2
+	hash -r
+	found="$(tool_release "${name}")"
+	if [[ "${found}" != "${pinned}" ]]; then
+		echo "error: ${name} on PATH is '${found:-missing}' after the install, not ${pinned} (PATH=${PATH})" >&2
 		return 1
 	fi
 }
 
-install_if_missing hadolint bash -c "
+install_pinned hadolint bash -c "
   set -euo pipefail
   fetch_verified \
     'https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64' \
@@ -81,7 +105,7 @@ install_if_missing hadolint bash -c "
   chmod +x '${DEST}/hadolint'
 "
 
-install_if_missing actionlint bash -c "
+install_pinned actionlint bash -c "
   fetch_verified \
     'https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz' \
     /tmp/actionlint.tgz '${ACTIONLINT_SHA256}'
@@ -90,7 +114,7 @@ install_if_missing actionlint bash -c "
   rm -f /tmp/actionlint.tgz
 "
 
-install_if_missing shellcheck bash -c "
+install_pinned shellcheck bash -c "
   fetch_verified \
     'https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz' \
     /tmp/shellcheck.txz '${SHELLCHECK_SHA256}'
@@ -100,7 +124,7 @@ install_if_missing shellcheck bash -c "
   rm -rf /tmp/shellcheck.txz \"/tmp/shellcheck-v${SHELLCHECK_VERSION}\"
 "
 
-install_if_missing gitleaks bash -c "
+install_pinned gitleaks bash -c "
   fetch_verified \
     'https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz' \
     /tmp/gitleaks.tgz '${GITLEAKS_SHA256}'
@@ -108,7 +132,7 @@ install_if_missing gitleaks bash -c "
   rm -f /tmp/gitleaks.tgz
 "
 
-install_if_missing trivy bash -c "
+install_pinned trivy bash -c "
   fetch_verified \
     'https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz' \
     /tmp/trivy.tgz '${TRIVY_SHA256}'
@@ -116,7 +140,7 @@ install_if_missing trivy bash -c "
   rm -f /tmp/trivy.tgz
 "
 
-install_if_missing syft bash -c "
+install_pinned syft bash -c "
   fetch_verified \
     'https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz' \
     /tmp/syft.tgz '${SYFT_SHA256}'
@@ -124,7 +148,7 @@ install_if_missing syft bash -c "
   rm -f /tmp/syft.tgz
 "
 
-install_if_missing grype bash -c "
+install_pinned grype bash -c "
   fetch_verified \
     'https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/grype_${GRYPE_VERSION}_linux_amd64.tar.gz' \
     /tmp/grype.tgz '${GRYPE_SHA256}'
@@ -132,7 +156,7 @@ install_if_missing grype bash -c "
   rm -f /tmp/grype.tgz
 "
 
-install_if_missing grant bash -c "
+install_pinned grant bash -c "
   fetch_verified \
     'https://github.com/anchore/grant/releases/download/v${GRANT_VERSION}/grant_${GRANT_VERSION}_linux_amd64.tar.gz' \
     /tmp/grant.tgz '${GRANT_SHA256}'
@@ -140,27 +164,14 @@ install_if_missing grant bash -c "
   rm -f /tmp/grant.tgz
 "
 
-install_shfmt() {
-	local url="https://github.com/mvdan/sh/releases/download/v${SHFMT_VERSION}/shfmt_v${SHFMT_VERSION}_linux_amd64"
-	if command -v curl >/dev/null 2>&1; then
-		fetch_verified "${url}" "${DEST}/shfmt" "${SHFMT_SHA256}"
-		chmod +x "${DEST}/shfmt"
-		return 0
-	else
-		# ci-lint has Python and no curl. The job container is where shfmt is installed.
-		python3 -c 'import urllib.request, sys; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' \
-			"${url}" "${DEST}/shfmt"
-	fi
-	verify_sha256 "${DEST}/shfmt" "${SHFMT_SHA256}"
-	chmod +x "${DEST}/shfmt"
-}
+install_pinned shfmt bash -c "
+  fetch_verified \
+    'https://github.com/mvdan/sh/releases/download/v${SHFMT_VERSION}/shfmt_v${SHFMT_VERSION}_linux_amd64' \
+    '${DEST}/shfmt' '${SHFMT_SHA256}'
+  chmod +x '${DEST}/shfmt'
+"
 
-if should_install shfmt && ! command -v shfmt >/dev/null 2>&1; then
-	echo "Installing shfmt…"
-	install_shfmt
-fi
-
-install_if_missing lychee bash -c "
+install_pinned lychee bash -c "
   fetch_verified \
     'https://github.com/lycheeverse/lychee/releases/download/lychee-v${LYCHEE_VERSION}/lychee-x86_64-unknown-linux-gnu.tar.gz' \
     /tmp/lychee.tgz '${LYCHEE_SHA256}'

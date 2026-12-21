@@ -35,10 +35,10 @@ on:
         type: string
         default: ghcr.io/pirlruc/ci-lint@sha256:2794301842c92ac6c63b75bdae7ca4f833f4cc4d20ca28b23664bf0414af38b3 # 6.22.0 debian amd64
       mount_runner_git:
-        description: Bind-mount the runner git into the job container
+        description: Bind-mount the runner git into the job container. Off when the image has its own git.
         required: false
         type: boolean
-        default: false
+        default: true
       install_runner_packages:
         description: Install runner packages before secrets/SAST
         required: false
@@ -80,10 +80,20 @@ on:
         type: boolean
         default: false
       check_workflow_jobs:
-        description: Fail on a job skipped through its needs, or a privileged job that takes a branch as its ref input (CI-034, CI-071)
+        description: Fail on a job skipped through its needs, a privileged job that takes a branch as its ref input, or a result name that parallel calls share (CI-034, CI-058, CI-071)
         required: false
         type: boolean
         default: false
+      nested_pin_repos:
+        description: Space-separated owner/name list. Fail when a pin of one of them stays behind its newest release (CI-070). Empty skips the check.
+        required: false
+        type: string
+        default: ""
+      nested_pin_max_days:
+        description: Days a pin may stay behind the newest release
+        required: false
+        type: number
+        default: 14
       pinned_link_lint:
         description: Run the link linter of the pinned commondevops revision instead of the caller's copy
         required: false
@@ -211,6 +221,32 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: python3 tool/scripts/check_release_digests.py caller
 
+  nested-pins:
+    if: inputs.nested_pin_repos != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: caller
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ inputs.scripts_ref || github.sha }}
+          path: tool
+          persist-credentials: false
+          sparse-checkout: scripts/check_nested_pins.py
+          sparse-checkout-cone-mode: false
+      - name: Compare nested pins with the newest releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOS: ${{ inputs.nested_pin_repos }}
+          MAX_DAYS: ${{ inputs.nested_pin_max_days }}
+        run: python3 tool/scripts/check_nested_pins.py caller --repos "${REPOS}" --max-days "${MAX_DAYS}"
+
   ignore-horizon:
     if: inputs.check_ignore_horizon
     runs-on: ubuntu-24.04
@@ -302,6 +338,7 @@ jobs:
             scripts/check_workflow_jobs.py
             scripts/check_workflow_permissions.py
             scripts/scaffold-requirements.txt
+            scripts/workflow_result_names.py
             scripts/workflow_skip_needs.py
           sparse-checkout-cone-mode: false
       - name: Check workflow concurrency groups, permissions, and jobs

@@ -26,6 +26,21 @@ on:
         required: false
         type: boolean
         default: false
+      container_image:
+        description: Job image for every part that runs in a container. Empty uses the private ci-lint and ci-supply-chain images, which need package access.
+        required: false
+        type: string
+        default: ""
+      mount_runner_git:
+        description: Bind-mount the runner git into the job container. Off when the image has its own git.
+        required: false
+        type: boolean
+        default: true
+      install_runner_packages:
+        description: apt-install Python and curl. For a public image that is not one of the private images.
+        required: false
+        type: boolean
+        default: false
       container_scripts_ref:
         description: Deprecated and ignored. Rescan calls pin containerdevops directly (CI-034); removed in the next major release.
         required: false
@@ -60,6 +75,9 @@ jobs:
       packages: read
     uses: ./.github/workflows/common-secrets-sast.yml
     with:
+      container_image: ${{ inputs.container_image || 'ghcr.io/pirlruc/ci-lint@sha256:2794301842c92ac6c63b75bdae7ca4f833f4cc4d20ca28b23664bf0414af38b3' }} # 6.22.0 debian amd64
+      mount_runner_git: ${{ inputs.mount_runner_git }}
+      install_runner_packages: ${{ inputs.install_runner_packages }}
       blocking: ${{ inputs.blocking }}
       working_directory: .
       scripts_ref: ${{ inputs.scripts_ref != '' && inputs.scripts_ref || github.sha }}
@@ -75,6 +93,9 @@ jobs:
       security-events: write
     uses: ./.github/workflows/common-supply-chain.yml
     with:
+      container_image: ${{ inputs.container_image || 'ghcr.io/pirlruc/ci-supply-chain@sha256:9fd6f9e490cd81c60a4e8f71d31467f461ae3b075bda9c19f5eb05212e72fe47' }} # 6.22.0 debian amd64
+      mount_runner_git: ${{ inputs.mount_runner_git }}
+      install_runner_packages: ${{ inputs.install_runner_packages }}
       blocking: ${{ inputs.blocking }}
       working_directory: .
       license_deny_list: "[]"

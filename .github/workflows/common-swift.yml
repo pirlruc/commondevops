@@ -1,8 +1,8 @@
 name: Common Swift (reusable)
 
 # Swift package build and test. Linux uses a digest-pinned swift:6.1 image.
-# macos is opt-in for a platform gate. A tree with no Package.swift succeeds
-# so callers can keep the job on every repository.
+# macos is opt-in for a platform gate. A directory with no Package.swift fails,
+# unless the caller passes allow_missing.
 
 on:
   workflow_call:
@@ -12,6 +12,11 @@ on:
         required: false
         type: string
         default: .
+      allow_missing:
+        description: Pass when there is no Package.swift. The default fails (CI-035).
+        required: false
+        type: boolean
+        default: false
       scripts_ref:
         description: Must equal the caller's uses pin (CI-034). Not checked out.
         required: false
@@ -37,6 +42,9 @@ on:
       working_directory:
         type: string
         default: .
+      allow_missing:
+        type: boolean
+        default: false
       scripts_ref:
         type: string
         default: ""
@@ -87,12 +95,17 @@ jobs:
       - name: swift test
         env:
           WORKDIR: ${{ inputs.working_directory }}
+          ALLOW_MISSING: ${{ inputs.allow_missing }}
         run: |
           set -eu
           cd "${WORKDIR}"
-          if [[ -z "$(find . -name Package.swift -print -quit)" ]]; then
-            echo "no Package.swift; swift gate skipped"
-            exit 0
+          if [ ! -f Package.swift ]; then
+            if [ "${ALLOW_MISSING}" = "true" ]; then
+              echo "::notice::no Package.swift in ${WORKDIR}, so swift test did not run (allow_missing)"
+              exit 0
+            fi
+            echo "::error::no Package.swift in ${WORKDIR}. Fix working_directory, or pass allow_missing: true." >&2
+            exit 1
           fi
           swift test
 
@@ -111,11 +124,16 @@ jobs:
       - name: swift test
         env:
           WORKDIR: ${{ inputs.working_directory }}
+          ALLOW_MISSING: ${{ inputs.allow_missing }}
         run: |
           set -eu
           cd "${WORKDIR}"
-          if [[ -z "$(find . -name Package.swift -print -quit)" ]]; then
-            echo "no Package.swift; swift gate skipped"
-            exit 0
+          if [ ! -f Package.swift ]; then
+            if [ "${ALLOW_MISSING}" = "true" ]; then
+              echo "::notice::no Package.swift in ${WORKDIR}, so swift test did not run (allow_missing)"
+              exit 0
+            fi
+            echo "::error::no Package.swift in ${WORKDIR}. Fix working_directory, or pass allow_missing: true." >&2
+            exit 1
           fi
           swift test

@@ -246,11 +246,8 @@ jobs:
             echo "No workflows to lint"
             exit 0
           fi
-          if (( ${#WFS[@]} > 40 )); then
-            echo "CI-035: ${#WFS[@]} workflow files exceeds actionlint cap of 40" >&2
-            exit 1
-          fi
-          actionlint "${WFS[@]}"
+          # xargs lints in batches and fails when one batch fails.
+          printf '%s\0' "${WFS[@]}" | xargs -0 -n 40 actionlint
 
       - name: shellcheck
         id: shellcheck
