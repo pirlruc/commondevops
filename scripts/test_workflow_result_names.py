@@ -1,4 +1,8 @@
-"""Tests for the names of artifacts and SARIF categories (CI-058)."""
+"""Tests for the names of artifacts and SARIF categories (CI-058).
+
+Two calls of one reusable workflow in one run share the artifact storage and the
+code scanning categories. Only a name that depends on an input keeps them apart.
+"""
 
 from __future__ import annotations
 

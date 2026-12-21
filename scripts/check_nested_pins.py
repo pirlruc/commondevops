@@ -105,18 +105,33 @@ def _arguments(argv: list[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def read_pins(folder: Path, wanted: set[str]) -> set[tuple[str, str]]:
+    """Return the pins of the wanted repositories in a workflow folder.
+
+    Args:
+        folder: ``.github/workflows`` of the caller.
+        wanted: Repositories to compare.
+
+    Returns:
+        Each pin once.
+
+    Raises:
+        ValueError: One of the repositories has no pin, so the check would compare nothing.
+    """
+    found = {pin for path in sorted(folder.glob("*.y*ml")) for pin in pins_in(path.read_text("utf-8"))}
+    if unused := wanted - {repository for repository, _ in found}:
+        raise ValueError(f"no pin of {', '.join(sorted(unused))} in {folder}")
+    return {pin for pin in found if pin[0] in wanted}
+
+
 def main(argv: list[str]) -> int:
     """Check every workflow under the root."""
     options = _arguments(argv)
-    folder = options.root / ".github" / "workflows"
-    files = sorted([*folder.glob("*.yml"), *folder.glob("*.yaml")])
-    if not files:
-        print(f"error: no workflow in {folder}", file=sys.stderr)
-        return 1
     wanted = set(options.repos.split())
-    pins = {pin for path in files for pin in pins_in(path.read_text("utf-8")) if pin[0] in wanted}
-    if unused := wanted - {repository for repository, _ in pins}:
-        print(f"error: no pin of {', '.join(sorted(unused))} in {folder}", file=sys.stderr)
+    try:
+        pins = read_pins(options.root / ".github" / "workflows", wanted)
+    except ValueError as error:
+        print(f"error: {error}", file=sys.stderr)
         return 1
     releases = {repository: newest_release(repository) for repository in wanted}
     failed = False

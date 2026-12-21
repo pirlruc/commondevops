@@ -1,4 +1,8 @@
-"""Static files, the SBOM, and a signature without provenance in common-release-sign."""
+"""Static files, the SBOM, and a signature without provenance in common-release-sign.
+
+The job can write a release, so every file it adds must come from the tag, and
+the scripts it runs must come from a full commit SHA.
+"""
 
 from __future__ import annotations
 

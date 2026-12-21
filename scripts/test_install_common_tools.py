@@ -1,4 +1,9 @@
-"""The installer replaces a tool on PATH that is not at the pinned release (CI-039)."""
+"""The installer replaces a tool on PATH that is not at the pinned release (CI-039).
+
+The runner image ships its own shellcheck, so a lint result depended on the
+image of the day. The CI images build some tools from source. Those report no
+release, and the image digest already pins them.
+"""
 
 from __future__ import annotations
 

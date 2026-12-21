@@ -20,6 +20,7 @@ import time
 import yaml
 
 POLL_SECONDS = 30.0
+pause = time.sleep
 
 
 def _walk_done_ids(node: object, found: list[str]) -> None:
@@ -160,7 +161,7 @@ def still_open(repo: str, token: str, ids: list[str], wait_seconds: float) -> li
         if not stale or left <= 0:
             return stale
         print(f"waiting for the issue sync ({left:.0f} s left): {', '.join(stale)}", flush=True)
-        time.sleep(min(POLL_SECONDS, left))
+        pause(min(POLL_SECONDS, left))
 
 
 def main(argv: list[str]) -> int:

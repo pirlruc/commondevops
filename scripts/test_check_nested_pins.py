@@ -1,4 +1,9 @@
-"""Tests for the nested pin check (CI-070)."""
+"""Tests for the nested pin check (CI-070).
+
+A pin inside a reusable workflow reaches a caller only through the repository in
+the middle. The check has to name an old pin at once, and to fail only after the
+number of days that this repository allows for its own release.
+"""
 
 from __future__ import annotations
 

@@ -10,6 +10,9 @@ cd "${SCRIPT_DIR}/.."
 PYTHON="${PYTHON:-python3}"
 
 COVERED="
+actions_expr
+actions_render
+actions_tokens
 check_code_scanning_alerts
 check_concurrency_groups
 check_doc_hygiene
@@ -27,6 +30,12 @@ doc_links_fences
 doc_links_parse
 doc_links_root
 issues_sync.deviation_check
+ops_local_checkout
+ops_local_job
+ops_local_plan
+ops_local_rules
+ops_local_tree
+run_ops_local
 suppression_diff
 suppression_gates
 suppression_markers

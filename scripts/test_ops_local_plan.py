@@ -1,0 +1,53 @@
+"""The local runner finds the jobs of a caller workflow and names the rest.
+
+A job that cannot run on this machine is a gap in the local result. The list of
+gaps has to be complete, or a green local run says more than it proved.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from local_repos import github
+from local_workflows import caller_file, create
+from ops_local_plan import Planner
+
+
+@pytest.fixture
+def repos(tmp_path: Path) -> tuple[Path, Path, str]:
+    """A caller, the tool repository, and the pinned commit."""
+    return create(tmp_path)
+
+
+def test_every_job_runs_or_is_named(repos: tuple[Path, Path, str]) -> None:
+    """A job is never left out in silence. A false condition is no gap."""
+    root, tools, sha = repos
+    planner = Planner(root, tools, github(sha))
+    jobs = list(planner.jobs(root / ".github/workflows/ci.yml", root, {}))
+    assert [job.name for job in jobs] == ["ops / say"]
+    assert planner.not_run == [
+        "ops / scan: uses org/scan-action",
+        "ops / put: has a write scope",
+        "ops / mac: needs another runner",
+        "ops / many: uses a matrix",
+        "ops / last: needs the result of another job",
+        "other: calls org/repo/.github/workflows/y.yml",
+        "after: needs another job or a matrix",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        (caller_file("c" * 40), "this checkout is another commit"),
+        ("jobs: {a: {uses: ./.github/workflows/ci2.yml, with: {typo: 1}}}", "unknown inputs: typo"),
+    ],
+)
+def test_a_wrong_pin_or_input_is_an_error(repos: tuple[Path, Path, str], text: str, message: str) -> None:
+    """The run would not show what CI does."""
+    root, tools, sha = repos
+    (root / ".github/workflows/ci.yml").write_text(text)
+    (root / ".github/workflows/ci2.yml").write_text("on: {workflow_call: }\njobs: {}\n")
+    with pytest.raises(ValueError, match=message):
+        list(Planner(root, tools, github(sha)).jobs(root / ".github/workflows/ci.yml", root, {}))

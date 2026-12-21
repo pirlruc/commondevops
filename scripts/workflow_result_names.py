@@ -35,22 +35,27 @@ def _step_errors(step: dict[str, Any]) -> Iterator[str]:
             yield f"{label} '{value or 'default'}' does not carry concurrency_suffix (CI-058)"
 
 
+def _accepts_suffix(workflow: dict[Any, Any]) -> bool:
+    """Return whether ``workflow_call`` has the input. YAML 1.1 reads the key ``on`` as True."""
+    triggers = workflow.get("on", workflow.get(True))
+    call = triggers.get("workflow_call") if isinstance(triggers, dict) else None
+    return "concurrency_suffix" in ((call or {}).get("inputs") or {})
+
+
 def result_name_errors(workflow: dict[Any, Any]) -> list[str]:
     """Return the fixed result names of one parsed workflow.
 
     Args:
-        workflow: One parsed workflow file. YAML 1.1 reads the key ``on`` as True.
+        workflow: One parsed workflow file.
 
     Returns:
         One line per name, starting with the job. Empty without the input.
     """
-    triggers = workflow.get("on", workflow.get(True))
-    call = (triggers.get("workflow_call") if isinstance(triggers, dict) else None) or {}
-    if "concurrency_suffix" not in (call.get("inputs") or {}):
+    if not _accepts_suffix(workflow):
         return []
     return [
         f"{name}: {error}"
-        for name, job in (workflow.get("jobs") or {}).items()
+        for name, job in workflow["jobs"].items()
         for step in job.get("steps") or []
         for error in _step_errors(step)
     ]
