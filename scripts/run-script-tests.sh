@@ -13,6 +13,7 @@ COVERED="
 actions_expr
 actions_render
 actions_tokens
+caller_harness
 check_code_scanning_alerts
 check_concurrency_groups
 check_doc_hygiene

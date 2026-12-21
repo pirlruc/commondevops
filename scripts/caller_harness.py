@@ -25,6 +25,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ROOT / "fixtures" / "harness" / "cases.yml"
 WORKFLOWS = ROOT / ".github" / "workflows"
+pause = time.sleep
 IDENTITY = ("-c", "user.name=harness", "-c", "user.email=harness@localhost", "-c", "commit.gpgsign=false")
 VERDICT = """python3 - <<'PY'
 import json, os
@@ -151,7 +152,7 @@ def run_remote(folder: Path, repository: str, minutes: int) -> int:
             if runs and runs[0]["status"] == "completed":
                 print(f"verdict: {runs[0]['conclusion']} {runs[0]['html_url']}")
                 return int(runs[0]["conclusion"] != "success")
-            time.sleep(20)
+            pause(20)
     finally:
         git(folder, "push", "-q", "origin", "--delete", branch)
     print(f"error: no verdict after {minutes} minutes", file=sys.stderr)

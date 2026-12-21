@@ -156,8 +156,8 @@ cases:
     fail: {vendored_dir: config/drift}
     why: The harness has no guardrails submodule to agree with.
   common-scaffold-verify:
-    pass: {blocking: true}
-    why: Every failure depends on files that the other cases share.
+    fail: {blocking: true}
+    why: The harness uses languages and has no guardrails submodule, which has to fail.
   common-token-audit:
     why: It reads the token secrets of the caller.
   common-codeql:
