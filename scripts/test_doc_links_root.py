@@ -56,3 +56,18 @@ def test_git_toplevel_and_fallbacks(
     bad_git.write_text("x", encoding="utf-8")
     monkeypatch.setattr(Path, "read_text", _raise)
     assert not roots.is_submodule_git(bad_git)
+
+
+def test_skips_installed_trees_under_any_name(tmp_path: Path) -> None:
+    """A virtual environment is found by its marker file, not by its name."""
+    kept = tmp_path / "build" / "README.md"
+    installed = [
+        tmp_path / ".venv" / "a.md",
+        tmp_path / "_commondevops" / "a.md",
+        tmp_path / "quality-env" / "lib" / "a.md",
+    ]
+    for path in (kept, *installed):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x")
+    (tmp_path / "quality-env" / "pyvenv.cfg").write_text("")
+    assert roots.collect_doc_files(tmp_path) == [kept]

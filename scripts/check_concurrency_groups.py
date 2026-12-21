@@ -2,7 +2,12 @@
 """CI-058. A reusable workflow group names the caller workflow and the ref.
 
 The call-side format is the last format() in the group. A dispatch-only
-format that mentions github.workflow does not satisfy the call path.
+format that mentions github.workflow does not satisfy the call path. A workflow
+that a caller can use for several targets also names an input in that format.
+
+A called workflow sees the event of its caller. A dispatch branch therefore
+compares github.workflow with the workflow's own name. Without that, parallel
+calls from a dispatched caller share one group and cancel each other.
 """
 
 from __future__ import annotations
@@ -13,6 +18,16 @@ from pathlib import Path
 
 FORMAT_RE = re.compile(r"format\('([^']*)'(?P<args>[^)]*)\)")
 GROUP_RE = re.compile(r"(?m)^concurrency:\n(?:  .*\n)+")
+NAME_RE = re.compile(r"(?m)^name:\s*(.+?)\s*$")
+DISPATCH = "github.event_name == 'workflow_dispatch'"
+CALL_INPUTS_RE = re.compile(r"(?m)^  workflow_call:\n((?:    .*\n|\n)+)")
+# Inputs that name what one call works on. scripts_ref, blocking, and the like
+# have the same value in every call of one caller.
+TARGET_RE = re.compile(
+    r"(?m)^      (working_directory|dockerfile|image|image_name|images|artifact_name"
+    r"|release_artifact|results|results_artifact|spec|specs_dir|target|package"
+    r"|languages|sarif_category|vendored_dir|concurrency_suffix):"
+)
 
 
 def call_side(group: str) -> str:
@@ -33,15 +48,30 @@ def problems(text: str, name: str) -> list[str]:
     group = found.group(0)
     if "run_id" in group:
         return [f"{name}: concurrency group uses github.run_id"]
-    side = call_side(group)
-    missing = []
-    if "github.workflow" not in side:
-        missing.append("github.workflow")
-    if "github.ref" not in side:
-        missing.append("github.ref")
+    found_problems = dispatch_problems(text, group, name)
+    missing = missing_terms(text, call_side(group))
     if missing:
-        return [f"{name}: call-side group is missing {', '.join(missing)}"]
-    return []
+        found_problems.append(f"{name}: call-side group is missing {', '.join(missing)}")
+    return found_problems
+
+
+def missing_terms(text: str, side: str) -> list[str]:
+    """Return the terms that the call-side format lacks."""
+    missing = [term for term in ("github.workflow", "github.ref") if term not in side]
+    declared = CALL_INPUTS_RE.search(text)
+    targets = TARGET_RE.findall(declared.group(1)) if declared else []
+    if targets and "inputs." not in side:
+        missing.append(f"an inputs term for the target ({', '.join(targets)})")
+    return missing
+
+
+def dispatch_problems(text: str, group: str, name: str) -> list[str]:
+    """Return a problem when the dispatch branch also matches a called run."""
+    title = NAME_RE.search(text)
+    own = f"github.workflow == '{title.group(1).strip(chr(34))}'" if title else ""
+    if DISPATCH not in group or (own and own in group):
+        return []
+    return [f"{name}: the dispatch branch does not compare github.workflow with the workflow name"]
 
 
 def main(argv: list[str]) -> int:

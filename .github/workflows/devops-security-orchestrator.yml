@@ -21,6 +21,11 @@ on:
         required: false
         type: boolean
         default: true
+      check_alerts:
+        description: On a pull request, fail when a scan category has more open alerts than the base, or an alert was dismissed without a deviation (CI-067, CI-069)
+        required: false
+        type: boolean
+        default: false
       container_scripts_ref:
         description: Deprecated and ignored. Rescan calls pin containerdevops directly (CI-034); removed in the next major release.
         required: false
@@ -156,9 +161,54 @@ jobs:
     secrets:
       scripts_token: ${{ secrets.scripts_token }}
 
+  alert-regression:
+    needs: [supply-chain, scorecard, rescan]
+    if: >-
+      ${{ !cancelled() && inputs.check_alerts && github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      (needs.supply-chain.result == 'success' || needs.supply-chain.result == 'failure') &&
+      (needs.scorecard.result == 'success' || needs.scorecard.result == 'failure' || needs.scorecard.result == 'skipped') &&
+      (needs.rescan.result == 'success' || needs.rescan.result == 'failure' || needs.rescan.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: caller
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ inputs.scripts_ref || github.sha }}
+          token: ${{ secrets.checkout_token || github.token }}
+          path: tool
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/check_code_scanning_alerts.py
+            scripts/suppression_*.py
+          sparse-checkout-cone-mode: false
+      - name: Compare open and dismissed alerts with the base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_CREATED: ${{ github.event.pull_request.created_at }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          python3 tool/scripts/check_code_scanning_alerts.py \
+            --repo "${GITHUB_REPOSITORY}" \
+            --head-ref "refs/pull/${PR_NUMBER}/merge" \
+            --head-sha "${GITHUB_SHA}" \
+            --base-ref "refs/heads/${BASE_REF}" \
+            --since "${PR_CREATED}" \
+            --root caller
+
   aggregate:
     if: always()
-    needs: [secrets-sast, supply-chain, scorecard, token-audit, rescan, posture]
+    needs: [secrets-sast, supply-chain, scorecard, token-audit, rescan, posture, alert-regression]
     permissions:
       contents: read
     uses: ./.github/workflows/common-security-aggregate.yml

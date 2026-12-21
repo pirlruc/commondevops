@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Check the jobs of every workflow: skipped needs (CI-071) and ref inputs (CI-034).
+
+A checkout of a caller's ``ref`` input falls back to ``github.sha`` when the
+input is empty. A job with a write scope also rejects a branch name: an earlier
+step resolves the input under ``refs/tags/`` or matches a 40-character SHA.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+import yaml
+from workflow_skip_needs import skip_needs_errors
+
+_INPUT = re.compile(r"\binputs\.([A-Za-z0-9_-]+)")
+_IMMUTABLE = re.compile(r"refs/tags/|\[0-9a-f\]\{40\}")
+
+
+def _writes(job: dict[str, Any], default: object) -> bool:
+    """Return True when the job token has a write scope."""
+    permissions = job.get("permissions", default)
+    if isinstance(permissions, dict):
+        return "write" in permissions.values()
+    return permissions != "read-all"
+
+
+def _checks_input(step: dict[str, Any], name: str) -> bool:
+    """Return True when a step tests that an input is a tag or a full SHA."""
+    environment = " ".join(str(value) for value in (step.get("env") or {}).values())
+    return bool(_IMMUTABLE.search(str(step.get("run", "")))) and f"inputs.{name}" in environment
+
+
+def _ref_input(step: dict[str, Any]) -> tuple[str, str] | None:
+    """Return ``(input name, ref expression)`` of a checkout that takes an input."""
+    if not str(step.get("uses", "")).startswith("actions/checkout@"):
+        return None
+    ref = str((step.get("with") or {}).get("ref", ""))
+    found = _INPUT.search(ref)
+    return (found.group(1), ref) if found else None
+
+
+def ref_input_errors(workflow: dict[str, Any]) -> list[str]:
+    """Return the CI-034 problems of one parsed workflow."""
+    call = _triggers(workflow).get("workflow_call") or {}
+    declared = call.get("inputs") or {}
+    errors: list[str] = []
+    for name, job in workflow.get("jobs", {}).items():
+        steps = job.get("steps") or []
+        for step in steps:
+            taken = _ref_input(step)
+            if taken is None:
+                continue
+            key, ref = taken
+            optional = not (declared.get(key) or {}).get("required")
+            if optional and "github.sha" not in ref:
+                errors.append(f"{name}: an empty {key} does not fall back to github.sha (CI-034)")
+            if _writes(job, workflow.get("permissions")) and not any(
+                _checks_input(item, key) for item in steps
+            ):
+                errors.append(f"{name}: has a write scope and does not reject a branch in {key} (CI-034)")
+    return errors
+
+
+def _triggers(workflow: dict[Any, Any]) -> dict[str, Any]:
+    """Return the ``on`` mapping. YAML 1.1 reads the bare key as True."""
+    triggers = workflow.get("on", workflow.get(True))
+    return triggers if isinstance(triggers, dict) else {}
+
+
+def main(argv: list[str]) -> int:
+    """Check every workflow in a directory."""
+    root = Path(argv[1] if len(argv) > 1 else ".github/workflows")
+    files = sorted([*root.glob("*.yml"), *root.glob("*.yaml")])
+    if not files:
+        print(f"error: no workflow in {root}", file=sys.stderr)
+        return 1
+    found: list[str] = []
+    for path in files:
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        errors = [*skip_needs_errors(workflow.get("jobs", {})), *ref_input_errors(workflow)]
+        found.extend(f"{path.name}: {item}" for item in errors)
+    if found:
+        print("\n".join(found), file=sys.stderr)
+        return 1
+    print(f"workflow jobs ok ({len(files)} workflows)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

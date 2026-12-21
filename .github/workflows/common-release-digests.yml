@@ -1,6 +1,7 @@
 name: Common Release Digests (reusable)
 
-# REL-PUB-005. Called after an image publish on release: published.
+# REL-PUB-005. Called after an image publish, on release: published or on a tag
+# push whose release an earlier job created.
 # Callers grant contents: write and packages: read (CI-031). The script is
 # inline so the uses pin is the only revision that runs with this token.
 
@@ -20,7 +21,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: release-digests-${{ github.workflow }}-${{ github.ref }}
+  group: release-digests-${{ github.workflow }}-${{ github.ref }}-${{ inputs.images }}
   cancel-in-progress: false
 
 jobs:
@@ -35,7 +36,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           ACTION: ${{ github.event.action }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.event.release.tag_name || (github.ref_type == 'tag' && github.ref_name || '') }}
           REPO: ${{ github.repository }}
           OWNER: ${{ github.repository_owner }}
           IMAGES: ${{ inputs.images }}
@@ -47,8 +48,12 @@ jobs:
           if [[ -n "${DEPRECATED_SCRIPTS_REF}" ]]; then
             echo "::warning::scripts_ref is deprecated and ignored; the uses pin is the only revision that runs"
           fi
-          if [[ "${EVENT}" != "release" || "${ACTION}" != "published" || -z "${TAG}" ]]; then
-            echo "::error::common-release-digests runs only on release: published (got ${EVENT}/${ACTION})"
+          case "${EVENT}/${ACTION}" in
+            release/published | push/) ;;
+            *) TAG="" ;;
+          esac
+          if [[ -z "${TAG}" ]]; then
+            echo "::error::common-release-digests runs only on release: published or a tag push (got ${EVENT}/${ACTION})"
             exit 1
           fi
           read -r -a refs <<< "${IMAGES}"

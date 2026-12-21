@@ -79,6 +79,12 @@ python3 scripts/check_concurrency_groups.py .github/workflows
 echo "==> workflow permissions (CI-025)"
 "${ROOT}/.venv/bin/python" scripts/check_workflow_permissions.py .github/workflows
 
+echo "==> workflow jobs (CI-034, CI-071)"
+"${ROOT}/.venv/bin/python" scripts/check_workflow_jobs.py .github/workflows
+
+echo "==> markdown links (DOC-LINT-001)"
+python3 scripts/lint-doc-links.py --root .
+
 echo "==> scanner ignore horizon (DOCKER-SEC-001)"
 python3 scripts/check_ignore_horizon.py .
 

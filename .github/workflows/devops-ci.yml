@@ -38,9 +38,11 @@ jobs:
       check_ignore_horizon: true
       check_schedule_liveness: true
       check_workflow_policy: true
+      check_workflow_jobs: true
+      pinned_link_lint: true
       mount_runner_git: true
       scorecard_blocking: ${{ github.event.repository.private == false && (github.event_name != 'workflow_dispatch' || inputs.blocking) }}
-      ruff_paths: scripts/lint-doc-links.py scripts/doc_links_fences.py scripts/doc_links_parse.py scripts/doc_links_root.py scripts/test_doc_links.py scripts/test_doc_links_root.py scripts/test_lint_doc_links_cli.py scripts/validate-yaml.py scripts/license_gate.py scripts/generate_grant_config.py scripts/check-guardrails-packs.py scripts/check_doc_hygiene.py scripts/test_check_doc_hygiene.py scripts/check_suppressions.py scripts/suppression_patterns.py scripts/suppression_markers.py scripts/suppression_parse.py scripts/suppression_diff.py scripts/suppression_rules.py scripts/suppression_gates.py scripts/test_check_suppressions.py scripts/test_check_suppressions_diff.py scripts/test_check_suppressions_markers.py scripts/test_check_suppressions_rules.py scripts/check_ignore_horizon.py scripts/test_check_ignore_horizon.py scripts/check_release_digests.py scripts/test_check_release_digests.py scripts/test_suppression_gates.py scripts/check_threshold_drift.py scripts/test_check_threshold_drift.py scripts/test_cross_repo_scripts.py scripts/test_issues_sync_pack_root.py scripts/test_issues_sync_schema.py scripts/check_concurrency_groups.py scripts/test_check_concurrency_groups.py scripts/cron_schedule.py scripts/test_cron_schedule.py scripts/check_schedule_liveness.py scripts/test_check_schedule_liveness.py scripts/test_check_schedule_liveness_http.py scripts/check_workflow_permissions.py scripts/test_check_workflow_permissions.py scripts/test_check_workflow_permissions_cli.py
+      ruff_paths: scripts/lint-doc-links.py scripts/doc_links_fences.py scripts/doc_links_parse.py scripts/doc_links_root.py scripts/test_doc_links.py scripts/test_doc_links_root.py scripts/test_lint_doc_links_cli.py scripts/validate-yaml.py scripts/license_gate.py scripts/generate_grant_config.py scripts/check-guardrails-packs.py scripts/check_doc_hygiene.py scripts/test_check_doc_hygiene.py scripts/check_suppressions.py scripts/suppression_patterns.py scripts/suppression_markers.py scripts/suppression_parse.py scripts/suppression_diff.py scripts/suppression_rules.py scripts/suppression_gates.py scripts/test_check_suppressions.py scripts/test_check_suppressions_diff.py scripts/test_check_suppressions_markers.py scripts/test_check_suppressions_rules.py scripts/check_ignore_horizon.py scripts/test_check_ignore_horizon.py scripts/check_release_digests.py scripts/test_check_release_digests.py scripts/test_suppression_gates.py scripts/check_threshold_drift.py scripts/test_check_threshold_drift.py scripts/test_cross_repo_scripts.py scripts/test_issues_sync_pack_root.py scripts/test_issues_sync_schema.py scripts/check_concurrency_groups.py scripts/test_check_concurrency_groups.py scripts/cron_schedule.py scripts/test_cron_schedule.py scripts/check_schedule_liveness.py scripts/test_check_schedule_liveness.py scripts/test_check_schedule_liveness_http.py scripts/check_workflow_jobs.py scripts/test_check_workflow_jobs.py scripts/workflow_skip_needs.py scripts/test_workflow_skip_needs.py scripts/check_code_scanning_alerts.py scripts/test_check_code_scanning_alerts.py scripts/test_release_workflows.py scripts/check_workflow_permissions.py scripts/test_check_workflow_permissions.py scripts/test_check_workflow_permissions_cli.py
       yaml_files: docs/issues.yml docs/guardrail-deviations.yml .github/dependabot.yml
       yaml_globs: .github/workflows/*.yml
     secrets:
@@ -167,7 +169,7 @@ jobs:
 
   ios:
     needs: ios-gate
-    if: needs.ios-gate.outputs.run == 'true'
+    if: ${{ !cancelled() && needs.ios-gate.result == 'success' && needs.ios-gate.outputs.run == 'true' }}
     permissions:
       contents: read
     uses: ./.github/workflows/common-ios-xcode.yml
@@ -184,6 +186,38 @@ jobs:
     uses: ./.github/workflows/common-codeql.yml
     with:
       languages: actions
+
+  alert-regression:
+    needs: [ops-ci, supply-chain, codeql]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      (needs.ops-ci.result == 'success' || needs.ops-ci.result == 'failure') &&
+      (needs.supply-chain.result == 'success' || needs.supply-chain.result == 'failure') &&
+      (needs.codeql.result == 'success' || needs.codeql.result == 'failure') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare open and dismissed alerts with the base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_CREATED: ${{ github.event.pull_request.created_at }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          python3 scripts/check_code_scanning_alerts.py \
+            --repo "${GITHUB_REPOSITORY}" \
+            --head-ref "refs/pull/${PR_NUMBER}/merge" \
+            --head-sha "${GITHUB_SHA}" \
+            --base-ref "refs/heads/${BASE_REF}" \
+            --since "${PR_CREATED}"
 
   script-tests:
     runs-on: ubuntu-24.04

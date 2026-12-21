@@ -79,6 +79,16 @@ on:
         required: false
         type: boolean
         default: false
+      check_workflow_jobs:
+        description: Fail on a job skipped through its needs, or a privileged job that takes a branch as its ref input (CI-034, CI-071)
+        required: false
+        type: boolean
+        default: false
+      pinned_link_lint:
+        description: Run the link linter of the pinned commondevops revision instead of the caller's copy
+        required: false
+        type: boolean
+        default: false
       ruff_paths:
         description: Paths for the doc-verify ruff check. Empty uses the doc-verify default.
         required: false
@@ -141,6 +151,7 @@ jobs:
       yaml_files: ${{ inputs.yaml_files }}
       yaml_globs: ${{ inputs.yaml_globs }}
       run_link_lint: true
+      pinned_link_lint: ${{ inputs.pinned_link_lint }}
       run_hygiene: true
       scripts_ref: ${{ inputs.scripts_ref }}
 
@@ -270,7 +281,7 @@ jobs:
           .ci-venv/bin/python tool/scripts/check_schedule_liveness.py caller --repo "${GITHUB_REPOSITORY}"
 
   workflow-policy:
-    if: inputs.check_workflow_policy
+    if: inputs.check_workflow_policy || inputs.check_workflow_jobs
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -288,15 +299,25 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             scripts/check_concurrency_groups.py
+            scripts/check_workflow_jobs.py
             scripts/check_workflow_permissions.py
             scripts/scaffold-requirements.txt
+            scripts/workflow_skip_needs.py
           sparse-checkout-cone-mode: false
-      - name: Check workflow concurrency groups and top-level permissions
+      - name: Check workflow concurrency groups, permissions, and jobs
+        env:
+          POLICY: ${{ inputs.check_workflow_policy }}
+          JOBS: ${{ inputs.check_workflow_jobs }}
         run: |
           set -euo pipefail
           python3 -m venv .ci-venv
           .ci-venv/bin/pip install -q --require-hashes -r tool/scripts/scaffold-requirements.txt
           status=0
-          python3 tool/scripts/check_concurrency_groups.py caller/.github/workflows || status=$?
-          .ci-venv/bin/python tool/scripts/check_workflow_permissions.py caller/.github/workflows || status=$?
+          if [ "${POLICY}" = "true" ]; then
+            python3 tool/scripts/check_concurrency_groups.py caller/.github/workflows || status=$?
+            .ci-venv/bin/python tool/scripts/check_workflow_permissions.py caller/.github/workflows || status=$?
+          fi
+          if [ "${JOBS}" = "true" ]; then
+            .ci-venv/bin/python tool/scripts/check_workflow_jobs.py caller/.github/workflows || status=$?
+          fi
           exit "${status}"
