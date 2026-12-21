@@ -130,10 +130,19 @@ _MARKERS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("", _re(r"gitleaks\s*:\s*", "allow", r"\b")),
     ("", _re(r"@", "SuppressLint", r"\b|@", "SuppressWarnings", r"\b")),
     ("", _re(r"swiftformat\s*:\s*", "disable", r"\b")),
+    ("", _re(r"\b", "NO", "SONAR", r"\b|zizmor\s*:\s*", "ignore", r"\b")),
     ("", _re(r"checkov\s*:\s*", "skip", r"\b|trivy\s*:\s*", "ignore", r"\b")),
 )
 _BASELINE_NAMES = {"detekt-baseline.xml", "lint-baseline.xml"}
-_IGNORE_FILES = {".trivyignore", ".trivyignore.yaml", ".grype.yaml", ".hadolint.yaml"}
+# These formats have no trailing comment, so the citation is on the line above.
+_CITED_ABOVE = {".semgrepignore", ".gitleaksignore"}
+_IGNORE_FILES = {
+    ".trivyignore",
+    ".trivyignore.yaml",
+    ".grype.yaml",
+    ".hadolint.yaml",
+    *_CITED_ABOVE,
+}
 _ASSERTION = re.compile(
     r"\b(?:assert|ASSERT_|EXPECT_|XCTAssert|assertEquals|assertThat|shouldBe|require)\b"
 )

@@ -13,8 +13,10 @@ COVERED="
 check_concurrency_groups
 check_doc_hygiene
 check_ignore_horizon
+check_release_digests
 check_schedule_liveness
 check_suppressions
+check_threshold_drift
 check_workflow_permissions
 cron_schedule
 doc_links_fences

@@ -52,6 +52,41 @@ vulnerabilities:
     )
 
 
+def test_citation_belongs_to_one_entry() -> None:
+    """A citation in another entry does not cover an entry without a path."""
+    text = (
+        "vulnerabilities:\n"
+        "- id: CVE-1 # deviation: DOCKER-SEC-001\n"
+        "  expired_at: 2027-01-04\n"
+        "- id: CVE-2\n"
+        "  expired_at: 2027-01-04 # reviewed\n"
+        "  # deviation: DOCKER-SEC-001\n"
+    )
+    assert horizon.check_trivy(Path("a"), text, TODAY, LIMIT) == [
+        "a: CVE-2 has no path and cites no deviation"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("line", "message"),
+    [
+        ("CVE-1", "no exp: date"),
+        ("CVE-1 exp:2026-01-01 # deviation: DOCKER-SEC-001", "expired on"),
+        ("CVE-1 exp:2027-06-01 # deviation: DOCKER-SEC-001", "past 30 days"),
+        ("CVE-1 exp:2027-01-04", "cites no deviation"),
+    ],
+)
+def test_plain_ignore_file(tmp_path: Path, line: str, message: str) -> None:
+    """Each line of a plain .trivyignore has a date and a deviation."""
+    path = tmp_path / ".trivyignore"
+    path.write_text(f"# note\n\n{line}\n")
+    found = horizon.check_tree(tmp_path, TODAY, LIMIT)
+    assert len(found) == 1
+    assert message in found[0]
+    path.write_text("CVE-1 exp:2027-01-04 # deviation: DOCKER-SEC-001\n")
+    assert horizon.check_tree(tmp_path, TODAY, LIMIT) == []
+
+
 def test_grype_review_and_tree(tmp_path: Path) -> None:
     """A grype review outside the window fails, and the tree walk reports it.
 

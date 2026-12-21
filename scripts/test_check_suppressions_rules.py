@@ -93,6 +93,15 @@ def test_default_exemption_scope(path: str, expect_problem: bool) -> None:
         ("max_cyclomatic_complexity", 12, 8, False),
         ("mutation_score_min", 70, 60, True),
         ("pr_size_soft_limit_lines", 400, 800, True),
+        ("min_image_efficiency_percent", 95, 94.5, True),
+        ("min_maintainability_index", 40, 30, True),
+        ("avg_maintainability_index", 60, 50, True),
+        ("avg_cyclomatic_complexity", 5, 6, True),
+        ("dependency_update_cooldown_days", 7, 3, True),
+        ("dependency_update_open_pr_limit", 5, 9, True),
+        ("security_rescan_interval_days", 30, 60, True),
+        ("viewport_width_min_css_px", 320, 480, True),
+        ("viewport_width_min_css_px", 320, 300, False),
         ("tool_name", 1, 2, False),
     ],
 )
@@ -130,3 +139,18 @@ def test_assertion_advisory_only_when_net_removed() -> None:
     assert sup.assertion_advisories(added, removed)
     assert sup.assertion_advisories(added, [("tests/test_a.py", "assert gone")]) == []
     assert sup.assertion_advisories([], [("src/app.py", "assert x")]) == []
+
+
+@pytest.mark.parametrize("name", [".semgrepignore", ".gitleaksignore"])
+def test_ignore_files_without_trailing_comments(name: str) -> None:
+    """The citation is on the comment directly above the entry."""
+    cite = (name, "# deviation: PY-QUAL-001")
+    entry = (name, "vendor/")
+
+    def found(*added: tuple[str, str]) -> int:
+        return len(sup.suppression_problems(list(added), [VALID], today=TODAY, max_days=14))
+
+    assert found(cite, entry) == 0
+    assert found(entry) == 1
+    assert found(cite, entry, entry) == 1
+    assert found(("other", cite[1]), entry) == 1

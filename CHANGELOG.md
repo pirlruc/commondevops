@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - `scripts/issues_sync` and `scripts/check-guardrails-packs.py` are re-vendored from scaffold 1.23.0. `issues-sync.py` accepts `--guardrails-root` (CMN-SELFPACK-001), and the hashed requirements include `jsonschema`, so `common-scaffold-verify` validates the deviation file against the schema of the pinned pack.
 - CI and `scripts/check-ci-local.sh` run the tests through `scripts/run-script-tests.sh`. The local script also runs the suppression diff, the manifest check, and the agent-instruction check (CI-008).
 - The DOCKER-SEC-001 scanner ignores and their deviation are renewed to 2027-01-03. A new scan of ci-lint 6.20.0 finds the same mcp 1.29.0 advisory and no other high Python finding. semgrep 1.190.0 still requires `mcp==1.29.0` (CMN-MCP-001). The date is the furthest `check_suppressions.py` accepts.
+- `common-threshold-drift` compares every key of every vendored profile with the pinned pack, lists included, and fails when it compared nothing (CMN-DRIFT-002). `extra_keys` names the caller's own keys. A caller that passes `drift_script`, or has `scripts/check-threshold-drift.sh` and passes no `extra_keys`, keeps its script.
+- `ops-repo-ci` runs the published-digest check from the `scripts_ref` checkout. A caller can delete its copy of `check-release-digests.py`.
 
 ### Added
 
@@ -24,6 +26,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - `common-openapi-diff`, `common-tla-verify`, `common-scope-audit`, and the SwiftLint, SwiftFormat, and Maestro steps of `common-ios-xcode` run their helper scripts from a checkout of this repository at `scripts_ref`. They ran them from the caller, so a caller without a copy failed (CMN-CALLER-001, CMN-OPENAPI-001).
 - `common-openapi-diff` fails when `spec` does not exist, and `common-tla-verify` fails when `specs_dir` has no model. Both passed, so a wrong path stayed green. `allow_missing: true` restores the old result.
 - Parallel calls of those four workflows with different inputs no longer cancel each other.
+- The suppression diff reports a deleted threshold key, the numeric keys it did not know (such as `min_image_efficiency_percent`), and a weaker flag, severity, or deny list. A deviation whose `repo_value` changes needs a new review date (CMN-GATE-002).
+- The suppression diff counts Sonar and zizmor inline ignores, `.semgrepignore`, and `.gitleaksignore` (CMN-SUPP-003-T1). The last two have no trailing comments, so the citation is on the comment above the entry.
+- The ignore-horizon check looks for the deviation in the entry itself, and reads a plain `.trivyignore`, where each line needs an `exp:` date and a deviation (CMN-GATE-002).
+- The published-digest check covers pins without a tag, compares each image with the newest release that lists it, and reads `scripts/*.sh` (CI-062, CMN-GATE-002).
+- `gate-aggregate.sh` fails on a cancelled step. It counted as a pass (CI-035).
 - `common-ios-xcode` downloads the macOS SwiftLint archive. It pinned the Windows ARM build, so `run_swiftlint: true` always failed.
 
 ## [6.20.1] - 2026-12-18

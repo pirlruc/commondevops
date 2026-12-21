@@ -60,7 +60,7 @@ on:
         type: boolean
         default: true
       check_published_digests:
-        description: Fail when a workflow pins an older tag than the newest release that published images
+        description: Fail when a pin of an image this repository published is not the newest tag or digest (CI-062)
         required: false
         type: boolean
         default: false
@@ -185,10 +185,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Compare workflow pins to the newest published image tags
+          path: caller
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ inputs.scripts_ref || github.sha }}
+          path: tool
+          persist-credentials: false
+          sparse-checkout: scripts/check_release_digests.py
+          sparse-checkout-cone-mode: false
+      - name: Compare image pins to the newest published digests
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/check-release-digests.py
+          GH_REPO: ${{ github.repository }}
+        run: python3 tool/scripts/check_release_digests.py caller
 
   ignore-horizon:
     if: inputs.check_ignore_horizon

@@ -103,6 +103,13 @@ echo "==> agent instructions"
 echo "==> submodule pins"
 sh scripts/check-submodule-pins.sh
 
+echo "==> published image pins (CI-062)"
+if command -v gh >/dev/null 2>&1; then
+	python3 scripts/check_release_digests.py .
+else
+	echo "note: gh is not on PATH. CI runs this check."
+fi
+
 echo "==> threshold drift"
 sh scripts/check-threshold-drift.sh
 
