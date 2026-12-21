@@ -3,7 +3,8 @@
 
 A Trivy expired_at and a grype ``# Review:`` date fail when they are past
 or more than the horizon ahead of today. An unscoped Trivy id (no paths)
-must name a deviation inside its own entry. A plain .trivyignore has no path
+must name a deviation inside its own entry. The earliest grype date counts for
+the whole file, so no grype ignore outlives it. A plain .trivyignore has no path
 scope, so each of its lines needs an exp: date and a deviation.
 """
 
@@ -13,14 +14,20 @@ import datetime as dt
 import os
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
-ENTRY_RE = re.compile(r"^\s*- id:\s*([^\s#]+)")
-EXPIRED_RE = re.compile(r"(?m)^\s*expired_at:\s*['\"]?(\d{4}-\d{2}-\d{2})\b")
+from ignore_entries import read_entries
+
+ID_RE = re.compile(r"""(?m)^\s*["']?id["']?:\s*["']?([^\s"'#]+)""")
+EXPIRED_RE = re.compile(r"""(?m)^\s*["']?expired_at["']?:\s*["']?(\d{4}-\d{2}-\d{2})(?!\d)""")
 PLAIN_EXPIRY_RE = re.compile(r"\bexp:(\d{4}-\d{2}-\d{2})\b")
-PATHS_RE = re.compile(r"(?m)^\s*paths:")
+PATHS_RE = re.compile(r"""(?m)^\s*["']?paths["']?:""")
 CITE_RE = re.compile(r"\bdeviation:?\s+[A-Z][A-Z0-9-]*-\d{3}\b")
+GRYPE_RE = re.compile(r"""(?m)^[^#\n]*\bignore["']?:(?!\s*\[\s*\]\s*(?:#.*)?$)""")
 REVIEW_RE = re.compile(r"(?m)^# Review: (\d{4}-\d{2}-\d{2})\s*$")
+# Other repositories, pinned at their own commit.
+SKIPPED = (".git/", "docs/guardrails/", ".github/scaffold/")
 
 
 def horizon_days(thresholds: str) -> int:
@@ -29,19 +36,6 @@ def horizon_days(thresholds: str) -> int:
     if match is None:
         raise ValueError("vuln_ignore_max_days is missing")
     return int(match.group(1))
-
-
-def _yaml_entries(text: str) -> list[tuple[str, str]]:
-    """Return ``(id, entry text)`` for each Trivy YAML ignore entry."""
-    entries: list[tuple[str, str]] = []
-    for raw in text.splitlines():
-        started = ENTRY_RE.match(raw)
-        if started:
-            entries.append((started.group(1), raw))
-        elif entries and raw.strip() and not raw.lstrip().startswith("#"):
-            ident, block = entries[-1]
-            entries[-1] = (ident, f"{block}\n{raw}")
-    return entries
 
 
 def _date_problem(raw: str, today: dt.date, limit: int) -> str | None:
@@ -56,8 +50,14 @@ def _date_problem(raw: str, today: dt.date, limit: int) -> str | None:
 
 def check_trivy(path: Path, text: str, today: dt.date, limit: int) -> list[str]:
     """Return horizon and scope problems for one Trivy YAML ignore file."""
-    found: list[str] = []
-    for ident, block in _yaml_entries(text):
+    entries, unknown = read_entries(text)
+    found = [f"{path}: cannot read '{line}'. Write a block list under one section" for line in unknown]
+    for block in entries:
+        named = ID_RE.search(block)
+        if named is None:
+            found.append(f"{path}: an entry has no id in block style")
+            continue
+        ident = named.group(1)
         expiry = EXPIRED_RE.search(block)
         if expiry is None:
             found.append(f"{path}: {ident} has no expired_at")
@@ -94,29 +94,28 @@ def check_grype(path: Path, text: str, today: dt.date, limit: int) -> list[str]:
     """Return horizon problems for a grype ignore file."""
     found: list[str] = []
     dates = REVIEW_RE.findall(text)
-    if "ignore:" in text and not dates:
+    if GRYPE_RE.search(text) and not dates:
         found.append(f"{path}: grype ignore has no # Review: date")
-    for raw in dates:
-        expiry = dt.date.fromisoformat(raw)
-        if expiry < today:
-            found.append(f"{path}: review {raw} is past")
-        elif (expiry - today).days > limit:
-            found.append(f"{path}: review {raw} is past {limit} days")
-    return found
+    problems = (_date_problem(raw, today, limit) for raw in dates)
+    return found + [f"{path}: review {problem}" for problem in problems if problem]
+
+
+def _checker(name: str) -> Callable[[Path, str, dt.date, int], list[str]] | None:
+    """Return the check for a file name, or None for a file that is no ignore file."""
+    if name == ".trivyignore":
+        return check_trivy_plain
+    if name == ".grype.yaml":
+        return check_grype
+    return check_trivy if name.startswith(".trivyignore") else None
 
 
 def check_tree(root: Path, today: dt.date, limit: int) -> list[str]:
-    """Check ignore files under root, skipping submodules."""
+    """Check the ignore files under root, without the two submodules."""
     found: list[str] = []
     for path in sorted(root.rglob("*")):
-        if any(part in {".git", "guardrails", "scaffold"} for part in path.parts):
-            continue
-        if path.name == ".trivyignore":
-            found.extend(check_trivy_plain(path, path.read_text(encoding="utf-8"), today, limit))
-        elif path.name.startswith(".trivyignore"):
-            found.extend(check_trivy(path, path.read_text(encoding="utf-8"), today, limit))
-        elif path.name == ".grype.yaml":
-            found.extend(check_grype(path, path.read_text(encoding="utf-8"), today, limit))
+        check = _checker(path.name)
+        if check and not path.relative_to(root).as_posix().startswith(SKIPPED):
+            found.extend(check(path, path.read_text(encoding="utf-8"), today, limit))
     return found
 
 

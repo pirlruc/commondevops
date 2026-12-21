@@ -162,21 +162,6 @@ jobs:
           fi
           sh "${pins}"
 
-      - name: Checkout done-vs-open script
-        if: github.event.pull_request.user.login != 'dependabot[bot]'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: pirlruc/commondevops
-          ref: ${{ inputs.scripts_ref || github.sha }}
-          token: ${{ secrets.checkout_token || github.token }}
-          persist-credentials: false
-          path: _commondevops
-          sparse-checkout: |
-            scripts/check_done_open.py
-            scripts/scaffold-requirements.txt
-            scripts/check-guardrails-packs.py
-          sparse-checkout-cone-mode: false
-
       - name: Done manifest ids are not still open
         id: recon
         if: >-

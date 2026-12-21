@@ -12,8 +12,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
-# The caller vendors its own suppression checker by contract, so that a pull
-# request is judged by the reviewed copy. Token audit checks out this repository
+# The caller vendors its own suppression checker, unless it sets pinned_script. Then
+# the checker of the pin runs. Token audit checks out this repository
 # at the workspace root.
 CALLER_OWNED = {"common-suppression-diff.yml", "common-token-audit.yml"}
 _CALLER_SCRIPT = re.compile(r"(?:^|\s)(?:bash|sh|python3?|source|\.) +(?:\./)?scripts/")

@@ -360,8 +360,8 @@ reusables against this repository (`scripts_ref: ${{ github.sha }}`).
 Weekly secrets/SAST, supply-chain, Scorecard, token audit, and registry rescans
 of the published linux/amd64 images through
 [`devops-security-orchestrator.yml`](#devops-security-orchestratoryml) and
-containerdevops `container-published-rescan.yml` at 6.22.0
-(`843e96a987bbc8f1ae583b1c97c5193219d4bd3b`). The rescan reads the
+containerdevops `container-published-rescan.yml` at 6.24.0
+(`58eeb9da34b3e580304fe53dd3e1017496e49c83`). The rescan reads the
 digests of the newest release that published each image (CI-029). The SARIF categories match the `image_name`-derived
 categories uploaded by `container-image-pipeline.yml` at that same commit.
 
@@ -437,8 +437,8 @@ The same SHA is the sparse-checkout ref for this runner.
 
 ## Published-image rescan caller (CMN-RESCAN-001)
 
-Copy-ready job. Pin containerdevops **6.22.0**
-(`843e96a987bbc8f1ae583b1c97c5193219d4bd3b`) for both `uses:` and `scripts_ref`.
+Copy-ready job. Pin containerdevops **6.24.0**
+(`58eeb9da34b3e580304fe53dd3e1017496e49c83`) for both `uses:` and `scripts_ref`.
 Digest-pin the image (CI-026); do not float on `:latest`.
 
 ```yaml
@@ -449,10 +449,10 @@ Digest-pin the image (CI-026); do not float on `:latest`.
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@843e96a987bbc8f1ae583b1c97c5193219d4bd3b # 6.22.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@58eeb9da34b3e580304fe53dd3e1017496e49c83 # 6.24.0
     with:
       image: ghcr.io/pirlruc/<image>@sha256:<digest>
-      scripts_ref: 843e96a987bbc8f1ae583b1c97c5193219d4bd3b # 6.22.0
+      scripts_ref: 58eeb9da34b3e580304fe53dd3e1017496e49c83 # 6.24.0
       pkg_types: library
       ignorefile: docker/<image>/.trivyignore.yaml
       results_artifact: published-<image>-scan
@@ -614,8 +614,23 @@ itself. `runs_on` defaults to `ubuntu-24.04`. No checkout and no token.
 
 ## `common-suppression-diff.yml`
 
-Checks out the caller with full history and runs
-`scripts/check_suppressions.py`. Callers vendor `scripts/check_suppressions.py`
+Checks out the caller with full history and runs `check_suppressions.py`.
+
+Set `pinned_script: true` to run the checker of `scripts_ref`. The caller then
+vendors nothing, and a pull request cannot change the script that judges it.
+The default is `false`, which runs the copy in the caller:
+
+```yaml
+  suppressions:
+    permissions:
+      contents: read
+    uses: pirlruc/commondevops/.github/workflows/common-suppression-diff.yml@<sha>
+    with:
+      pinned_script: true
+      scripts_ref: <sha>
+```
+
+Without `pinned_script`, callers vendor `scripts/check_suppressions.py`
 and every `scripts/suppression_*.py` module it imports:
 
 - `scripts/check_suppressions.py`

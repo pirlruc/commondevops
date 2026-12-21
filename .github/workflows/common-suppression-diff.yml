@@ -1,9 +1,9 @@
 name: Common Suppression Diff (reusable)
 
 # Fail a diff that adds a suppression marker or lowers a numeric gate.
-# The caller vendors scripts/check_suppressions.py plus the
-# scripts/suppression_*.py modules it imports. scripts_ref is checked
-# and not checked out (CI-034).
+# With pinned_script, the checker comes from scripts_ref (CI-034). Without it the
+# caller vendors scripts/check_suppressions.py and the scripts/suppression_*.py
+# modules that it imports, and a pull request can change them.
 
 on:
   workflow_call:
@@ -21,7 +21,7 @@ on:
         type: boolean
         default: true
       scripts_ref:
-        description: Must equal the caller's uses pin (CI-034). Not checked out.
+        description: Must equal the caller's uses pin (CI-034). Checked out with pinned_script.
         required: false
         type: string
         default: ""
@@ -32,6 +32,13 @@ on:
         required: false
         type: string
         default: '"ubuntu-24.04"'
+      pinned_script:
+        description: >-
+          Run the checker of scripts_ref and not the one in the caller. A pull
+          request can then not change its own gate, and the caller vendors nothing.
+        required: false
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       base_ref:
@@ -46,6 +53,9 @@ on:
       runs_on:
         type: string
         default: '"ubuntu-24.04"'
+      pinned_script:
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -76,12 +86,26 @@ jobs:
             exit 1
           fi
 
+      - name: Checkout the pinned checker
+        if: inputs.pinned_script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ inputs.scripts_ref || github.sha }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/check_suppressions.py
+            scripts/suppression_*.py
+          sparse-checkout-cone-mode: false
+
       - name: Suppression diff
         continue-on-error: ${{ inputs.blocking == false }}
         env:
+          PINNED: ${{ inputs.pinned_script }}
           BASE_REF: ${{ inputs.base_ref }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch || github.ref_name }}
         run: |
           set -eu
           base="${BASE_REF}"
@@ -90,6 +114,10 @@ jobs:
           fi
           if [ -z "${base}" ]; then
             base="origin/${DEFAULT_BRANCH}"
+          fi
+          if [ "${PINNED}" = "true" ]; then
+            python3 _commondevops/scripts/check_suppressions.py --base "${base}"
+            exit 0
           fi
           if [ ! -f scripts/check_suppressions.py ]; then
             echo "error: scripts/check_suppressions.py is not in this repository" >&2

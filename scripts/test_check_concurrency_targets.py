@@ -45,3 +45,14 @@ def test_the_dispatch_branch_names_its_own_workflow() -> None:
     assert ccg.problems(REUSABLE.format(extra="", group=group.format(own=own)), "demo.yml") == []
     unnamed = loose.replace('name: "Demo (reusable)"\n', "")
     assert len(ccg.problems(unnamed, "demo.yml")) == 1
+
+
+def test_a_list_that_replaces_the_target_is_in_the_group() -> None:
+    """Two calls with other dockerfiles share the default dockerfile, so one was cancelled."""
+    inputs = "      dockerfile:\n        type: string\n      dockerfiles:\n        type: string\n"
+    group = "call-${{ github.workflow }}-${{ github.ref }}-${{ inputs.dockerfile }}"
+    text = REUSABLE.format(extra=inputs, group=group)
+    assert ccg.problems(text, "demo.yml") == ["demo.yml: call-side group is missing inputs.dockerfiles"]
+    for more in ("dockerfiles", "concurrency_suffix"):
+        fixed = REUSABLE.format(extra=inputs, group=f"{group}-${{{{ inputs.{more} }}}}")
+        assert ccg.problems(fixed, "demo.yml") == []

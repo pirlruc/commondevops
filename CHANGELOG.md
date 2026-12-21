@@ -5,9 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.29.0] - 2026-12-21
+
+Workflow release: no image is republished.
+
 ### Stricter gates
 
+- `check_ignore_horizon` reads every entry of a Trivy ignore file. It skipped an entry whose first key is not `id`, one with a quoted key, and one in flow style. A line that it cannot read fails. It also skipped each folder named `guardrails` or `scaffold`, not only the two submodules (DOCKER-SEC-001, CI-035, CMN-GATEINT-001).
+- `check_concurrency_groups` fails when a group names an input such as `dockerfile` and leaves out the list that replaces it, `dockerfiles`. `concurrency_suffix` in the group is also accepted (CI-058, CMN-GATEINT-001).
 - `check_concurrency_groups` fails when two reusable workflows of a repository have the same group text, because a caller of both has one cancelled. `ops-repo-ci` and `common-policy` run it (CI-058, CMN-CONCNAME-001).
+
+### Added
+
+- `common-suppression-diff`: `pinned_script: true` runs the checker of `scripts_ref`. A pull request can then not change its own gate, and the caller vendors nothing (CMN-GATEINT-001).
+
+### Fixed
+
+- The scheduled rebuilds of the three images are signed, a release is compared with the last tag that has an image, and a new run does not cancel one that publishes. containerdevops 6.24.0 (CMN-PUBSAFE-001).
+- `artifact-sweep` passed when it could not list the artifacts or the caches (CI-035, CMN-GATEINT-001).
+- A code scanning upload that fails in `common-supply-chain` or `common-scorecard` shows a warning (CMN-GATEINT-001).
+- `common-suppression-diff` has a base branch on a schedule (CMN-GATEINT-001).
 
 ## [6.28.0] - 2026-12-21
 

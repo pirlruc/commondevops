@@ -181,10 +181,10 @@ jobs:
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@843e96a987bbc8f1ae583b1c97c5193219d4bd3b # 6.22.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@58eeb9da34b3e580304fe53dd3e1017496e49c83 # 6.24.0
     with:
       image: ${{ matrix.scan.release_image && format('{0}:{1}', matrix.scan.release_image, fromJSON(needs.digests.outputs.refs)[matrix.scan.results_artifact]) || matrix.scan.image }}
-      scripts_ref: 843e96a987bbc8f1ae583b1c97c5193219d4bd3b # 6.22.0
+      scripts_ref: 58eeb9da34b3e580304fe53dd3e1017496e49c83 # 6.24.0
       pkg_types: ${{ matrix.scan.pkg_types }}
       ignorefile: ${{ matrix.scan.ignorefile }}
       results_artifact: ${{ matrix.scan.results_artifact }}
@@ -214,10 +214,10 @@ jobs:
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@843e96a987bbc8f1ae583b1c97c5193219d4bd3b # 6.22.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@58eeb9da34b3e580304fe53dd3e1017496e49c83 # 6.24.0
     with:
       image: ${{ matrix.scan.release_image && format('{0}:{1}', matrix.scan.release_image, fromJSON(needs.digests.outputs.refs)[matrix.scan.results_artifact]) || matrix.scan.image }}
-      scripts_ref: 843e96a987bbc8f1ae583b1c97c5193219d4bd3b # 6.22.0
+      scripts_ref: 58eeb9da34b3e580304fe53dd3e1017496e49c83 # 6.24.0
       pkg_types: ${{ matrix.scan.pkg_types }}
       ignorefile: ${{ matrix.scan.ignorefile }}
       results_artifact: ${{ matrix.scan.results_artifact }}

@@ -121,6 +121,7 @@ jobs:
           sparse-checkout: |
             scripts/check_concurrency_groups.py
             scripts/check_ignore_horizon.py
+            scripts/ignore_entries.py
             scripts/check_schedule_liveness.py
             scripts/check_workflow_jobs.py
             scripts/check_workflow_permissions.py

@@ -21,6 +21,7 @@ check_count_floor
 check_doc_hygiene
 check_done_open
 check_ignore_horizon
+ignore_entries
 check_nested_pins
 check_release_digests
 check_schedule_liveness

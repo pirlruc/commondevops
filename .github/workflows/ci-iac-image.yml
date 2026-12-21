@@ -1,7 +1,7 @@
 ---
 # Thin caller — publishes ghcr.io/pirlruc/ci-iac (+ Docker Hub when secrets set).
 # Debian only. The job graph is container-image-pipeline.
-# containerdevops pin is 6.22.0 (derives artifact and SARIF names from image_name).
+# containerdevops pin is 6.24.0 (derives artifact and SARIF names from image_name).
 name: CI IaC Image
 
 on:
@@ -27,53 +27,15 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Only a pull request run is safe to cancel. The others can publish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  release-scope:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      run: ${{ steps.diff.outputs.run }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: github.event_name == 'release'
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-          ref: ${{ github.event.release.tag_name }}
-      - id: diff
-        env:
-          EVENT: ${{ github.event_name }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          set -eu
-          if [ "${EVENT}" != "release" ]; then
-            echo "run=true" >> "${GITHUB_OUTPUT}"
-            exit 0
-          fi
-          prev=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)
-          if [ -z "${prev}" ]; then
-            echo "run=true" >> "${GITHUB_OUTPUT}"
-            exit 0
-          fi
-          changed="$(git diff --name-only "${prev}" "${TAG}")"
-          if grep -Eq '^docker/ci-iac/' <<<"${changed}"; then
-            echo "run=true" >> "${GITHUB_OUTPUT}"
-          else
-            echo "docker/ci-iac unchanged since ${prev}; skip image jobs"
-            echo "run=false" >> "${GITHUB_OUTPUT}"
-          fi
-
   pipeline:
-    needs: release-scope
     if: >-
-      needs.release-scope.outputs.run == 'true' &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
       (github.event_name != 'pull_request' ||
        github.event.pull_request.head.repo.full_name == github.repository)
@@ -84,9 +46,10 @@ jobs:
       security-events: write
       id-token: write
       attestations: write
-    uses: pirlruc/containerdevops/.github/workflows/container-image-pipeline.yml@843e96a987bbc8f1ae583b1c97c5193219d4bd3b # 6.22.0
+    uses: pirlruc/containerdevops/.github/workflows/container-image-pipeline.yml@58eeb9da34b3e580304fe53dd3e1017496e49c83 # 6.24.0
     with:
       image_name: ci-iac
+      release_paths: docker/ci-iac/
       context: docker/ci-iac
       dockerfile: docker/ci-iac/Dockerfile
       structure_test_config: docker/ci-iac/container-structure-test.yml
@@ -104,7 +67,7 @@ jobs:
       vendor_vex: true
       dhi_login: true
       tag_latest: ${{ github.event_name != 'release' || github.event.release.prerelease == false }}
-      scripts_ref: 843e96a987bbc8f1ae583b1c97c5193219d4bd3b # 6.22.0
+      scripts_ref: 58eeb9da34b3e580304fe53dd3e1017496e49c83 # 6.24.0
       blocking: ${{ github.event_name == 'workflow_dispatch' && inputs.blocking || github.event_name != 'workflow_dispatch' }}
       publish: ${{ github.event_name == 'release' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
     secrets:
