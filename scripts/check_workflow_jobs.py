@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the jobs of every workflow: skipped needs (CI-071), ref inputs (CI-034),
-and result names that parallel calls share (CI-058).
+result names that parallel calls share (CI-058), and the needs of the job that
+stands for all others in the required checks (CI-044).
 
 A checkout of a caller's ``ref`` input falls back to ``github.sha`` when the
 input is empty. A job with a write scope also rejects a branch name: an earlier
@@ -16,9 +17,10 @@ from typing import Any
 
 import yaml
 from workflow_result_names import result_name_errors
-from workflow_skip_needs import skip_needs_errors
+from workflow_skip_needs import _needs, skip_needs_errors
 
 _INPUT = re.compile(r"\binputs\.([A-Za-z0-9_-]+)")
+_SCHEDULED = re.compile(r"(\$\{\{\s*)?github\.event_name == 'schedule'(\s*\}\})?")
 _IMMUTABLE = re.compile(r"refs/tags/|\[0-9a-f\]\{40\}")
 
 
@@ -110,6 +112,30 @@ def ref_input_errors(workflow: dict[str, Any]) -> list[str]:
     ]
 
 
+def required_job_errors(jobs: dict[str, Any]) -> list[str]:
+    """Return the jobs that the job ``required`` does not need.
+
+    The list has to be direct. When a needed job depends on a failed one, it is
+    skipped, and ``common-required-jobs`` accepts that. A job that only a schedule
+    starts never runs on a pull request, so it can be left out.
+
+    Args:
+        jobs: The ``jobs`` of one workflow.
+    """
+    job = jobs.get("required") or {}
+    if "/common-required-jobs.yml" not in str(job.get("uses", "")):
+        return []
+    listed = {"required", *_needs(job)}
+    missing = [name for name, other in jobs.items() if name not in listed and not _only_scheduled(other)]
+    text = "required: does not need {}, so a failure there does not count (CI-044)"
+    return [text.format(", ".join(sorted(missing)))] if missing else []
+
+
+def _only_scheduled(job: dict[str, Any]) -> bool:
+    """Return whether the condition of a job is the schedule event and nothing else."""
+    return bool(_SCHEDULED.fullmatch(str(job.get("if", "")).strip()))
+
+
 def _triggers(workflow: dict[Any, Any]) -> dict[str, Any]:
     """Return the ``on`` mapping. YAML 1.1 reads the bare key as True."""
     triggers = workflow.get("on", workflow.get(True))
@@ -128,6 +154,7 @@ def main(argv: list[str]) -> int:
         workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
         errors = [
             *skip_needs_errors(workflow.get("jobs", {})),
+            *required_job_errors(workflow.get("jobs", {})),
             *ref_input_errors(workflow),
             *result_name_errors(workflow),
         ]

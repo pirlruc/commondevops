@@ -16,7 +16,7 @@ SPEC = {
     "paths": {
         "/health": {"get": {}},
         "/tenants/{tenantId}/notes": {"parameters": [], "get": {}, "post": {}},
-        "/tenants/{tenantId}/notes/{noteId}": {"delete": {}},
+        "/tenants/{tenantId}/notes/{noteId}": {"get": {}, "delete": {}},
     }
 }
 SEEDS = {
@@ -65,8 +65,8 @@ def running_api(tmp_path: Path) -> Iterator[Path]:
         server.server_close()
 
 
-def check(api: Path, open_routes: str = "GET /health: liveness, no data", url: str = "") -> int:
+def check(api: Path, open_routes: str = "GET /health: liveness, no data", url: str = "", unproven: str = "") -> int:
     """Run the check against the server."""
     base = url or (api / "url").read_text()
     files = ["--spec", str(api / "openapi.yaml"), "--seeds", str(api / "seeds.json")]
-    return outsider.main([*files, "--base-url", base, "--open-routes", open_routes])
+    return outsider.main([*files, "--base-url", base, "--open-routes", open_routes, "--unproven-routes", unproven])

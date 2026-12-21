@@ -8,7 +8,7 @@ afterwards. No token is read.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -18,13 +18,14 @@ from ops_local_tree import clone_with_changes, copy_files, submodule_at
 
 @dataclass
 class Places:
-    """Folders of a run."""
+    """Folders of a run. ``sources`` are other repositories with reusable workflows."""
 
     root: Path
     tools: Path
     work: Path
     home: Path
     python: Path
+    sources: Mapping[str, Path] = field(default_factory=dict)
 
 
 def _source(places: Places, repository: str, caller: str, path: str, ref: str) -> Path:
@@ -42,6 +43,8 @@ def _source(places: Places, repository: str, caller: str, path: str, ref: str) -
     """
     if repository == "pirlruc/commondevops":
         return places.tools
+    if repository in places.sources:
+        return places.sources[repository]
     if repository == caller:
         return places.root
     return submodule_at(places.root, path.removeprefix("caller/"), ref)

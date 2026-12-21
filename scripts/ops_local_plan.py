@@ -8,7 +8,7 @@ an error, because the run would then show something else than CI.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +18,8 @@ from ops_local_job import Job
 from ops_local_rules import unsupported
 from ops_local_tree import git
 
-_PINNED = re.compile(r"pirlruc/commondevops/\.github/workflows/([\w.-]+)@([0-9a-f]{40})$")
+TOOLS = "pirlruc/commondevops"
+_PINNED = re.compile(r"([\w.-]+/[\w.-]+)/\.github/workflows/([\w.-]+)@([0-9a-f]{40})$")
 
 
 def load(path: Path) -> dict[Any, Any]:
@@ -39,10 +40,19 @@ def call_inputs(workflow: dict[Any, Any], given: dict[str, Any]) -> dict[str, An
 class Planner:
     """Collect the jobs that a caller workflow starts."""
 
-    def __init__(self, root: Path, tools: Path, github: dict[str, Any]) -> None:
-        """Keep the folders and the ``github`` context."""
+    def __init__(
+        self, root: Path, tools: Path, github: dict[str, Any], sources: Mapping[str, Path] | None = None
+    ) -> None:
+        """Keep the folders and the ``github`` context.
+
+        Args:
+            root: Working tree of the caller.
+            tools: Checkout of this repository.
+            github: The ``github`` context.
+            sources: Other repositories whose reusable workflows are on this machine.
+        """
         self.root = root
-        self.tools = tools
+        self.sources = {TOOLS: tools, **(sources or {})}
         self.github = github
         self.not_run: list[str] = []
 
@@ -61,16 +71,20 @@ class Planner:
         """
         if uses.startswith("./"):
             return base / uses, base
-        if not (found := _PINNED.search(uses)):
+        found = _PINNED.fullmatch(uses)
+        if not found or found.group(1) not in self.sources:
             return None
-        if found.group(2) != git(self.tools, "rev-parse", "HEAD"):
-            raise ValueError(f"{found.group(1)} is pinned at {found.group(2)}, and this checkout is another commit")
-        return self.tools / ".github" / "workflows" / found.group(1), self.tools
+        repository, name, sha = found.groups()
+        folder = self.sources[repository]
+        if sha != git(folder, "rev-parse", "HEAD"):
+            raise ValueError(f"{name} is pinned at {sha}, and this checkout is another commit")
+        return folder / ".github" / "workflows" / name, folder
 
     def job_context(self, base: Path) -> dict[str, str]:
         """Return the ``job`` context, which names the repository of the workflow file."""
-        if base == self.tools:
-            return {"workflow_repository": "pirlruc/commondevops", "workflow_sha": git(base, "rev-parse", "HEAD")}
+        for repository, folder in self.sources.items():
+            if base == folder:
+                return {"workflow_repository": repository, "workflow_sha": git(base, "rev-parse", "HEAD")}
         return {"workflow_repository": self.github["repository"], "workflow_sha": self.github["sha"]}
 
     def jobs(self, path: Path, base: Path, inputs: dict[str, Any], prefix: str = "") -> Iterator[Job]:

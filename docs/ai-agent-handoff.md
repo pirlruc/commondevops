@@ -65,6 +65,9 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | CMN-LIVE-001, CMN-POLICY-001, CMN-GRCHECKOUT-001, CMN-REVIEWDUE-001, CMN-PREFLIGHT-001, CMN-VERSION-001, CMN-RELCHECK-001, CMN-REHEARSE-001 | Done (`6.25.0`) |
 | CMN-CONTRACT-001, CMN-CLIENT-001, CMN-TENANT-001, CMN-HERMETIC-001, CMN-LEAK-001, CMN-MIGRATE-001, CMN-CANARY-001, CMN-PYTEST-001, CMN-CFG-001, CMN-ACTEST-001 | Done (`6.26.0`) |
 | CMN-RESCANREF-001 | Done (`6.27.0`) |
+| CMN-TENANT-002, CMN-PYTEST-002, CMN-RESCANREF-002, CMN-RELCHECK-002, CMN-HARNESS-002, CMN-TOOLPIN-002 | Done (`6.28.0`) |
+| CMN-REQUIRED-001 | The job `required` is in `devops-ci.yml` (`6.28.0`). Open until the ruleset requires it |
+| CMN-JOBSHA-001 | Open. CI-034 deviation until 2027-03-31, waits for guardrails GR-JOBSHA-001 |
 | CMN-IMGVERIFY-001 | Done in containerdevops 6.22.0 as `verify_prefixes` of `container-compose-rescan.yml` |
 
 ## Pins
@@ -81,7 +84,7 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.22.0` index `sha256:6b451aebd6111ee1481f8deb1d5ee115e807befa4365a05ba40b18400f1ab118`. Actions amd64 `sha256:464d8a20de5ec25e493d845eaca52a0fd25b98aedf349689a4e2ef36742a8e8d`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.22.0-debian` index `sha256:c73961a206f7125d6e8f36b194f0a7b05cd75be85b4e861cf8bfd7749525b0ff`. Actions amd64 `sha256:9fd6f9e490cd81c60a4e8f71d31467f461ae3b075bda9c19f5eb05212e72fe47`. |
 | `ghcr.io/pirlruc/ci-iac` | `6.22.0` index `sha256:42a96fe97bb38792bf26b89597743c89333440ff65d821a6f2e43e3c614cb231`. Actions amd64 `sha256:3c5a74fbd056eaad2c3df1302a1a61e31e55ad9c18eceaaaedaa9ad538ea001b`. |
-| Release (reusables) | **v6.27.0**. Read the commit with `git rev-list -n1 v6.27.0`. |
+| Release (reusables) | **v6.28.0**. Read the commit with `git rev-list -n1 v6.28.0`. |
 | Release (images) | ci-lint, ci-supply-chain, and ci-iac **6.22.0**. All signed with cosign 3. |
 
 ## Local image sizes / posture (2026-08-12, `du -sxm /`)
@@ -120,6 +123,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 - **Own action in a reusable:** actionlint rejects `$/path`, and zizmor rejects `./path`. Pin the action by commit. After a change to an action, commit it first and then move the pins in the workflows.
 - **Local jobs and a private image:** each local job has its own home, and the credential helper of Docker Desktop does not work there. Mark such a harness call `github_only`.
 - **Harness inputs:** give one call of each reusable a value with a slash. The 6.24.0 harness used plain words only and missed a wrong artifact name.
+- **New job in `devops-ci.yml`:** add it to `needs` of `required`, or `check_workflow_jobs` fails.
 - **New reusable workflow:** add a passing and a failing case to `fixtures/harness/cases.yml`, or the tests fail. Add a new Python file to `ruff_paths` in `devops-ci.yml`, and a new module to `COVERED` in `scripts/run-script-tests.sh`.
 - **Local runner:** it skips steps that use `apt-get`, `sudo`, or `docker login`, and it names jobs with a write scope, a matrix, or a macOS runner. Docker Desktop does not share `/tmp`, so its work folder is under `~/.cache/commondevops-local`.
 - **syft licenses:** `licenseConcluded` is always `NOASSERTION`. The license is in `licenseDeclared`.
@@ -231,6 +235,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Recent history
 
+- 2026-12-21: **v6.28.0** (ops wave 11) proves identifiers in the tenant check, rescans a rebuilt `latest`, opens the caller harness to other repositories, and adds the job `required`.
 - 2026-12-21: **v6.27.0** lets a rescan entry name `release_image`. `scripts/newest_release_digest.py` reads the digest from the newest release that published the image, so only the images that jobs run in need a digest release. Pins containerdevops 6.22.0.
 - 2026-12-21: **v6.26.0** adds eight reusables for contracts, tenants, data and configuration, and the `mock-api` action.
 - 2026-12-21: **v6.25.0** adds five reusables for policy and releases and the `checkout-guardrails` action, and pins containerdevops 6.21.0.
@@ -350,4 +355,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-21 — v6.27.0. No deviation is open. Next: the tool pins from 2026-12-25.*
+*Last updated: 2026-12-21 — v6.28.0. One deviation is open (CI-034, review 2027-03-31). Next: the tool pins from 2026-12-25.*

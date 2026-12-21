@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from local_repos import CHECKOUT, commit, execute, repository, write
+from ops_local_checkout import Places, checkout
 from ops_local_job import Result
 
 
@@ -53,6 +54,14 @@ def test_a_folder_in_the_sparse_list_copies_its_files(caller: Path) -> None:
     tools = {"repository": "pirlruc/commondevops", "path": "_tools", "sparse-checkout": "scripts"}
     result = execute(caller, {"uses": CHECKOUT, "with": tools}, {"run": "ls _tools/scripts"})
     assert "a.sh\nb.sh" in result.log
+
+
+def test_a_named_source_is_copied_from_its_folder(caller: Path) -> None:
+    """Without a name, another repository has to be a submodule."""
+    places = Places(caller, caller, caller, caller, caller, {"o/source": caller / "tools"})
+    step = {"uses": CHECKOUT, "with": {"repository": "o/source", "path": "_s", "sparse-checkout": "scripts/a.sh"}}
+    checkout(step, places, caller / "job", {"github": {"repository": "o/caller"}})
+    assert (caller / "job/_s/scripts/a.sh").read_text() == "echo tool\n"
 
 
 def execute_again(tmp_path: Path, tools: dict[str, str]) -> Result:

@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Call every reusable workflow from a repository without its helper scripts.
+"""Call every reusable workflow of a repository from another one without its scripts.
 
 ``local`` renders the caller into a folder and runs it with the local runner.
 ``push`` sends it to an orphan ``feature-harness-<sha>`` branch of a second
-repository, waits for the run, and deletes the branch. Each workflow in
-``fixtures/harness/cases.yml`` has an input that must pass and one that must fail
-(CI-035). The commit under test has to be on GitHub for ``push``.
+repository, waits for the run, and deletes the branch. Each workflow with
+``workflow_call`` has a case in ``fixtures/harness/cases.yml``: an input that must
+pass and one that must fail, or the reason why not (CI-035). The commit under test
+has to be on GitHub for ``push``.
+
+The default is this repository. Another one passes ``--source owner/name --root .``
+and keeps its own case file.
 """
 
 from __future__ import annotations
@@ -17,15 +21,16 @@ import subprocess
 import sys
 import tempfile
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import yaml
+from ops_local_tree import copy_files
 
 ROOT = Path(__file__).resolve().parents[1]
-CASES = ROOT / "fixtures" / "harness" / "cases.yml"
-WORKFLOWS = ROOT / ".github" / "workflows"
 IAC_PAGE = ROOT / "docs" / "docker-hub-ci-iac.md"
+PINS = ("scripts_ref", "devops_ref")
 pause = time.sleep
 IDENTITY = ("-c", "user.name=harness", "-c", "user.email=harness@localhost", "-c", "commit.gpgsign=false")
 VERDICT = """python3 - <<'PY'
@@ -39,14 +44,45 @@ PY
 """
 
 
-def _interface(name: str) -> tuple[set[str], dict[str, str]]:
-    """Return the inputs of a reusable workflow and the permissions of its jobs."""
-    workflow = yaml.safe_load((WORKFLOWS / f"{name}.yml").read_text(encoding="utf-8"))
-    inputs = set((workflow[True].get("workflow_call") or {}).get("inputs") or {})
-    permissions: dict[str, str] = {}
-    for job in workflow["jobs"].values():
-        permissions |= job.get("permissions") or {}
-    return inputs, permissions
+@dataclass
+class Source:
+    """The repository under test."""
+
+    repository: str = "pirlruc/commondevops"
+    root: Path = ROOT
+
+    def data(self) -> dict[str, Any]:
+        """Return the case file."""
+        path = self.root / "fixtures" / "harness" / "cases.yml"
+        return dict(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+    def workflow(self, name: str) -> dict[Any, Any]:
+        """Return one parsed workflow."""
+        path = self.root / ".github" / "workflows" / f"{name}.yml"
+        return dict(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+    def interface(self, name: str) -> tuple[set[str], dict[str, str]]:
+        """Return the inputs of a reusable workflow and the permissions of its jobs."""
+        workflow = self.workflow(name)
+        inputs = set((workflow[True].get("workflow_call") or {}).get("inputs") or {})
+        permissions: dict[str, str] = {}
+        for job in workflow["jobs"].values():
+            permissions |= job.get("permissions") or {}
+        return inputs, permissions
+
+    def reusable(self) -> set[str]:
+        """Return the names of the workflows that another repository can call."""
+        names = (path.stem for path in (self.root / ".github" / "workflows").glob("*.yml"))
+        return {name for name in names if "workflow_call" in self.workflow(name)[True]}
+
+    def gaps(self) -> list[str]:
+        """Return one line for each reusable workflow without its cases, and each case without a workflow."""
+        cases = self.data()["cases"]
+        reusable = self.reusable()
+        lines = [f"{name} has no case" for name in sorted(reusable - set(cases))]
+        lines += [f"{name} is not a reusable workflow" for name in sorted(set(cases) - reusable)]
+        half = [name for name, case in cases.items() if not {"pass", "fail"} <= set(case) and not case.get("why")]
+        return lines + [f"{name} needs pass and fail, or why" for name in half]
 
 
 def iac_image() -> str:
@@ -61,28 +97,27 @@ def iac_image() -> str:
     return f"docker.io/{found.group(1)}"
 
 
-def call(name: str, values: dict[str, Any], sha: str) -> dict[str, Any]:
+def call(source: Source, name: str, values: dict[str, Any], sha: str) -> dict[str, Any]:
     """Return the job that calls one workflow with one set of inputs."""
-    inputs, permissions = _interface(name)
+    inputs, permissions = source.interface(name)
     given = dict(values)
     if given.get("image") == "ci-iac":
         given["image"] = iac_image()
-    if "scripts_ref" in inputs:
-        given["scripts_ref"] = sha
-    uses = f"pirlruc/commondevops/.github/workflows/{name}.yml@{sha}"
+    given |= {pin: sha for pin in PINS if pin in inputs}
+    uses = f"{source.repository}/.github/workflows/{name}.yml@{sha}"
     return {"permissions": permissions, "uses": uses, **({"with": given} if given else {})}
 
 
-def caller_workflow(cases: dict[str, Any], sha: str) -> dict[str, Any]:
+def caller_workflow(source: Source, sha: str) -> dict[str, Any]:
     """Return the workflow with one job per call and a verdict over all of them.
 
     Args:
-        cases: The ``cases`` of the fixture file.
+        source: Repository under test.
         sha: Commit under test.
     """
     jobs = {
-        f"{name.removeprefix('common-')}-{expected}": call(name, case[expected], sha)
-        for name, case in cases.items()
+        f"{name.removeprefix('common-')}-{expected}": call(source, name, case[expected], sha)
+        for name, case in source.data()["cases"].items()
         for expected in ("pass", "fail")
         if expected in case
     }
@@ -101,34 +136,39 @@ def git(folder: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=folder, check=True, capture_output=True, text=True).stdout.strip()
 
 
-def render(folder: Path, sha: str, repository: str) -> None:
+def render(source: Source, folder: Path, sha: str, repository: str) -> None:
     """Create the caller repository with two commits.
 
+    ``copy`` in the case file maps a folder of the caller to a folder of the source.
+
     Args:
+        source: Repository under test.
         folder: Empty directory.
         sha: Commit under test.
         repository: ``owner/name`` that the branch belongs to.
     """
-    data = yaml.safe_load(CASES.read_text(encoding="utf-8"))
-    workflow = yaml.safe_dump(caller_workflow(data["cases"], sha), sort_keys=False, width=1000)
+    data = source.data()
+    workflow = yaml.safe_dump(caller_workflow(source, sha), sort_keys=False, width=1000)
     git(folder, "init", "-q", "-b", f"feature-harness-{sha[:12]}")
     git(folder, "remote", "add", "origin", f"https://github.com/{repository}.git")
-    for files in ({**data["files"], ".github/workflows/caller-harness.yml": workflow}, data["changes"]):
+    for target, origin in (data.get("copy") or {}).items():
+        copy_files(source.root / origin, folder / target, [])
+    for files in ({**data["files"], ".github/workflows/caller-harness.yml": workflow}, data.get("changes") or {}):
         for name, text in files.items():
             path = folder / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
         git(folder, "add", "-A")
-        git(folder, *IDENTITY, "commit", "-qm", "test: caller harness")
+        git(folder, *IDENTITY, "commit", "-q", "--allow-empty", "-m", "test: caller harness")
         git(folder, "update-ref", "refs/remotes/origin/main", "HEAD")
 
 
-def run_local(folder: Path) -> int:
+def run_local(source: Source, folder: Path) -> int:
     """Run every call with the local runner and compare the results."""
-    cases = yaml.safe_load(CASES.read_text(encoding="utf-8"))["cases"]
+    cases = source.data()["cases"]
     skip = [f"{name.removeprefix('common-')}-{kind}" for name, case in cases.items() for kind in case.get("github_only", [])]
     command = [sys.executable, str(ROOT / "scripts" / "run_ops_local.py"), ".github/workflows/caller-harness.yml"]
-    options = ["--root", str(folder), "--skip", *skip]
+    options = ["--root", str(folder), "--source", source.repository, str(source.root), "--skip", *skip]
     done = subprocess.run([*command, *options], capture_output=True, text=True, check=False)
     print(done.stdout + done.stderr)
     results = re.findall(r"^(ok|FAILED): ([\w-]+) /", done.stdout, re.MULTILINE)
@@ -170,17 +210,23 @@ def main(argv: list[str]) -> int:
     """Render the caller and run it."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["local", "push"])
+    parser.add_argument("--source", default=Source.repository, help="Repository under test, owner/name")
+    parser.add_argument("--root", type=Path, default=ROOT, help="Checkout of the repository under test")
     parser.add_argument("--repository", default="pirlruc/containerdevops", help="Second repository")
     parser.add_argument("--minutes", type=int, default=30)
     options = parser.parse_args(argv)
-    sha = git(ROOT, "rev-parse", "HEAD")
+    source = Source(options.source, options.root.resolve())
+    if gaps := source.gaps():
+        print(*(f"error: {gap}" for gap in gaps), sep="\n", file=sys.stderr)
+        return 1
+    sha = git(source.root, "rev-parse", "HEAD")
     cache = Path.home() / ".cache" / "commondevops-local"
     cache.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="harness-", dir=cache) as name:
         folder = Path(name)
-        render(folder, sha, options.repository)
+        render(source, folder, sha, options.repository)
         if options.mode == "local":
-            return run_local(folder)
+            return run_local(source, folder)
         return run_remote(folder, options.repository, options.minutes)
 
 

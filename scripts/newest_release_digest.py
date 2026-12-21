@@ -5,7 +5,8 @@ RESCANS and POSTURE hold JSON arrays of scan entries. An entry
 with ``release_image`` (and an optional ``tag_suffix``) has no digest of its own.
 The digest comes from the section that common-release-digests writes in the
 release notes of REPOSITORY. A newer release that published the image without that
-section fails, because the scan would read an old image.
+section fails, because the scan would read an old image. A scheduled build moves
+``latest`` without a release, so ``latest`` counts when it is another image.
 
 The output maps ``results_artifact`` to ``tag@digest``. It holds no image name,
 because Actions drops an output that contains a secret, and the owner can be one.
@@ -43,6 +44,35 @@ def is_published(reference: str) -> bool:
     if any(text in done.stderr.lower() for text in ABSENT):
         return False
     raise ValueError(f"cannot read {reference}: {done.stderr.strip()}")
+
+
+def latest_digest(reference: str) -> str:
+    """Return the linux/amd64 digest of a moving tag, or an empty string without the tag."""
+    if not is_published(reference):
+        return ""
+    found = json.loads(subprocess.check_output(["docker", "manifest", "inspect", "--verbose", reference], text=True))
+    if isinstance(found, dict):
+        return str(found["Descriptor"]["digest"])
+    for item in found:
+        platform = item["Descriptor"].get("platform") or {}
+        if (platform.get("os"), platform.get("architecture")) == ("linux", "amd64"):
+            return str(item["Descriptor"]["digest"])
+    raise ValueError(f"{reference} has no linux/amd64 image")
+
+
+def newest_image(image: str, suffix: str, reference: str) -> str:
+    """Return ``tag@digest`` of ``latest`` when a rebuild moved it, or else the release.
+
+    Args:
+        image: Image name without a tag.
+        suffix: Suffix of the variant.
+        reference: ``tag@digest`` of the newest release.
+    """
+    digest = latest_digest(f"{image}:latest{suffix}")
+    if not digest or digest == reference.partition("@")[2]:
+        return reference
+    print(f"{image}:latest{suffix} was rebuilt after {reference.partition('@')[0]}")
+    return f"latest{suffix}@{digest}"
 
 
 def digest_in(body: str, reference: str) -> str:
@@ -95,7 +125,7 @@ def main() -> int:
     try:
         entries = wanted(json.dumps(json.loads(os.environ["RESCANS"]) + json.loads(os.environ["POSTURE"])))
         items = releases(os.environ["REPOSITORY"])
-        digests = {pair: newest(*pair, items, is_published) for pair in dict.fromkeys(entries.values())}
+        digests = {pair: newest_image(*pair, newest(*pair, items, is_published)) for pair in dict.fromkeys(entries.values())}
     except (KeyError, ValueError, subprocess.CalledProcessError) as error:
         print(f"::error::{error}")
         return 1

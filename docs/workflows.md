@@ -395,11 +395,22 @@ an artifact name has the raw suffix.
 
 ## Call every reusable workflow from a second repository
 
-`scripts/caller_harness.py` keeps one passing or failing call for each
+`scripts/caller_harness.py` keeps one passing and one failing call for each
 reusable workflow in `fixtures/harness/cases.yml`. `local` runs the calls on
-this machine, and `push` runs them on GitHub from a temporary branch of the
-companion repository. Run `push` before a tag. A new `common-*.yml` needs a case,
-and the tests fail without one.
+this machine, and `push` runs them on GitHub from a temporary branch of a second
+repository. Run `push` before a tag. A reusable workflow without a case, or
+without a reason, stops the harness.
+
+Another ops repository keeps its own `fixtures/harness/cases.yml` and runs the
+harness of its commondevops pin:
+
+```sh
+python scripts/caller_harness.py push --source <owner>/<repo> --root <its checkout> --repository <owner>/<second repo>
+```
+
+`copy` in the case file maps a folder of the caller to a folder of the tested
+repository, for fixtures with a lockfile. `files` is written over it, `changes` is
+the second commit, and `github_only` lists the calls that `local` skips.
 
 ## Local parity via `scripts_ref` (CMN-WF-004)
 
@@ -812,6 +823,12 @@ with 403 or 404. First, each GET has to answer the member with 2xx: a wrong URL
 or a made-up identifier would otherwise look like a refusal. 401 fails, because
 the outsider has to be a signed-in user.
 
+The member calls no other method, because it would change the data. So a GET that
+answers the member has to have the same identifiers for each POST, PUT, PATCH,
+and DELETE: `DELETE /notes/{id}` needs `GET /notes/{id}` or a GET below it. An
+open GET counts too. Without one, name the route in `unproven_routes`. A path item
+that is a `$ref` fails, because its routes are not in the document. Bundle it first.
+
 The seed file has `outsider` and `member` with their request headers, `params`
 with one value for each path parameter, and optional `routes` with a `body`,
 `query`, or `params` for one route. A parameter without a value fails the job.
@@ -824,6 +841,7 @@ The stack has to run on the runner, because the outsider also calls `DELETE`.
 | `base_url` | required | URL of the stack on this runner, such as `http://127.0.0.1:8080` |
 | `seeds` | required | Path of the JSON seed file with the headers of the outsider and of the member, and the identifiers for the path parameters |
 | `open_routes` | `""` | Routes that an outsider may read, one 'METHOD /path: reason' per line. A route without a tenant belongs here too. |
+| `unproven_routes` | `""` | Routes other than a GET whose identifiers no GET can prove to the member, one 'METHOD /path: reason' per line. |
 | `timeout_minutes` | `20` | Time limit of the job |
 | `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
 
@@ -920,6 +938,7 @@ this repository.
 |-------|---------|-------|
 | `tests` | `scripts/tests` | Folder of the tests |
 | `source` | `scripts` | Folder of the scripts. It is on PYTHONPATH and is what coverage counts. |
+| `omit` | `""` | Comma-separated file patterns that coverage does not count. Empty leaves out the tests folder. For tests beside the scripts: `scripts/test_*.py` |
 | `runner` | `unittest` | unittest or pytest |
 | `min_coverage` | `95` | Lowest branch coverage in percent. 0 measures nothing. |
 | `run_ruff` | `true` | Run ruff check on source and tests. The caller owns the ruff configuration. |
@@ -1010,7 +1029,7 @@ permissions).
 | `check_ignore_horizon` | `false` | Fail when a scanner ignore is past `vuln_ignore_max_days` (DOCKER-SEC-001); needs `guardrails_token` |
 | `check_schedule_liveness` | `false` | Warn when a scheduled workflow has not run for two periods plus 24 hours (advisory, CI-063). Requires `actions: read` on the caller job |
 | `check_workflow_policy` | `false` | Fail on reusable concurrency-group (CI-058) or top-level permissions (CI-025) policy violations. A reusable with a target input names an input in its group, and a dispatch branch compares `github.workflow` with its own name. Requires `contents: read` on the caller job |
-| `check_workflow_jobs` | `false` | Fail when a job depends on a skippable job without a status function and the named results (CI-071), when an optional ref input has no `github.sha` fallback, or when a job with a write scope accepts a branch as its ref input (CI-034) |
+| `check_workflow_jobs` | `false` | Fail when a job depends on a skippable job without a status function and the named results (CI-071), when an optional ref input has no `github.sha` fallback, when a job with a write scope accepts a branch as its ref input (CI-034), or when the job `required` calls `common-required-jobs` and does not need every other job of its workflow (CI-044). A job that only a schedule starts can be left out |
 | `pinned_link_lint` | `false` | Run the link linter of the pinned commondevops revision (see `common-doc-verify.yml`) |
 | `ruff_paths` | `""` | Paths for the doc-verify ruff check |
 | `yaml_files` | `""` | YAML files for the doc-verify parser |
@@ -1065,6 +1084,8 @@ Scan the newest published image without a literal digest (CI-029):
   image is skipped.
 - A release that published the image and has no digest section fails, and so does
   a registry that the job cannot read.
+- A scheduled build moves `latest` without a release. When `latest<tag_suffix>` is
+  another image than the newest release, the scan reads `latest`.
 - `results_artifact` must be unique in both lists.
 - Keep a literal digest for an image that a job runs in (CI-026).
 

@@ -17,4 +17,18 @@
 # 2026-12-21. scripts/ci-overrides.txt installs fixed mcp and wcmatch releases,
 # and the DHI base ships OpenSSL 3.5.10.
 
-deviations: []
+deviations:
+  - id: CI-034
+    key: script_revision_source
+    epic: CMN-JOBSHA-001
+    why: >-
+      CI-034 asks for an explicit input with the revision of the scripts. The
+      reusable workflows that check out their own scripts without such an input
+      read job.workflow_sha instead. GitHub sets it to the commit of the called
+      workflow, so it cannot differ from the pin of the caller. A step stops the
+      job when the value is not a full commit SHA. guardrails GR-JOBSHA-001
+      (https://github.com/pirlruc/guardrails/issues/836) proposes to accept this
+      source. The direction was approved on 2026-12-21.
+    owner: pirlruc
+    approved_by: pirlruc
+    review: 2027-03-31

@@ -80,7 +80,7 @@ on:
         type: boolean
         default: false
       check_workflow_jobs:
-        description: Fail on a job skipped through its needs, a privileged job that takes a branch as its ref input, or a result name that parallel calls share (CI-034, CI-058, CI-071)
+        description: Fail on a job skipped through its needs, a privileged job that takes a branch as its ref input, a result name that parallel calls share, or a job 'required' that leaves a job out (CI-034, CI-044, CI-058, CI-071)
         required: false
         type: boolean
         default: false

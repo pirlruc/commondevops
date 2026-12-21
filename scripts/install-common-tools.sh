@@ -44,11 +44,11 @@ GRYPE_SHA256="${GRYPE_SHA256:-f1ba7e2917ee1395618de20a98da0aa7c0fb17889277976510
 GRANT_VERSION="${GRANT_VERSION:-0.8.0}"
 GRANT_SHA256="${GRANT_SHA256:-d0e545dd4ce42566c1a0fc97c355777a4ad0375f67508359ade40d1d80a11074}"
 # https://github.com/mvdan/sh/releases
-SHFMT_VERSION="${SHFMT_VERSION:-3.11.0}"
-SHFMT_SHA256="${SHFMT_SHA256:-1904ec6bac715c1d05cd7f6612eec8f67a625c3749cb327e5bfb4127d09035ff}"
+SHFMT_VERSION="${SHFMT_VERSION:-3.15.0}"
+SHFMT_SHA256="${SHFMT_SHA256:-f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41}"
 # https://github.com/lycheeverse/lychee/releases
-LYCHEE_VERSION="${LYCHEE_VERSION:-0.18.1}"
-LYCHEE_SHA256="${LYCHEE_SHA256:-0d48569e2dc11c1917fa98321dfd7aa675fba03b79f41e8e74afa3223e30d379}"
+LYCHEE_VERSION="${LYCHEE_VERSION:-0.24.2}"
+LYCHEE_SHA256="${LYCHEE_SHA256:-1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a}"
 
 should_install() {
 	local name="$1"
@@ -134,7 +134,8 @@ install_pinned grant install_member grant \
 install_pinned shfmt install_program shfmt \
 	"${GH}/mvdan/sh/releases/download/v${SHFMT_VERSION}/shfmt_v${SHFMT_VERSION}_linux_amd64" "${SHFMT_SHA256}"
 install_pinned lychee install_member lychee \
-	"${GH}/lycheeverse/lychee/releases/download/lychee-v${LYCHEE_VERSION}/lychee-x86_64-unknown-linux-gnu.tar.gz" "${LYCHEE_SHA256}"
+	"${GH}/lycheeverse/lychee/releases/download/lychee-v${LYCHEE_VERSION}/lychee-x86_64-unknown-linux-gnu.tar.gz" "${LYCHEE_SHA256}" \
+	"lychee-x86_64-unknown-linux-gnu/lychee"
 
 echo "Tool install complete. PATH=${PATH}"
 # Later steps do not inherit this process PATH. The private images already
