@@ -16,7 +16,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [6.22.1] - 2026-12-21
 
-Digest release: no change under `docker/`, so no image is republished.
+Digest and fix release: no change under `docker/`, so no image is republished.
 
 ### Changed
 
