@@ -40,16 +40,16 @@ and semgrep. Not a product runtime — no `HEALTHCHECK`.
 | `latest-alpine` | Latest non-prerelease Alpine publish |
 | `sha-<git>` / `sha-<git>-alpine` / `sha-<git>-debian` | Exact git SHA of the published commit |
 
-From 5.3.0, Debian owns unsuffixed tags and `latest`. semgrep 1.179.0 has
+From 5.3.0, Debian owns unsuffixed tags and `latest`. semgrep has
 no musllinux wheel, so the Alpine variant does not include semgrep. Prefer an
 explicit `-alpine` / `-debian` suffix when the libc matters; prefer a digest
 in production. A monthly rebuild may move `latest` off the SemVer tag — pin
 the digest, not `latest`.
 
 ```bash
-docker pull pirlruc/ci-lint:6.20.0
+docker pull pirlruc/ci-lint:6.21.0
 # or
-docker pull pirlruc/ci-lint:6.20.0-alpine
+docker pull pirlruc/ci-lint:6.21.0-alpine
 docker pull pirlruc/ci-lint@sha256:7701a9e6ae85efe9bf080f6836afa74e08e054f33efeeb255f70f66416109a24
 ```
 
@@ -57,7 +57,7 @@ docker pull pirlruc/ci-lint@sha256:7701a9e6ae85efe9bf080f6836afa74e08e054f33efee
 
 ```bash
 docker run --rm -v "$PWD:/workspace:ro" -w /workspace \
-  pirlruc/ci-lint:6.20.0 \
+  pirlruc/ci-lint:6.21.0 \
   actionlint .github/workflows/*.yml
 ```
 
@@ -70,7 +70,7 @@ docker run --rm \
   --security-opt no-new-privileges \
   --tmpfs /tmp:rw,noexec,nosuid,size=256m \
   -v "$PWD:/workspace:ro" -w /workspace \
-  pirlruc/ci-lint:6.20.0 \
+  pirlruc/ci-lint:6.21.0 \
   semgrep scan --config auto --error .
 ```
 

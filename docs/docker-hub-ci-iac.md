@@ -35,8 +35,8 @@ docker pull pirlruc/ci-iac@sha256:0b5cf3cf49b97adf8d7f2061d1096ef6398734db53823b
 
 | Tool | Version |
 |------|---------|
-| OpenTofu | 1.13.2, rebuilt with Go 1.27.3 |
-| tflint | 0.65.0 |
+| OpenTofu | 1.13.12, rebuilt with Go 1.27.5 |
+| tflint | 0.66.0 |
 | sops | 3.13.3, rebuilt with Go 1.27 |
 | age | 1.3.2, rebuilt with Go 1.27 |
 | ansible-lint | 26.10.1 |

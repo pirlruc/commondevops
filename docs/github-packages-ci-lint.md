@@ -38,7 +38,7 @@ and semgrep. Not a product runtime — no `HEALTHCHECK`.
 | `latest-alpine` | Latest non-prerelease Alpine publish |
 | `sha-<git>` / `sha-<git>-alpine` / `sha-<git>-debian` | Exact git SHA of the published commit |
 
-From 5.3.0, Debian owns unsuffixed tags and `latest`. semgrep 1.179.0 has
+From 5.3.0, Debian owns unsuffixed tags and `latest`. semgrep has
 no musllinux wheel, so the Alpine variant does not include semgrep. Prefer an
 explicit `-alpine` / `-debian` suffix when the libc matters; prefer a digest
 in production. A monthly rebuild may move `latest` off the SemVer tag — pin
@@ -49,14 +49,14 @@ the digest, not `latest`.
 If the package is public, anonymous pulls work:
 
 ```bash
-docker pull ghcr.io/pirlruc/ci-lint:6.20.0
+docker pull ghcr.io/pirlruc/ci-lint:6.21.0
 ```
 
 If the package is private, authenticate with a PAT that has `read:packages`:
 
 ```bash
 echo "$CR_PAT" | docker login ghcr.io -u USERNAME --password-stdin
-docker pull ghcr.io/pirlruc/ci-lint:6.20.0
+docker pull ghcr.io/pirlruc/ci-lint:6.21.0
 # or
 docker pull ghcr.io/pirlruc/ci-lint@sha256:7701a9e6ae85efe9bf080f6836afa74e08e054f33efeeb255f70f66416109a24
 ```
@@ -84,7 +84,7 @@ Grant the package **Actions** Read access for the calling repository when using
 
 ```bash
 docker run --rm -v "$PWD:/workspace:ro" -w /workspace \
-  ghcr.io/pirlruc/ci-lint:6.20.0 \
+  ghcr.io/pirlruc/ci-lint:6.21.0 \
   actionlint .github/workflows/*.yml
 ```
 
@@ -97,7 +97,7 @@ docker run --rm \
   --security-opt no-new-privileges \
   --tmpfs /tmp:rw,noexec,nosuid,size=256m \
   -v "$PWD:/workspace:ro" -w /workspace \
-  ghcr.io/pirlruc/ci-lint:6.20.0 \
+  ghcr.io/pirlruc/ci-lint:6.21.0 \
   semgrep scan --config auto --error .
 ```
 
