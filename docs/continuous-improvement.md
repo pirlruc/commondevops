@@ -134,6 +134,7 @@ Provenance after human merge+sync uses these prefixes and the PR description; do
 | Area | Intent |
 |------|--------|
 | `.github/workflows/` | Reusable `common-*` workflows, `devops-security-orchestrator`, self CI, and the ci-lint / ci-supply-chain / ci-iac callers of the container image pipeline. Consumers pass `runs_on` as JSON; the default is a versioned hosted label. Unsigned release callers use `common-release.yml` and grant `contents: write` only. |
+| `.github/actions/` | Composite actions. A reusable workflow here pins them by commit, as other repositories do, because actionlint does not accept the self-repository form yet |
 | `docker/ci-lint/` / `docker/ci-supply-chain/` / `docker/ci-iac/` | CI images. ci-iac is OpenTofu, tflint, sops, age, and ansible-lint, and is not part of ci-lint. Which variant owns unsuffixed tags is in the image workflow and registry docs; derive it from the checkout |
 | `scripts/` | Install, local run of the reusable jobs, caller harness, workflow and suppression checkers, license gate, DHI pin refresh |
 | `fixtures/` | Inputs that must pass or fail for the self tests and the caller harness |

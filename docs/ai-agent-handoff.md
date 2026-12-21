@@ -6,7 +6,7 @@
 |-------|-------|
 | **Folder** | `ops/commondevops/` |
 | **Remote** | <https://github.com/pirlruc/commondevops> (public). Image publishes are finished. The owner can set the repo private. Do not change visibility from an agent session. |
-| **Branch** | `main`. Release **v6.24.1**. Guardrails **1.23.0** (`dbf920f7bdf22f763221895a05be995aa1bb6bc5`). Scaffold **1.23.0** (`6147210a9d803e4d94833f325843cd50dc27fa9b`), infra archetype. |
+| **Branch** | `main`. Release **v6.25.0**. Guardrails **1.23.0** (`dbf920f7bdf22f763221895a05be995aa1bb6bc5`). Scaffold **1.23.0** (`6147210a9d803e4d94833f325843cd50dc27fa9b`), infra archetype. |
 | **Role** | Reusable GitHub Actions for infra lint, secrets/SAST, supply-chain, Scorecard, OpenTofu, SOPS, release + `ci-lint` / `ci-supply-chain` / `ci-iac` images |
 | **Type** | CI infrastructure |
 
@@ -19,7 +19,7 @@ matching `scripts_ref` + `checkout_token`. `common-doc-verify.yml` /
 `common-scaffold-verify.yml` ship in 4.1.0; older pins do not have them.
 
 Companion: [containerdevops](https://github.com/pirlruc/containerdevops)
-**6.20.0** (`e8b01191a7244cb51b62c572c023d9052be55840`). Callers compose GHCR
+**6.21.0** (`c6cb0fd838b2fcc604fc8b7bca513c2a423e4d0d`). Callers compose GHCR
 refs from `handoff_package` + `digest`.
 `common-doc-verify.yml` / `common-scaffold-verify.yml` shipped in **4.1.0**
 (`dcd9ca1c4eb8faedba170fef5dbecc61d7b284b3`) and remain. Callers must re-pin
@@ -62,6 +62,7 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | CMN-CALLER-001, CMN-GATE-002, CMN-DRIFT-002, CMN-SUPP-003, CMN-ALERT-001, CMN-SKIPNEEDS-001, CMN-CONC-003, CMN-INREF-001, CMN-LINKLINT-001, CMN-REL-001, CMN-OPENAPI-001, CMN-SELFPACK-001 | Done (`6.21.0`) |
 | CMN-MCP-001, CMN-DIVE-001, CMN-GITLEAKS-001, CMN-IACGO-001 | Done (`6.22.0`). No deviation is open |
 | CMN-RECON-003, CMN-SECORCH-003, CMN-ARTNAME-001, CMN-NESTED-001, CMN-REL-002, CMN-PARITY-002, CMN-HARNESS-001 | Done (`6.24.0`) |
+| CMN-LIVE-001, CMN-POLICY-001, CMN-GRCHECKOUT-001, CMN-REVIEWDUE-001, CMN-PREFLIGHT-001, CMN-VERSION-001, CMN-RELCHECK-001, CMN-REHEARSE-001 | Done (`6.25.0`) |
 
 ## Pins
 
@@ -70,14 +71,14 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 | guardrails submodule | tag **1.23.0** → `dbf920f7bdf22f763221895a05be995aa1bb6bc5` |
 | github-scaffold submodule | tag **1.23.0** → `6147210a9d803e4d94833f325843cd50dc27fa9b` |
 | methodologies (links only; not a submodule) | tag **1.19.0** |
-| containerdevops (all `uses:` and `scripts_ref`) | tag **6.20.0** → `e8b01191a7244cb51b62c572c023d9052be55840` |
+| containerdevops (all `uses:` and `scripts_ref`) | tag **6.21.0** → `c6cb0fd838b2fcc604fc8b7bca513c2a423e4d0d` |
 | actions/checkout | `3d3c42e…` (v7.0.1) |
 | `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.22.0` index `sha256:b8fe6f88d6d5bdc5e574e2125792a64adefa78e30d1955b2acd20e58aff6d77c`. Actions amd64 `sha256:2794301842c92ac6c63b75bdae7ca4f833f4cc4d20ca28b23664bf0414af38b3`. |
 | `ghcr.io/pirlruc/ci-lint` (alpine) | `6.22.0-alpine` index `sha256:4ab44a2b4b58602b5d5e7c3bb325cd6c5089554400d6340c81c304a9b3b4b5d2`. Actions amd64 `sha256:127225b8d9093c27d65cd2530eceb55b17b47dfea32f54634296ba1550668fb1`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.22.0` index `sha256:6b451aebd6111ee1481f8deb1d5ee115e807befa4365a05ba40b18400f1ab118`. Actions amd64 `sha256:464d8a20de5ec25e493d845eaca52a0fd25b98aedf349689a4e2ef36742a8e8d`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.22.0-debian` index `sha256:c73961a206f7125d6e8f36b194f0a7b05cd75be85b4e861cf8bfd7749525b0ff`. Actions amd64 `sha256:9fd6f9e490cd81c60a4e8f71d31467f461ae3b075bda9c19f5eb05212e72fe47`. |
 | `ghcr.io/pirlruc/ci-iac` | `6.22.0` index `sha256:42a96fe97bb38792bf26b89597743c89333440ff65d821a6f2e43e3c614cb231`. Actions amd64 `sha256:3c5a74fbd056eaad2c3df1302a1a61e31e55ad9c18eceaaaedaa9ad538ea001b`. |
-| Release (reusables) | **v6.24.1**. Read the commit with `git rev-list -n1 v6.24.1`. |
+| Release (reusables) | **v6.25.0**. Read the commit with `git rev-list -n1 v6.25.0`. |
 | Release (images) | ci-lint, ci-supply-chain, and ci-iac **6.22.0**. All signed with cosign 3. |
 
 ## Local image sizes / posture (2026-08-12, `du -sxm /`)
@@ -112,6 +113,9 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Known pitfalls
 
+- **Commit of a called workflow:** `github.workflow_sha` is the caller. `job.workflow_sha` is the called file. actionlint 1.7.12 does not know that key, so the workflows read it from `toJSON(job)`.
+- **Own action in a reusable:** actionlint rejects `$/path`, and zizmor rejects `./path`. Pin the action by commit. After a change to an action, commit it first and then move the pins in the workflows.
+- **Local jobs and a private image:** each local job has its own home, and the credential helper of Docker Desktop does not work there. Mark such a harness call `github_only`.
 - **Harness inputs:** give one call of each reusable a value with a slash. The 6.24.0 harness used plain words only and missed a wrong artifact name.
 - **New reusable workflow:** add a passing and a failing case to `fixtures/harness/cases.yml`, or the tests fail. Add a new Python file to `ruff_paths` in `devops-ci.yml`, and a new module to `COVERED` in `scripts/run-script-tests.sh`.
 - **Local runner:** it skips steps that use `apt-get`, `sudo`, or `docker login`, and it names jobs with a write scope, a matrix, or a macOS runner. Docker Desktop does not share `/tmp`, so its work folder is under `~/.cache/commondevops-local`.
@@ -220,11 +224,11 @@ python3 .github/scaffold/scripts/issues-sync.py \
 ## Suggested next work
 
 1. Other ops repositories still pin older commondevops and containerdevops refs. Their adoption Epics are filed in each repository: androiddevops AND-OPS-001 (#85), cppdevops CPPD-WAVE6-001 (#228), nodedevops NDO-WAVE6-001 (#18), pydevops PDO-WAVE6-001 (#312), rustdevops RDO-CMN-001 (#22).
-2. 6.25.0: policy and release helpers (CMN-LIVE-001, CMN-POLICY-001, CMN-GRCHECKOUT-001, CMN-REVIEWDUE-001, CMN-PREFLIGHT-001, CMN-VERSION-001, CMN-RELCHECK-001, CMN-REHEARSE-001).
-3. 6.26.0: test and data workflows. 6.27.0: CMN-RESCANREF-001, after a containerdevops release.
+2. 6.26.0: test and data workflows. 6.27.0: CMN-RESCANREF-001, after a containerdevops release.
 
 ## Recent history
 
+- 2026-12-21: **v6.25.0** adds five reusables for policy and releases and the `checkout-guardrails` action, and pins containerdevops 6.21.0.
 - 2026-12-21: **v6.24.1** cleans `concurrency_suffix` for artifact names. 6.24.0 failed for a caller that passes a path.
 - 2026-12-21: **v6.24.0** (ops wave 10) makes gates fail when they check nothing, installs the pinned tool instead of the one on the runner, and adds the local runner and the caller harness.
 - 2026-12-21: **v6.23.0** (ops wave 8) pins containerdevops 6.20.0, fixes `common-buf` below the root, and makes four reusables fail when they have nothing to check (CMN-GATE-003).
@@ -341,4 +345,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-21 — v6.24.1. No deviation is open. Next: 6.25.0, policy and release helpers.*
+*Last updated: 2026-12-21 — v6.25.0. No deviation is open. Next: 6.26.0, test and data workflows.*

@@ -5,6 +5,32 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.25.0] - 2026-12-21
+
+Workflow release: no image is republished.
+
+### Stricter gates
+
+- `common-threshold-drift`, `ops-repo-ci` with `check_ignore_horizon`, and `common-policy` fail with the name of the secret when the guardrails token is empty. The job failed before too, at the checkout and without a reason.
+
+### Added
+
+- `common-policy`: dates of scanner ignores, workflow policy, and silent schedules in one job. A caller needs one `uses:` line and no script of its own (CMN-POLICY-001, CMN-LIVE-001).
+- `.github/actions/checkout-guardrails`: check out the private guardrails submodule at the pinned commit (CMN-GRCHECKOUT-001).
+- `common-deviation-reminder`: one issue for each deviation that is close to its review date (CMN-REVIEWDUE-001).
+- `common-version-preflight`: the version sources agree on a pull request, and match the tag on a release. It stops before the first side effect when the release exists (CMN-PREFLIGHT-001, CMN-VERSION-001).
+- `common-release-rehearsal`: the build side of a release on a pull request, with read permission and without a public signature (CMN-REHEARSE-001).
+- `common-release-verify`: assets, checksums, signatures, provenance, and image digests of a published release, also of an older tag (CMN-RELCHECK-001).
+- `devops-security-orchestrator`: an entry of `rescans` takes `dockle_ignore`, `dockle_accept_files`, and `vendor_vex`. The last one is for advisory entries: a blocking entry with it fails.
+
+### Changed
+
+- Every containerdevops caller pins 6.21.0. The `ci-lint` caller passes `dockle_accept_files: settings.py`, because containerdevops no longer exempts an image by default.
+- The posture scans use the statements of the image vendor (`vendor_vex`), and list each finding that they hide.
+- `common-release` and `common-release-sign` select the files and write the checksums with one script. The script comes from the commit of the called workflow.
+- `scripts_ref` of `common-release-sign` is deprecated and ignored.
+- The local runner runs composite actions and has the `job` context.
+
 ## [6.24.1] - 2026-12-21
 
 Workflow release: no image is republished. Skip 6.24.0 when you pass a path as `concurrency_suffix`.

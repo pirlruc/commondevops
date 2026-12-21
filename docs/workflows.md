@@ -352,8 +352,8 @@ reusables against this repository (`scripts_ref: ${{ github.sha }}`).
 Weekly secrets/SAST, supply-chain, Scorecard, token audit, and registry rescans
 of the published linux/amd64 images through
 [`devops-security-orchestrator.yml`](#devops-security-orchestratoryml) and
-containerdevops `container-published-rescan.yml` at 6.20.0
-(`e8b01191a7244cb51b62c572c023d9052be55840`). The rescan targets move
+containerdevops `container-published-rescan.yml` at 6.21.0
+(`c6cb0fd838b2fcc604fc8b7bca513c2a423e4d0d`). The rescan targets move
 with each image release, and their SARIF categories match the `image_name`-derived
 categories uploaded by `container-image-pipeline.yml` at that same commit.
 
@@ -418,8 +418,8 @@ The same SHA is the sparse-checkout ref for this runner.
 
 ## Published-image rescan caller (CMN-RESCAN-001)
 
-Copy-ready job. Pin containerdevops **6.20.0**
-(`e8b01191a7244cb51b62c572c023d9052be55840`) for both `uses:` and `scripts_ref`.
+Copy-ready job. Pin containerdevops **6.21.0**
+(`c6cb0fd838b2fcc604fc8b7bca513c2a423e4d0d`) for both `uses:` and `scripts_ref`.
 Digest-pin the image (CI-026); do not float on `:latest`.
 
 ```yaml
@@ -430,10 +430,10 @@ Digest-pin the image (CI-026); do not float on `:latest`.
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@e8b01191a7244cb51b62c572c023d9052be55840 # 6.20.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@c6cb0fd838b2fcc604fc8b7bca513c2a423e4d0d # 6.21.0
     with:
       image: ghcr.io/pirlruc/<image>@sha256:<digest>
-      scripts_ref: e8b01191a7244cb51b62c572c023d9052be55840 # 6.20.0
+      scripts_ref: c6cb0fd838b2fcc604fc8b7bca513c2a423e4d0d # 6.21.0
       pkg_types: library
       ignorefile: docker/<image>/.trivyignore.yaml
       results_artifact: published-<image>-scan
@@ -818,8 +818,8 @@ string `""` fails closed (`fromJSON('')` errors).
 
 | Input | Type | Default | Notes |
 |-------|------|---------|-------|
-| `rescans` | string | `"[]"` | Optional JSON array of library image scans (`image`, `pkg_types`, `ignorefile`, `results_artifact`, `sarif_category`, `blocking`, optional `verify_signature`). Empty `"[]"` skips `rescan`. |
-| `posture_rescans` | string | `"[]"` | Optional JSON array of advisory `os,library` image scans (same shape; `blocking` is always `false`). Empty `"[]"` skips `posture`. |
+| `rescans` | string | `"[]"` | Optional JSON array of library image scans (`image`, `pkg_types`, `ignorefile`, `results_artifact`, `sarif_category`, `blocking`, optional `verify_signature`, `run_dockle`, `dockle_ignore`, `dockle_accept_files`). Empty `"[]"` skips `rescan`. |
+| `posture_rescans` | string | `"[]"` | Optional JSON array of advisory `os,library` image scans (same shape; `blocking` is always `false`). `vendor_vex: true` hides the findings that the image vendor states as not affected, and lists each one. Empty `"[]"` skips `posture`. |
 | `blocking` | bool | `true` | Applies to `secrets-sast`, `supply-chain`, `scorecard` (`inputs.blocking && github.event.repository.private == false`), and `rescan` (`inputs.blocking && matrix.scan.blocking`). Does not apply to `posture` or `token-audit`. |
 | `scripts_ref` | string | `""` | `commondevops` SHA for script checkouts. Cross-repo callers pass the `uses:` pin (CI-034); empty uses `github.sha`. |
 | `container_image` | string | `""` | Job image for `secrets-sast` and `supply-chain`. Empty uses the digest-pinned `ci-lint` and `ci-supply-chain` images. Those packages need read access, and without it the job stops with `manifest unknown`. |

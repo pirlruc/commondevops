@@ -1859,7 +1859,7 @@ milestones:
           - APP-SQL-001
           - CI-034
       - id: CMN-POLICY-001
-        status: open
+        status: done
         title: Add reusable ignore-horizon and workflow-policy jobs
         overview:
           problem: >-
@@ -1920,7 +1920,7 @@ milestones:
           - APP-LOG-001
           - CI-008
       - id: CMN-PREFLIGHT-001
-        status: open
+        status: done
         title: Stop a release before its first side effect
         overview:
           problem: >-
@@ -1951,7 +1951,7 @@ milestones:
           - REL-PUB-001
           - CI-018
       - id: CMN-RELCHECK-001
-        status: open
+        status: done
         title: Verify the assets of a published release
         overview:
           problem: >-
@@ -1982,7 +1982,7 @@ milestones:
           - SC-PROV-001
           - REL-PUB-001
       - id: CMN-REHEARSE-001
-        status: open
+        status: done
         title: Rehearse a release without publishing
         overview:
           problem: >-
@@ -4369,7 +4369,7 @@ milestones:
         - CI-018
         - CI-034
     - id: CMN-VERSION-001
-      status: open
+      status: done
       title: Check that a tag and each version source agree
       decision: >-
         In the context of repositories that name their version in several
@@ -4394,11 +4394,11 @@ milestones:
       - CI-035
       tasks:
       - id: CMN-VERSION-001-T1
-        status: open
+        status: done
         title: Add the version check workflow
         instructions:
           files:
-          - .github/workflows/common-version-check.yml
+          - .github/workflows/common-version-preflight.yml
           - docs/workflows.md
         verification:
         - sh scripts/check-ci-local.sh
@@ -4406,7 +4406,7 @@ milestones:
         - REL-VER-003
         - CI-035
     - id: CMN-GRCHECKOUT-001
-      status: open
+      status: done
       title: Check out the private guardrails pin with one action
       decision: >-
         In the context of callers that need the private guardrails submodule,
@@ -4432,7 +4432,7 @@ milestones:
       - CI-025
       tasks:
       - id: CMN-GRCHECKOUT-001-T1
-        status: open
+        status: done
         title: Add the composite action
         instructions:
           files:
@@ -4506,7 +4506,7 @@ milestones:
         - CI-070
         - CI-034
     - id: CMN-REVIEWDUE-001
-      status: open
+      status: done
       title: Open a reminder before a deviation review date
       decision: >-
         In the context of deviations with a review date of at most 14 days, facing builds that fail on the day a date passes, we decided a scheduled job that opens one issue a few days before the date, to achieve a review with a new scan instead of a late renewal, accepting one more scheduled job.
@@ -4525,7 +4525,7 @@ milestones:
       - CI-025
       tasks:
       - id: CMN-REVIEWDUE-001-T1
-        status: open
+        status: done
         title: Add the reminder reusable workflow
         instructions:
           files:
@@ -4698,7 +4698,7 @@ milestones:
         verification:
         - A dispatch from a repository without package access passes
     - id: CMN-LIVE-001
-      status: open
+      status: done
       title: Check schedule liveness from any repository with one reusable job
       decision: >-
         In the context of repositories that run scheduled workflows, facing
@@ -4728,11 +4728,11 @@ milestones:
       - CI-025
       tasks:
       - id: CMN-LIVE-001-T1
-        status: open
-        title: Add common-schedule-liveness.yml and document its caller
+        status: done
+        title: Add the liveness check to common-policy.yml and document its caller
         instructions:
           files:
-          - .github/workflows/common-schedule-liveness.yml
+          - .github/workflows/common-policy.yml
           - docs/workflows.md
         verification:
         - sh scripts/check-ci-local.sh
