@@ -26,6 +26,7 @@ Workflow release: no image is republished.
 - `artifact-sweep` passed when it could not list the artifacts or the caches (CI-035, CMN-GATEINT-001).
 - A code scanning upload that fails in `common-supply-chain` or `common-scorecard` shows a warning (CMN-GATEINT-001).
 - `common-suppression-diff` has a base branch on a schedule (CMN-GATEINT-001).
+- Two calls of `common-suppression-diff` with different inputs cancelled each other (CI-058, CMN-GATEINT-001).
 
 ## [6.28.0] - 2026-12-21
 

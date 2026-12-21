@@ -60,7 +60,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: suppression-diff-${{ github.workflow }}-${{ github.ref }}
+  group: suppression-diff-${{ github.workflow }}-${{ github.ref }}-${{ inputs.base_ref }}-${{ inputs.pinned_script }}
   cancel-in-progress: true
 
 jobs:
