@@ -175,7 +175,7 @@ jobs:
         id: gitlinks
         if: inputs.checkout_guardrails && github.event.pull_request.user.login != 'dependabot[bot]'
         run: |
-          guardrails="$(git rev-parse 'HEAD:docs/guardrails' 2>/dev/null || true)"
+          guardrails="$(git rev-parse --verify --quiet 'HEAD:docs/guardrails' || true)"
           echo "guardrails=${guardrails}" >> "${GITHUB_OUTPUT}"
 
       - name: Checkout docs/guardrails at the gitlink

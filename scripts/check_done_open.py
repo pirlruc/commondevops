@@ -3,16 +3,24 @@
 
 Token-optional (CMN-RECON-001). With no GH_TOKEN / GITHUB_TOKEN, print the gap
 and exit 0. Does not treat a missing network call as a pass of the comparison.
+
+The push to main starts seconds after a merge, and the issue sync follows it.
+``--wait-minutes`` repeats the lookup until the issues close or the time is over.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import subprocess
 import sys
+import time
 
 import yaml
+
+POLL_SECONDS = 30.0
+pause = time.sleep
 
 
 def _walk_done_ids(node: object, found: list[str]) -> None:
@@ -133,24 +141,51 @@ def _resolve_lookup_config(manifest: str) -> tuple[str, str] | None:
     return repo, token
 
 
-def main() -> int:
+def still_open(repo: str, token: str, ids: list[str], wait_seconds: float) -> list[str]:
+    """Return the done ids that stay open until the time is over.
+
+    Args:
+        repo: GitHub repository in ``OWNER/NAME`` form.
+        token: GitHub token.
+        ids: Manifest ids whose status is ``done``.
+        wait_seconds: How long to repeat the lookup.
+
+    Returns:
+        The ids that an open issue still names. Empty when all are closed.
+    """
+    deadline = time.monotonic() + wait_seconds
+    while True:
+        titles = open_titles(repo, token)
+        stale = [item for item in ids if any(f"[{item}]" in title for title in titles)]
+        left = deadline - time.monotonic()
+        if not stale or left <= 0:
+            return stale
+        print(f"waiting for the issue sync ({left:.0f} s left): {', '.join(stale)}", flush=True)
+        pause(min(POLL_SECONDS, left))
+
+
+def main(argv: list[str]) -> int:
     """Compare done manifest ids against open GitHub issues.
+
+    Args:
+        argv: Command line without the program name.
 
     Returns:
         0 when no done id is still open (or lookup skipped), 1 otherwise.
     """
-    manifest = sys.argv[1] if len(sys.argv) > 1 else "docs/issues.yml"
-    config = _resolve_lookup_config(manifest)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", nargs="?", default="docs/issues.yml")
+    parser.add_argument("--wait-minutes", type=float, default=0)
+    options = parser.parse_args(argv)
+    config = _resolve_lookup_config(options.manifest)
     if config is None:
         return 0
-    repo, token = config
-    ids = done_ids(manifest)
+    ids = done_ids(options.manifest)
     try:
-        titles = open_titles(repo, token)
+        stale = still_open(*config, ids, options.wait_minutes * 60)
     except (OSError, json.JSONDecodeError, subprocess.TimeoutExpired) as exc:
         print(f"error: GitHub issue lookup failed: {exc}", file=sys.stderr)
         return 1
-    stale = [item for item in ids if any(f"[{item}]" in title for title in titles)]
     if not stale:
         print(f"done-vs-open: {len(ids)} done ids, none still open")
         return 0
@@ -159,4 +194,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

@@ -16,6 +16,15 @@ verify_sha256() {
 	fi
 }
 
+# The CI images have Python and no curl.
+download() {
+	if command -v curl >/dev/null 2>&1; then
+		curl --retry 2 --retry-delay 2 --retry-all-errors --fail --silent --show-error --location --output "$2" "$1"
+	else
+		python3 -c 'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' "$1" "$2"
+	fi
+}
+
 # A transport failure is retried. A checksum mismatch is not: the bytes are wrong.
 fetch_verified() {
 	local url="$1"
@@ -23,7 +32,7 @@ fetch_verified() {
 	local expected="$3"
 	local attempt
 	for attempt in 1 2 3; do
-		if curl --retry 2 --retry-delay 2 --retry-all-errors --fail --silent --show-error --location --output "${dest}" "${url}"; then
+		if download "${url}" "${dest}"; then
 			if verify_sha256 "${dest}" "${expected}"; then
 				return 0
 			fi
@@ -40,4 +49,5 @@ fetch_verified() {
 }
 
 export -f verify_sha256
+export -f download
 export -f fetch_verified

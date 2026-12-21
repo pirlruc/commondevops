@@ -77,8 +77,9 @@ def dispatch_problems(text: str, group: str, name: str) -> list[str]:
 def main(argv: list[str]) -> int:
     """Check every workflow under the given directory."""
     root = Path(argv[1] if len(argv) > 1 else ".github/workflows")
-    found: list[str] = []
-    for path in sorted(root.glob("*.yml")):
+    paths = sorted([*root.glob("*.yml"), *root.glob("*.yaml")])
+    found: list[str] = [] if paths else [f"{root}: no workflow file, so nothing was checked (CI-035)"]
+    for path in paths:
         found.extend(problems(path.read_text(encoding="utf-8"), path.name))
     if found:
         print("\n".join(found), file=sys.stderr)

@@ -68,8 +68,8 @@ jobs:
 
 ```bash
 sh scripts/check-ci-local.sh
-# Missing host tools → scripts/check-ci-docker.sh (POSIX sh; Alpine ci-lint has no bash)
-# Prefer: COMMONDEVOPS_CI_IMAGE=ci-lint:alpine-local sh scripts/check-ci-local.sh
+# Runs the jobs of devops-ci.yml here and names each job that only GitHub can run.
+# Another repository: sh scripts/run-ops-local.sh .github/workflows/ci.yml
 ```
 
 ## Toolchain images

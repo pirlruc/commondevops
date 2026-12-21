@@ -2,7 +2,7 @@ name: Common Buf (reusable)
 
 # PROTO-LINT-001 and PROTO-API-001. buf lint, then buf breaking against the
 # pull-request base, or against the previous commit on a push. A tree with no
-# .proto files succeeds so callers can keep the job on every repository.
+# .proto files fails, unless the caller passes allow_missing.
 
 on:
   workflow_call:
@@ -12,6 +12,11 @@ on:
         required: false
         type: string
         default: .
+      allow_missing:
+        description: Pass when there is no .proto file. The default fails (CI-035).
+        required: false
+        type: boolean
+        default: false
       scripts_ref:
         description: Must equal the caller's uses pin (CI-034). Not checked out.
         required: false
@@ -27,6 +32,9 @@ on:
       working_directory:
         type: string
         default: .
+      allow_missing:
+        type: boolean
+        default: false
       scripts_ref:
         type: string
         default: ""
@@ -70,14 +78,23 @@ jobs:
       - name: buf lint and breaking
         env:
           WORKDIR: ${{ inputs.working_directory }}
+          ALLOW_MISSING: ${{ inputs.allow_missing }}
           BASE_REF: ${{ github.base_ref }}
           BEFORE_SHA: ${{ github.event.before }}
           BUF_IMAGE: bufbuild/buf@sha256:3b7fb27f8ff153037b3f781924c6aa1327352f14ee547cf45fd75f6d994fe0eb
         run: |
           set -eu
-          if [[ -z "$(find "${WORKDIR}" -name '*.proto' -print -quit)" ]]; then
-            echo "no .proto files; buf gate skipped"
-            exit 0
+          if [ ! -d "${WORKDIR}" ]; then
+            echo "::error::${WORKDIR} is not a directory. Fix working_directory." >&2
+            exit 1
+          fi
+          if [ -z "$(find "${WORKDIR}" -name '*.proto' -print -quit)" ]; then
+            if [ "${ALLOW_MISSING}" = "true" ]; then
+              echo "::notice::no .proto file in ${WORKDIR}, so buf did not run (allow_missing)"
+              exit 0
+            fi
+            echo "::error::no .proto file in ${WORKDIR}. Fix working_directory, or pass allow_missing: true." >&2
+            exit 1
           fi
           # .git is at the root, so mount the root and pass the directory. git
           # prints it without ./ and with a trailing slash, or empty at the root.
@@ -97,7 +114,7 @@ jobs:
                 ;;
             esac
             if [ -z "${before}" ]; then
-              echo "no base ref; buf breaking skipped"
+              echo "::notice::no earlier commit, so buf breaking compared nothing"
               exit 0
             fi
             against=".git#ref=${before}"

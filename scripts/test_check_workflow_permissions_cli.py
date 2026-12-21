@@ -169,3 +169,8 @@ def test_parse_error_without_problem_mark(
     assert parse_err.format_annotation() == (
         f"::error file={wf.as_posix()}::failed to parse YAML: generic yaml error"
     )
+
+
+def test_a_folder_without_workflows_fails(tmp_path: Path) -> None:
+    """An empty folder has nothing to check, which is not a pass (CI-035)."""
+    assert cwp.main([str(tmp_path)]) == 2

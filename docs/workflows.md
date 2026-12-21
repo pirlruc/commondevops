@@ -132,8 +132,9 @@ Needs `contents: read`. Fetches tags so `git describe` works on PRs.
 | `python3 scripts/issues-sync.py --yaml docs/issues.yml --validate-only` | `scripts/issues-sync.py` and `docs/issues.yml` exist |
 | `SCAFFOLD_REF` default equals `git describe --tags --abbrev=0` | `scripts/setup-library-submodules.sh` exists |
 
-`scripts_ref` must still equal the caller `uses:` pin (CI-018). This reusable
-does not sparse-checkout commondevops scripts.
+`sync_wait_minutes` (default 10, at most 20) is the time that a push to the
+default branch waits for `issues-sync.py`. An item that `docs/issues.yml` marks
+as done and that is still open on GitHub after that time fails the job.
 
 Pin `uses:` and `scripts_ref` to the same commit (CI-018).
 
@@ -164,7 +165,7 @@ for gitleaks ranges. Prefer `ghcr.io/pirlruc/ci-lint` for the same toolset.
 | Input | Default | Notes |
 |-------|---------|-------|
 | `license_deny_list` | `"[]"` | JSON array string for `spdx-deny` |
-| `license_engine` | `grant` | `grant` or `spdx-deny` |
+| `license_engine` | `grant` | `grant` or `spdx-deny`. `spdx-deny` reads the concluded and the declared license of each package, and fails without an SBOM |
 | `license_allow_list` | vendored | Grant patterns in `scripts/supply-chain.profile.thresholds.yml` (SC-LIC-001) |
 
 Thresholds are **vendored** at `scripts/supply-chain.profile.thresholds.yml`
@@ -235,9 +236,16 @@ workflow runs the same release steps, then keyless `cosign sign-blob` and
 
 ## `common-release-sign.yml`
 
-Same inputs as `common-release.yml`. `sign` defaults to true. `runs_on` is the
+The inputs of `common-release.yml`, and the ones below. `sign` defaults to true. `runs_on` is the
 same JSON runner input. Caller job permissions are `contents: write`,
 `id-token: write`, and `attestations: write`.
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `static_files` | empty | Newline-separated tracked files of the caller at the tag. A path that is missing or not tracked fails. |
+| `generate_sbom` | `false` | Attach a CycloneDX and an SPDX SBOM of the tagged tree, made with syft. |
+| `attest` | `true` | GitHub provenance attestation. Set `false` in a private repository, where GitHub does not offer it. Cosign signatures stay, and their certificate names the repository in a public log. |
+| `scripts_ref` | `github.sha` | Needed with `generate_sbom`. Must equal the `uses:` pin (CI-034). |
 
 Before it publishes, the job verifies each signature and the provenance
 (SC-SIGN-004). A consumer runs the same check. The certificate names this
@@ -345,6 +353,38 @@ with each image release, and their SARIF categories match the `image_name`-deriv
 categories uploaded by `container-image-pipeline.yml` at that same commit.
 
 ---
+
+## Run the ops jobs of a caller on this machine
+
+`scripts/run-ops-local.sh` reads a caller workflow, resolves each reusable
+workflow at the SHA that the caller pins, and runs its steps here. Job images
+run in Docker. A caller vendors this one file:
+
+```sh
+sh scripts/run-ops-local.sh .github/workflows/ci.yml
+sh scripts/run-ops-local.sh .github/workflows/ci.yml --only lint
+```
+
+The run ends with a list of the jobs that it could not run, and why: a job with
+a write scope, a macOS runner, or a language toolchain. Steps that install system packages
+or log in to a registry are skipped and named. A passing run does not replace
+the required checks.
+
+## Artifact and SARIF names
+
+With `concurrency_suffix`, each artifact and SARIF category of
+`common-secrets-sast`, `common-supply-chain`, and `common-scorecard` ends in
+`-<suffix>`, so two calls in one run do not collide. An empty suffix keeps the
+names without one. `check_workflow_jobs` fails when a reusable has the input and
+does not use it in such a name.
+
+## Call every reusable workflow from a second repository
+
+`scripts/caller_harness.py` keeps one passing or failing call for each
+reusable workflow in `fixtures/harness/cases.yml`. `local` runs the calls on
+this machine, and `push` runs them on GitHub from a temporary branch of the
+companion repository. Run `push` before a tag. A new `common-*.yml` needs a case,
+and the tests fail without one.
 
 ## Local parity via `scripts_ref` (CMN-WF-004)
 
@@ -486,8 +526,9 @@ lists. The job is skipped when the caller event is not a pull request.
 Runs `buf lint`, then `buf breaking` against the pull-request base ref, or
 against the previous commit SHA on a push (`.git#ref=`, not `branch=`).
 The image is `bufbuild/buf` 1.61.0 by digest.
-A tree with no `.proto` files succeeds. The first commit skips breaking.
-`blocking` defaults to true.
+A `working_directory` that does not exist fails. A tree with no `.proto` files
+fails too, unless the caller passes `allow_missing: true` (CI-035).
+The first commit skips breaking. `blocking` defaults to true.
 `working_directory` can be a subdirectory. buf runs at the repository root,
 because `.git` is there, and compares that directory only.
 Cross-repo callers pass `scripts_ref` equal to the `uses:` pin. The runner
@@ -497,7 +538,9 @@ needs Docker, which `ubuntu-24.04` provides.
 
 Runs `swift test` in digest-pinned `swift:6.1` on `ubuntu-24.04`.
 `macos: true` adds a `macos-15` job. The default is false.
-A tree with no `Package.swift` succeeds. `blocking` defaults to true.
+A `working_directory` that does not exist fails. A tree with no
+`Package.swift` fails too, unless the caller passes `allow_missing: true`
+(CI-035). `blocking` defaults to true.
 Cross-repo callers pass `scripts_ref` equal to the `uses:` pin.
 An Xcode project uses `common-ios-xcode.yml` instead.
 
@@ -524,7 +567,10 @@ checkout, so the caller does not vendor it.
 Compares an OpenAPI document with the same path at the pull request base
 using oasdiff 1.42.0. A breaking change fails. A `spec` that does not exist
 fails (CI-035) unless the caller passes `allow_missing: true`. A document that
-is new in the pull request passes. The script comes from the `scripts_ref`
+is new in the pull request passes. A `base_ref` that does not resolve fails.
+A push compares with the commit before the push. A run that has no base, such
+as the first commit, passes with a notice that nothing was compared. The script
+comes from the `scripts_ref`
 checkout, so a caller can delete its copy of `openapi-diff.sh`.
 
 ## `common-scope-audit.yml`
@@ -621,10 +667,12 @@ permissions).
 | `shell_scripts` | `scripts/*.sh` | Shell scripts for infra lint and doc verify |
 | `run_shfmt` | `true` | Run shfmt from infra lint |
 | `container_image` | pinned `ci-lint` Debian digest | Job container for infra lint and secrets |
-| `mount_runner_git` | `false` | Bind-mount the runner git into the job container |
+| `mount_runner_git` | `true` | Bind-mount the runner git into the job container. The default image has no git, and gitleaks needs it. Set `false` for an image with its own git |
 | `install_runner_packages` | `false` | Install runner packages before secrets/SAST |
 | `run_scorecard` | `true` | Run OpenSSF Scorecard |
 | `scorecard_blocking` | `false` | Fail the Scorecard job on findings |
+| `nested_pin_repos` | `""` | Comma-separated `owner/repo` list. Reads the `uses:` and `scripts_ref` pins inside the pinned version of each repository, and fails when one is behind the newest release for more than `nested_pin_max_days` (CI-070) |
+| `nested_pin_max_days` | `14` | Days that a nested pin may stay behind |
 | `run_secrets` | `true` | Run secrets and SAST |
 | `check_published_digests` | `false` | Fail when a pin of an image this repository published is not the newest tag or digest (CI-062). Reads `.github/workflows/*.yml` and `scripts/*.sh` |
 | `check_ignore_horizon` | `false` | Fail when a scanner ignore is past `vuln_ignore_max_days` (DOCKER-SEC-001); needs `guardrails_token` |
@@ -653,6 +701,9 @@ string `""` fails closed (`fromJSON('')` errors).
 | `posture_rescans` | string | `"[]"` | Optional JSON array of advisory `os,library` image scans (same shape; `blocking` is always `false`). Empty `"[]"` skips `posture`. |
 | `blocking` | bool | `true` | Applies to `secrets-sast`, `supply-chain`, `scorecard` (`inputs.blocking && github.event.repository.private == false`), and `rescan` (`inputs.blocking && matrix.scan.blocking`). Does not apply to `posture` or `token-audit`. |
 | `scripts_ref` | string | `""` | `commondevops` SHA for script checkouts. Cross-repo callers pass the `uses:` pin (CI-034); empty uses `github.sha`. |
+| `container_image` | string | `""` | Job image for `secrets-sast` and `supply-chain`. Empty uses the digest-pinned `ci-lint` and `ci-supply-chain` images. Those packages need read access, and without it the job stops with `manifest unknown`. |
+| `mount_runner_git` | bool | `true` | Bind-mount the runner git into both job containers. Set `false` when the image has its own git. |
+| `install_runner_packages` | bool | `false` | Install Python and curl with apt first. For a public image such as `ubuntu:24.04`. |
 | `check_alerts` | bool | `false` | On a pull request, fail when a scan category has more open code-scanning alerts than the base branch (CI-069), or when an alert was dismissed after the pull request was opened and its comment cites no `deviation: <ID>` (CI-067). A rise passes when the pull request body cites an approved, in-date deviation. The caller must run the orchestrator on `pull_request`. |
 | `container_scripts_ref` | string | `""` | **Deprecated and ignored.** Rescan jobs pin containerdevops directly on `uses:` and `scripts_ref:` (CI-034). Removed in the next major release. |
 

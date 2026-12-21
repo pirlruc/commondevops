@@ -10,13 +10,8 @@ run_actionlint() {
 		echo "No workflows to lint"
 		return 0
 	fi
-	n="$(printf '%s\n' "${files}" | grep -c .)"
-	if [ "${n}" -gt 40 ]; then
-		echo "CI-035: ${n} workflow files exceeds actionlint cap of 40" >&2
-		return 1
-	fi
-	# shellcheck disable=SC2086
-	actionlint ${files}
+	# xargs lints in batches and fails when one batch fails.
+	printf '%s\n' "${files}" | xargs -n 40 actionlint
 }
 
 run_shellcheck() {
