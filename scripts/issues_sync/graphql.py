@@ -17,7 +17,7 @@ def _require_graphql_issue(data: Any, repo: str, number: int) -> dict[str, Any]:
     repo_data = (data.get("data") or {}).get("repository")
     if not repo_data:
         raise RuntimeError(f"repository missing in GraphQL response for {repo}#{number}")
-    issue = repo_data.get("issue")
+    issue: dict[str, Any] | None = repo_data.get("issue")
     if not issue:
         raise RuntimeError(f"issue {repo}#{number} not found")
     return issue
@@ -34,10 +34,21 @@ def graphql_issue(repo: str, number: int, fields: str) -> dict[str, Any]:
     return _require_graphql_issue(data, repo, number)
 
 
+def _child_state(repo: str, child: int) -> tuple[str, int | None]:
+    """Return the node id of ``child`` and the number of its parent, or None."""
+    child_issue = graphql_issue(repo, child, "id parent { number }")
+    number = (child_issue.get("parent") or {}).get("number")
+    return str(child_issue["id"]), int(number) if number is not None else None
+
+
+def current_parent(repo: str, child: int) -> int | None:
+    """Return the number of the parent issue of ``child``, or None. Read-only."""
+    return _child_state(repo, child)[1]
+
+
 def add_sub_issue(repo: str, parent: int, child: int) -> bool:
     """Link child as a sub-issue of parent. Return True when a new link is made."""
-    child_issue = graphql_issue(repo, child, "id parent { number }")
-    current = (child_issue.get("parent") or {}).get("number")
+    child_id, current = _child_state(repo, child)
     if current == parent:
         return False
     if current is not None:
@@ -60,7 +71,7 @@ def add_sub_issue(repo: str, parent: int, child: int) -> bool:
             "-f",
             f"parentId={parent_issue['id']}",
             "-f",
-            f"childId={child_issue['id']}",
+            f"childId={child_id}",
         ],
         retry=False,
     )

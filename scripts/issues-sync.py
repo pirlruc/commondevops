@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sync an authored docs/issues.yml to GitHub epics/tasks with native sub-issue links.
 
-Vendored from github-scaffold 1.18.0 so Actions does not clone that private repo.
+Vendored from github-scaffold 1.23.0 so Actions does not clone that private repo.
 
 Issue content lives in the consuming repo's manifest, never in this script. Guardrail
 deviations come from docs/guardrail-deviations.yml and are rendered into the Epic that

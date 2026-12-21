@@ -82,8 +82,10 @@ def collect_manifest_ids(data: dict[str, Any]) -> None:
     seen_epics: set[str] = set()
     seen_tasks: set[str] = set()
     dups: list[str] = shape_errors(data)
+    if dups:
+        # The id checks below read each entry as a mapping.
+        raise DuplicateIdError("; ".join(dups))
     for milestone in data.get("milestones") or []:
-        if isinstance(milestone, dict):
-            _check_milestone(milestone, seen_epics, seen_tasks, dups)
+        _check_milestone(milestone, seen_epics, seen_tasks, dups)
     if dups:
         raise DuplicateIdError("; ".join(dups))

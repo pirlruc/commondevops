@@ -6,7 +6,7 @@
 |-------|-------|
 | **Folder** | `ops/commondevops/` |
 | **Remote** | <https://github.com/pirlruc/commondevops> (public). Image publishes are finished. The owner can set the repo private. Do not change visibility from an agent session. |
-| **Branch** | `main`. Release **v6.17.1** (`765871512ca56f4a0e564249179d14ad9ad919a6`). Guardrails **1.19.1** (`3d404035e428b60c5f1e942411cfd5058215aa2f`). Scaffold **1.18.0** (`a9a98af5448e5fafdb9965ab3c6677c86f3fdf39`), infra archetype. |
+| **Branch** | `main`. Release **v6.20.1** (`b42163fe5b4b922f545fb1811d0397ac1d70af08`). Guardrails **1.23.0** (`dbf920f7bdf22f763221895a05be995aa1bb6bc5`). Scaffold **1.23.0** (`6147210a9d803e4d94833f325843cd50dc27fa9b`), infra archetype. |
 | **Role** | Reusable GitHub Actions for infra lint, secrets/SAST, supply-chain, Scorecard, OpenTofu, SOPS, release + `ci-lint` / `ci-supply-chain` / `ci-iac` images |
 | **Type** | CI infrastructure |
 
@@ -64,9 +64,9 @@ after **5.1.2**; `scripts_ref` must match. Cross-repo callers need
 
 | Component | Ref |
 |-----------|-----|
-| guardrails submodule | tag **1.19.1** → `3d404035e428b60c5f1e942411cfd5058215aa2f` |
-| github-scaffold submodule | tag **1.18.0** → `a9a98af5448e5fafdb9965ab3c6677c86f3fdf39` |
-| methodologies (links only; not a submodule) | tag **1.15.0** |
+| guardrails submodule | tag **1.23.0** → `dbf920f7bdf22f763221895a05be995aa1bb6bc5` |
+| github-scaffold submodule | tag **1.23.0** → `6147210a9d803e4d94833f325843cd50dc27fa9b` |
+| methodologies (links only; not a submodule) | tag **1.19.0** |
 | containerdevops (all `uses:` and `scripts_ref`) | tag **6.16.0** → `b556d6490dd6470d3488b973c91545d43427a2ce` |
 | actions/checkout | `3d3c42e…` (v7.0.1) |
 | `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.20.0` index `sha256:0bd7424e2203321d33d892379bd37bf89582415cd57d69ef2df8a97874b9444f`. Actions amd64 `sha256:2d96d3435bfc63ef1dbf786bef4229bc24999f0a9fbea7aba49e7f67fd5c9e06`. |

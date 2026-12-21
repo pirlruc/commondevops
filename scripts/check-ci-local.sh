@@ -1,6 +1,6 @@
 #!/bin/sh
 # Local CI parity for commondevops (CI-008).
-# POSIX sh. The default ci-lint image is Debian 6.8.0, which has bash.
+# POSIX sh. check-ci-docker.sh names the default ci-lint image.
 #
 # Host PATH tools preferred; missing tools deferred to check-ci-docker.sh.
 # Step bodies live in ci-steps.sh (shared with the Docker path).
@@ -63,44 +63,12 @@ run_or_queue hadolint
 run_or_queue zizmor
 run_or_queue yamllint
 
-echo "==> doc hygiene tests"
+echo "==> script tests (PY-TEST-002)"
 uv venv --allow-existing "${ROOT}/.venv"
 uv pip install --python "${ROOT}/.venv/bin/python" --require-hashes \
 	-r scripts/requirements-test.txt \
 	-r scripts/requirements-quality.txt
-PYTHONPATH=scripts "${ROOT}/.venv/bin/pytest" \
-	scripts/test_check_doc_hygiene.py \
-	scripts/test_check_suppressions.py \
-	scripts/test_check_suppressions_diff.py \
-	scripts/test_check_suppressions_markers.py \
-	scripts/test_check_suppressions_rules.py \
-	scripts/test_check_ignore_horizon.py \
-	scripts/test_check_concurrency_groups.py \
-	scripts/test_cron_schedule.py \
-	scripts/test_check_schedule_liveness.py \
-	scripts/test_check_schedule_liveness_http.py \
-	scripts/test_check_workflow_permissions.py \
-	scripts/test_check_workflow_permissions_cli.py \
-	scripts/test_doc_links.py \
-	scripts/test_doc_links_root.py \
-	scripts/test_lint_doc_links_cli.py \
-	--cov=check_doc_hygiene \
-	--cov=check_suppressions \
-	--cov=suppression_patterns \
-	--cov=suppression_markers \
-	--cov=suppression_parse \
-	--cov=suppression_diff \
-	--cov=suppression_rules \
-	--cov=suppression_gates \
-	--cov=check_ignore_horizon \
-	--cov=check_concurrency_groups \
-	--cov=cron_schedule \
-	--cov=check_schedule_liveness \
-	--cov=check_workflow_permissions \
-	--cov=doc_links_fences \
-	--cov=doc_links_parse \
-	--cov=doc_links_root \
-	--cov-branch --cov-fail-under=95
+PYTHON="${ROOT}/.venv/bin/python" sh scripts/run-script-tests.sh
 
 echo "==> python profile gate (PY-CPLX-001, PY-CPLX-002, PY-DOC-001)"
 PYTHON="${ROOT}/.venv/bin/python" sh scripts/check-python-profile.sh
@@ -114,8 +82,23 @@ echo "==> workflow permissions (CI-025)"
 echo "==> scanner ignore horizon (DOCKER-SEC-001)"
 python3 scripts/check_ignore_horizon.py .
 
+echo "==> suppression diff (CI-067)"
+BASE_REF="${COMMONDEVOPS_BASE_REF:-origin/main}"
+if git rev-parse --verify --quiet "${BASE_REF}^{commit}" >/dev/null; then
+	python3 scripts/check_suppressions.py --base "${BASE_REF}"
+else
+	echo "error: ${BASE_REF} is missing. Run git fetch, or set COMMONDEVOPS_BASE_REF." >&2
+	exit 1
+fi
+
 echo "==> license_gate dry-run (no SBOM → skip with exit 0)"
 python3 scripts/license_gate.py
+
+echo "==> issues manifest"
+"${ROOT}/.venv/bin/python" scripts/issues-sync.py --yaml docs/issues.yml --validate-only
+
+echo "==> agent instructions"
+"${ROOT}/.venv/bin/python" .github/scaffold/scripts/render-agent-instructions.py --check --budget
 
 echo "==> submodule pins"
 sh scripts/check-submodule-pins.sh

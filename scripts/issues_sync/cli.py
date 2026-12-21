@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -16,13 +17,14 @@ from issues_sync.process import infer_repo
 from issues_sync.sync import sync_repo
 
 
-def _report_orphans_if_possible(repo_arg: str | None, data: dict) -> None:
+def _report_orphans_if_possible(repo_arg: str | None, data: dict[str, Any]) -> None:
     """List manifest orphans when a repo can be resolved. Never fails the validate."""
-    repo = repo_arg or infer_repo()
-    if not repo:
-        print("warn: orphan report skipped (no repo)", file=sys.stderr)
-        return
     try:
+        # infer_repo runs git, which a lint container may not have.
+        repo = repo_arg or infer_repo()
+        if not repo:
+            print("warn: orphan report skipped (no repo)", file=sys.stderr)
+            return
         report_orphans(repo, data)
     except (ManifestError, RuntimeError, OSError) as exc:
         print(f"warn: orphan report skipped: {exc}", file=sys.stderr)
@@ -46,6 +48,14 @@ def main() -> None:
         help="path to guardrail-deviations.yml (default: alongside --yaml)",
     )
     parser.add_argument(
+        "--guardrails-root",
+        type=Path,
+        help=(
+            "Guardrails pack root used to check deviation ids "
+            "(default: docs/guardrails beside --yaml; the pack repository passes .)"
+        ),
+    )
+    parser.add_argument(
         "--update",
         action="store_true",
         help="refresh title, body, labels, and milestone of issues that already exist",
@@ -66,7 +76,11 @@ def main() -> None:
 
     try:
         if args.validate_only:
-            data = load_manifest(args.yaml, deviations_path=args.deviations)
+            data = load_manifest(
+                args.yaml,
+                deviations_path=args.deviations,
+                guardrails_root=args.guardrails_root,
+            )
             print(f"manifest ok: {args.yaml}")
             _report_orphans_if_possible(args.repo, data)
             return
@@ -79,6 +93,7 @@ def main() -> None:
             dry_run=args.dry_run,
             update=args.update,
             deviations_path=args.deviations,
+            guardrails_root=args.guardrails_root,
         )
     except (DuplicateIdError, DuplicateOpenIdError) as exc:
         print(f"error: {exc}", file=sys.stderr)

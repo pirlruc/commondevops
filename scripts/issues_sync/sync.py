@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from issues_sync.format import format_epic_body, format_task_body
-from issues_sync.graphql import add_sub_issue
+from issues_sync.graphql import add_sub_issue, current_parent
 from issues_sync.index import find_issue_by_code
 from issues_sync.labels import EPIC_LABELS, TASK_LABELS
 from issues_sync.manifest import (
@@ -55,6 +55,35 @@ def _apply_item_status(
     )
 
 
+def _preview_link(
+    repo: str,
+    epic_num: int,
+    task_num: int,
+    epic_id: str,
+    task_id: str,
+    stats: dict[str, int],
+) -> None:
+    """Print a dry-run link preview unless the link already exists.
+
+    An existing task's parent is read, so a link that is already in place is
+    neither printed nor counted, and a task under another epic is named.
+    """
+    exists = epic_num > 0 and task_num > 0
+    current = current_parent(repo, task_num) if exists else None
+    if current == epic_num:
+        return
+    task_ref = f"#{task_num}" if task_num > 0 else task_id
+    epic_ref = f"#{epic_num}" if epic_num > 0 else epic_id
+    if current is not None:
+        print(
+            f"[dry-run] task {task_ref} already has parent #{current}; "
+            f"the sync stops instead of moving it to epic {epic_ref}"
+        )
+        return
+    print(f"[dry-run] link task {task_ref} -> epic {epic_ref}")
+    stats["linked"] += 1
+
+
 def _link_task(
     repo: str,
     epic_num: int,
@@ -66,10 +95,7 @@ def _link_task(
 ) -> None:
     """Link a task to its parent epic, or print a dry-run preview."""
     if dry_run:
-        task_ref = f"#{task_num}" if task_num > 0 else task_id
-        epic_ref = f"#{epic_num}" if epic_num > 0 else epic_id
-        print(f"[dry-run] link task {task_ref} -> epic {epic_ref}")
-        stats["linked"] += 1
+        _preview_link(repo, epic_num, task_num, epic_id, task_id, stats)
         return
     if epic_num > 0 and task_num > 0 and add_sub_issue(repo, epic_num, task_num):
         stats["linked"] += 1
@@ -157,9 +183,12 @@ def sync_repo(
     dry_run: bool = False,
     update: bool = False,
     deviations_path: Path | None = None,
+    guardrails_root: Path | None = None,
 ) -> dict[str, int]:
     """Sync one manifest to GitHub and return counters."""
-    data = load_manifest(yaml_path, deviations_path=deviations_path)
+    data = load_manifest(
+        yaml_path, deviations_path=deviations_path, guardrails_root=guardrails_root
+    )
     ensure_milestones(repo, data)
     ensure_labels(repo)
     deviations_by_epic = load_deviations(deviations_path or default_deviations_path(yaml_path))

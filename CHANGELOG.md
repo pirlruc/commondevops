@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- `docs/guardrails` is 1.23.0 and `.github/scaffold` is 1.23.0. The sync adds the Claude Code and Antigravity copies of the agent rules.
+- `scripts/issues_sync` and `scripts/check-guardrails-packs.py` are re-vendored from scaffold 1.23.0. `issues-sync.py` accepts `--guardrails-root` (CMN-SELFPACK-001), and the hashed requirements include `jsonschema`, so `common-scaffold-verify` validates the deviation file against the schema of the pinned pack.
+- CI and `scripts/check-ci-local.sh` run the tests through `scripts/run-script-tests.sh`. The local script also runs the suppression diff, the manifest check, and the agent-instruction check (CI-008).
 - The DOCKER-SEC-001 scanner ignores and their deviation are renewed to 2027-01-03. A new scan of ci-lint 6.20.0 finds the same mcp 1.29.0 advisory and no other high Python finding. semgrep 1.190.0 still requires `mcp==1.29.0` (CMN-MCP-001). The date is the furthest `check_suppressions.py` accepts.
 
 ### Added

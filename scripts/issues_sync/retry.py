@@ -10,16 +10,18 @@ WRITE_DELAY_SECONDS = 1
 RETRY_AFTER_CAP_SECONDS = 60
 RETRY_HINTS = ("rate limit", "secondary rate", "abuse detection")
 RETRY_AFTER_RE = re.compile(r"retry-after[:\s]+(\d+)", re.IGNORECASE)
+SERVER_ERROR_RE = re.compile(r"\bHTTP 50[234]\b")
 
 
 def is_retryable(stderr: str) -> bool:
-    """Return True when stderr looks like a GitHub rate-limit response.
+    """Return True for a GitHub rate limit or a transient server error.
 
     HTTP 403 is retried only when a rate-limit / secondary-rate / abuse-detection
-    hint is also present. Permission-denied 403s fail fast.
+    hint is also present. Permission-denied 403s fail fast. HTTP 502, 503, and
+    504 are retried; mutations call ``run(retry=False)``, so only reads repeat.
     """
     lower = stderr.lower()
-    return any(hint in lower for hint in RETRY_HINTS)
+    return any(hint in lower for hint in RETRY_HINTS) or bool(SERVER_ERROR_RE.search(stderr))
 
 
 def parse_retry_after(text: str) -> int | None:

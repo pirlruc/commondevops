@@ -1,0 +1,38 @@
+#!/bin/sh
+# One test run for CI and for check-ci-local.sh (CI-008). Every scripts/test_*.py
+# file runs. Each module in COVERED keeps the 95% branch floor (PY-TEST-002).
+set -eu
+
+SCRIPT_DIR="$(dirname "$0")"
+SCRIPT_DIR="$(cd "${SCRIPT_DIR}" && pwd)"
+cd "${SCRIPT_DIR}/.."
+
+PYTHON="${PYTHON:-python3}"
+
+COVERED="
+check_concurrency_groups
+check_doc_hygiene
+check_ignore_horizon
+check_schedule_liveness
+check_suppressions
+check_workflow_permissions
+cron_schedule
+doc_links_fences
+doc_links_parse
+doc_links_root
+issues_sync.deviation_check
+suppression_diff
+suppression_gates
+suppression_markers
+suppression_parse
+suppression_patterns
+suppression_rules
+"
+
+set --
+for module in ${COVERED}; do
+	set -- "$@" "--cov=${module}"
+done
+
+PYTHONPATH=scripts "${PYTHON}" -m pytest scripts/test_*.py \
+	"$@" --cov-branch --cov-report=term-missing:skip-covered --cov-fail-under=95

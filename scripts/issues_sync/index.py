@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from typing import Any
 
 from issues_sync.process import gh_json
 
@@ -28,7 +29,7 @@ def _index_item(
     index: dict[tuple[str, str], list[tuple[int, str]]],
     states: dict[int, str],
     open_issues: list[tuple[int, str]],
-    item: dict,
+    item: dict[str, Any],
 ) -> None:
     """Add one GitHub issue to the Epic/Task code index."""
     if item.get("pull_request") is not None:
