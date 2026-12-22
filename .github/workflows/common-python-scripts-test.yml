@@ -228,5 +228,5 @@ jobs:
             coverage=${{ steps.coverage.outcome }}
         run: |
           set -euo pipefail
-          read -ra results <<< "${RESULTS}"
+          read -ra results <<< "$(printf '%s' "${RESULTS}" | tr '\n' ' ')"
           bash _commondevops/scripts/gate-aggregate.sh "${results[@]}"

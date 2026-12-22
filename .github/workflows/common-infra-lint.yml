@@ -340,7 +340,7 @@ jobs:
           YAMLLINT_PATHS: ${{ inputs.yamllint_paths }}
         run: |
           set -euo pipefail
-          read -ra YP <<< "${YAMLLINT_PATHS}"
+          read -ra YP <<< "$(printf '%s' "${YAMLLINT_PATHS}" | tr '\n' ' ')"
           yamllint "${YP[@]}"
 
       - name: Gate — lint
