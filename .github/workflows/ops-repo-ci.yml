@@ -84,6 +84,11 @@ on:
         required: false
         type: boolean
         default: false
+      check_rescan_parity:
+        description: Fail when a rescan entry of an image built in this repository uses other dockle exemptions or another Trivy ignore file than its build (CI-047), or when no entry was compared (CI-035)
+        required: false
+        type: boolean
+        default: false
       nested_pin_repos:
         description: Space-separated owner/name list. Fail when a pin of one of them stays behind its newest release (CI-070). Empty skips the check.
         required: false
@@ -324,7 +329,7 @@ jobs:
           .ci-venv/bin/python tool/scripts/check_schedule_liveness.py caller --repo "${GITHUB_REPOSITORY}"
 
   workflow-policy:
-    if: inputs.check_workflow_policy || inputs.check_workflow_jobs
+    if: inputs.check_workflow_policy || inputs.check_workflow_jobs || inputs.check_rescan_parity
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -344,15 +349,17 @@ jobs:
             scripts/check_concurrency_groups.py
             scripts/check_workflow_jobs.py
             scripts/check_workflow_permissions.py
+            scripts/check_rescan_parity.py
             scripts/scaffold-requirements.txt
             scripts/concurrency_texts.py
             scripts/workflow_result_names.py
             scripts/workflow_skip_needs.py
           sparse-checkout-cone-mode: false
-      - name: Check workflow concurrency groups, permissions, and jobs
+      - name: Check workflow concurrency groups, permissions, jobs, and rescan parity
         env:
           POLICY: ${{ inputs.check_workflow_policy }}
           JOBS: ${{ inputs.check_workflow_jobs }}
+          PARITY: ${{ inputs.check_rescan_parity }}
         run: |
           set -euo pipefail
           python3 -m venv .ci-venv
@@ -364,6 +371,9 @@ jobs:
           fi
           if [ "${JOBS}" = "true" ]; then
             .ci-venv/bin/python tool/scripts/check_workflow_jobs.py caller/.github/workflows || status=$?
+          fi
+          if [ "${PARITY}" = "true" ]; then
+            .ci-venv/bin/python tool/scripts/check_rescan_parity.py caller/.github/workflows || status=$?
           fi
           exit "${status}"
 

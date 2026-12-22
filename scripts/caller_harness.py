@@ -5,7 +5,8 @@
 ``push`` sends it to an orphan ``feature-harness-<sha>`` branch of a second
 repository, waits for the run, and deletes the branch. Each workflow with
 ``workflow_call`` has a case in ``fixtures/harness/cases.yml``: an input that must
-pass and one that must fail, or the reason why not (CI-035). The commit under test
+pass and one that must fail, or the reason why not (CI-035). A workflow with modes
+has ``modes``: one such pair per named mode. The commit under test
 has to be on GitHub for ``push``.
 
 The default is this repository. Another one passes ``--source owner/name --root .``
@@ -84,8 +85,32 @@ class Source:
         reusable = self.reusable()
         lines = [f"{name} has no case" for name in sorted(reusable - set(cases))]
         lines += [f"{name} is not a reusable workflow" for name in sorted(set(cases) - reusable)]
-        half = [name for name, case in cases.items() if not {"pass", "fail"} <= set(case) and not case.get("why")]
-        return lines + [f"{name} needs pass and fail, or why" for name in half]
+        lines += [f"{name} has an empty modes mapping" for name, case in cases.items() if not pairs(case)]
+        return lines + [f"{name} needs pass and fail, or why" for name in half_pairs(cases)]
+
+
+def half_pairs(cases: dict[str, Any]) -> list[str]:
+    """Return the name of each pair that lacks a pass or a fail call and gives no reason."""
+    return [
+        f"{name}{suffix}"
+        for name, case in cases.items()
+        for suffix, pair in pairs(case)
+        if not {"pass", "fail"} <= set(pair) and not pair.get("why")
+    ]
+
+
+def pairs(case: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    """Return the pass and fail pairs of one case, each with its job-name suffix (CMN-HARNESSMODE-001).
+
+    A case is one pair, or ``modes``: named pairs for a workflow whose modes run
+    different steps. A named pair gets ``-<mode>`` in its job names.
+    """
+    modes = case.get("modes")
+    if modes is None:
+        return [("", case)]
+    if not isinstance(modes, dict):
+        return []
+    return [(f"-{mode}", dict(pair or {})) for mode, pair in modes.items()]
 
 
 def iac_image() -> str:
@@ -119,10 +144,11 @@ def caller_workflow(source: Source, sha: str) -> dict[str, Any]:
         sha: Commit under test.
     """
     jobs = {
-        f"{name.removeprefix('common-')}-{expected}": call(source, name, case[expected], sha)
+        f"{name.removeprefix('common-')}{suffix}-{expected}": call(source, name, pair[expected], sha)
         for name, case in source.data()["cases"].items()
+        for suffix, pair in pairs(case)
         for expected in ("pass", "fail")
-        if expected in case
+        if expected in pair
     }
     jobs["verdict"] = {
         "if": "always()",
@@ -169,7 +195,12 @@ def render(source: Source, folder: Path, sha: str, repository: str) -> None:
 def run_local(source: Source, folder: Path) -> int:
     """Run every call with the local runner and compare the results."""
     cases = source.data()["cases"]
-    skip = [f"{name.removeprefix('common-')}-{kind}" for name, case in cases.items() for kind in case.get("github_only", [])]
+    skip = [
+        f"{name.removeprefix('common-')}{suffix}-{kind}"
+        for name, case in cases.items()
+        for suffix, pair in pairs(case)
+        for kind in pair.get("github_only", [])
+    ]
     command = [sys.executable, str(ROOT / "scripts" / "run_ops_local.py"), ".github/workflows/caller-harness.yml"]
     options = ["--root", str(folder), "--source", source.repository, str(source.root), "--skip", *skip]
     done = subprocess.run([*command, *options], capture_output=True, text=True, check=False)

@@ -25,6 +25,7 @@ check_hash_locks
 check_ignore_horizon
 ignore_entries
 check_nested_pins
+check_rescan_parity
 check_release_digests
 check_schedule_liveness
 check_secret_leak
