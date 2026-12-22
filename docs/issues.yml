@@ -2043,6 +2043,263 @@ milestones:
           - CI-018
           - CI-034
           - APP-PIPE-001
+      - id: CMN-LISTALL-001
+        status: open
+        title: Read every line of a list input
+        decision: >-
+          In the context of list inputs of the reusable workflows, facing shell
+          code that reads only up to the first line break, we decided to read
+          each list whole, to achieve a green job that checked every entry,
+          accepting that a caller can see a first failure.
+        overview:
+          problem: >-
+            common-infra-lint reads yamllint_paths, common-config-lint and
+            common-python-scripts-test read their result lists, and
+            common-release-digests reads its image list with read -ra. Each
+            stops at the first line break, so a list from a YAML block lints
+            only its first line or writes digests for one image. Found while
+            reviewing the same fault in another ops repository.
+          goal: >-
+            Spaces, line breaks, and the documented separator separate entries
+            in the same way, and a test covers a list on several lines.
+        acceptance_criteria:
+          - Each list input accepts line breaks
+          - A test fails on the old code with a list on several lines
+        guardrail_refs:
+          - CI-035
+        tasks:
+          - id: CMN-LISTALL-001-T1
+            status: open
+            title: Read each list whole
+            instructions:
+              files:
+                - .github/workflows/common-infra-lint.yml
+                - .github/workflows/common-release-digests.yml
+            verification:
+              - The local CI passes
+      - id: CMN-HARNESS-003
+        status: open
+        title: Grant the strongest scope a reusable job asks for in the caller harness
+        decision: >-
+          In the context of the caller harness, facing a caller job that is
+          granted the scope of the last job read instead of the strongest one,
+          we decided to keep write when any job of the reusable asks for write,
+          to achieve a harness run that starts, accepting a broader grant on the
+          harness branch only.
+        overview:
+          problem: >-
+            scripts/caller_harness.py builds each caller job's permissions with
+            `permissions |= job.permissions` over the reusable's jobs. A later
+            job that asks for `contents: read` replaces an earlier job's
+            `contents: write`. GitHub then refuses the whole caller run with
+            startup_failure, so no case runs and the verdict job never reports.
+            Found while running the harness for another ops repository whose
+            release workflow has a write job before a read job.
+          goal: >-
+            The caller job gets the strongest level each scope reaches across
+            the reusable's jobs, and a test fails on the old merge.
+        acceptance_criteria:
+          - A reusable with a write job followed by a read job of the same scope gets write in the caller
+          - A test covers that order and fails on the old code
+        guardrail_refs:
+          - CI-025
+          - CI-035
+        tasks:
+          - id: CMN-HARNESS-003-T1
+            status: open
+            title: Merge job permissions by the strongest level
+            instructions:
+              files:
+                - scripts/caller_harness.py
+                - tests/test_caller_harness.py
+            verification:
+              - The new test fails before the fix and passes after it
+              - caller_harness.py push for a repository with such a reusable ends with a verdict, not startup_failure
+      - id: CMN-LOCKCHK-001
+        status: open
+        title: Fail ops CI when a hash-locked file misses a transitive pin
+        decision: >-
+          In the context of tool locks that a caller installs with
+          `--require-hashes`, facing a lock that pins only the top-level package
+          and fails only when a scheduled job installs it, we decided to resolve
+          every hash-locked file in `ops-repo-ci`, to achieve a broken lock found
+          on its pull request, accepting one offline resolve per lock.
+        overview:
+          problem: >-
+            A requirements file with hashes for the tool alone passes review and
+            every pull-request job that does not install it. The first job that
+            installs it fails on the first unpinned dependency, which can be
+            weeks later on a schedule.
+          goal: >-
+            An ops job installs each hash-locked file in a dry run, and fails
+            when a package lacks a pin or a hash.
+        acceptance_criteria:
+          - "`ops-repo-ci` has an input that lists hash-locked files, or finds them by a documented pattern"
+          - A lock without a transitive pin fails, and a full lock passes, each with a fixture
+          - The check fails closed when it cannot read a listed file (CI-022)
+        guardrail_refs:
+          - CI-039
+          - CI-022
+        tasks:
+          - id: CMN-LOCKCHK-001-T1
+            status: open
+            title: Add the lock check and its fixtures
+            instructions:
+              files:
+                - .github/workflows/ops-repo-ci.yml
+            verification:
+              - The local CI passes
+              - The fixture with a missing pin fails
+      - id: CMN-FLEETLIVE-001
+        status: open
+        title: Report a repository that starts no runs, from another repository
+        decision: >-
+          In the context of the schedule liveness check, facing a repository
+          whose push and pull request events stopped starting runs for weeks, we
+          decided to add a scheduled check that reads a list of repositories
+          from outside them, to achieve a detected outage, accepting a token that
+          can read the Actions runs of each listed repository.
+        overview:
+          problem: >-
+            The liveness check runs inside the repository it checks. When no
+            event starts a run there, the check does not run either. A pull
+            request merged in that period with no check run on its head, and
+            nothing reported it.
+          goal: >-
+            A reusable job takes a list of repositories and fails for each one
+            with commits or merged pull requests but no workflow run in the
+            window, or with a merged head that has no check suite.
+        acceptance_criteria:
+          - The job takes a repository list and a window, and names each repository that fails
+          - A merged pull request whose head has no check suite is reported
+          - An API error fails closed
+        guardrail_refs:
+          - CI-072
+          - CI-032
+        tasks:
+          - id: CMN-FLEETLIVE-001-T1
+            status: open
+            title: Add the reusable fleet liveness job
+            instructions:
+              files:
+                - .github/workflows/
+            verification:
+              - The local CI passes
+              - A test with a repository with no runs fails
+      - id: CMN-IMGGUARD-001
+        status: open
+        title: Block a bot pull request that changes an image it cannot build
+        decision: >-
+          In the context of image repositories whose image build needs secrets
+          that a Dependabot pull request does not get, facing a skipped build
+          that the required job counts as green, we decided to fail the required
+          job when a Dependabot pull request changes a listed image path, to
+          achieve no image change merged without a build and a scan, accepting
+          that a maintainer moves each such change to a feature branch.
+        overview:
+          problem: >-
+            A Dependabot pull request that bumps a base digest in an image folder
+            skips the image build, because the image jobs exclude Dependabot.
+            `required / aggregate` passes and the pull request can merge. The
+            next tag or scheduled rebuild is the first build of that change.
+          goal: >-
+            `common-required-jobs` takes `image_paths`. On a Dependabot pull
+            request that changes one of them, the aggregate fails with a message
+            that names the paths and the way to build them.
+        acceptance_criteria:
+          - A Dependabot pull request that changes a listed path fails the aggregate
+          - A pull request by a person with the same change, and a Dependabot pull request that changes other paths, are unaffected
+          - An empty input keeps the old behaviour
+          - The changed files are read from the API, and an API error fails closed
+        guardrail_refs:
+          - CI-032
+          - CI-035
+          - DOCKER-BUILD-006
+        tasks:
+          - id: CMN-IMGGUARD-001-T1
+            status: open
+            title: Add image_paths to common-required-jobs and use it for the three images
+            instructions:
+              files:
+                - .github/workflows/common-required-jobs.yml
+                - scripts/image_change_guard.py
+                - tests/test_image_change_guard.py
+                - .github/workflows/devops-ci.yml
+            verification:
+              - The test of a Dependabot change to docker/ fails on the old workflow and passes on the new
+              - check_workflow_jobs passes
+      - id: CMN-VISIBILITY-001
+        status: open
+        title: Read the repository visibility from the API in the Scorecard callers
+        decision: >-
+          In the context of reusable workflows that make Scorecard blocking only
+          for a public repository, facing a condition on an event field that a
+          missing value also satisfies, we decided to read the visibility from
+          the API and to treat an error as private, to achieve the same decision
+          on every event, accepting one API call per run.
+        overview:
+          problem: >-
+            devops-security-orchestrator, ops-repo-ci and devops-ci pass
+            `blocking` from `github.event.repository.private == false`. GitHub
+            compares a missing value with false as 0 == 0, so a private caller on
+            an event without the field gets a blocking Scorecard
+            (GR-EVENTREPO-001).
+          goal: >-
+            One job reads `visibility` from the API, and the Scorecard calls use
+            its output.
+        acceptance_criteria:
+          - No reusable workflow decides on github.event.repository.private or visibility
+          - An API error makes the run non-blocking for Scorecard, and says so in the log
+        guardrail_refs:
+          - CI-035
+          - CI-071
+        tasks:
+          - id: CMN-VISIBILITY-001-T1
+            status: open
+            title: Add the visibility job and use it in the three Scorecard calls
+            instructions:
+              files:
+                - .github/workflows/devops-security-orchestrator.yml
+                - .github/workflows/ops-repo-ci.yml
+                - .github/workflows/devops-ci.yml
+            verification:
+              - grep finds no repository.private condition in the workflows
+              - The local CI passes
+      - id: CMN-DIGESTPOLL-001
+        status: rejected
+        resolution: >-
+          The step already writes, waits and reads back in a bounded retry loop.
+          The 20-second wait lets a parallel digest job of the same release
+          overwrite the body before the read-back, which the loop then repairs.
+          A short poll would read its own write at once and miss that overwrite.
+        title: Poll the release body instead of waiting a fixed time
+        decision: >-
+          In the context of the release digest writer, facing a fixed wait
+          before it reads back the release body, we decided to poll with a limit,
+          to achieve a check that waits only as long as needed and fails with a
+          clear message, accepting a few more API calls.
+        overview:
+          problem: >-
+            common-release-digests sleeps 20 seconds, then reads the release body
+            once. A slow update fails the check, and a fast one waits anyway.
+          goal: >-
+            The read-back retries up to six times with a short wait, and stops
+            at the first body that contains every written line.
+        acceptance_criteria:
+          - The step has no fixed sleep before the first read
+          - It fails with the missing lines after the last attempt
+        guardrail_refs:
+          - CI-035
+        tasks:
+          - id: CMN-DIGESTPOLL-001-T1
+            status: rejected
+            resolution: Not a defect; see the Epic.
+            title: Replace the sleep with a bounded poll
+            instructions:
+              files:
+                - .github/workflows/common-release-digests.yml
+            verification:
+              - The local CI passes
 
   - name: Documentation follow-up
     epics:
