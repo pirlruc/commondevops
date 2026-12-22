@@ -68,6 +68,7 @@ public, so `checkout_token` is optional.
 | CMN-TENANT-002, CMN-PYTEST-002, CMN-RESCANREF-002, CMN-RELCHECK-002, CMN-HARNESS-002, CMN-TOOLPIN-002 | Done (`6.28.0`) |
 | CMN-REQUIRED-001 | Done (`6.28.0`). The default-branch ruleset requires `required / aggregate` since 2026-12-21 |
 | CMN-CONCNAME-001, CMN-GATEINT-001, CMN-PUBSAFE-001 | Done (`6.29.0`) |
+| CMN-LISTALL-001, CMN-HARNESS-003, CMN-LOCKCHK-001, CMN-FLEETLIVE-001, CMN-IMGGUARD-001, CMN-VISIBILITY-001 | Done (`6.30.0`). CMN-DIGESTPOLL-001 rejected: the wait sits inside a bounded write and read-back loop |
 | CMN-JOBSHA-001 | Open. CI-034 deviation until 2027-03-31, waits for guardrails GR-JOBSHA-001 |
 | CMN-IMGVERIFY-001 | Done in containerdevops 6.22.0 as `verify_prefixes` of `container-compose-rescan.yml` |
 
@@ -120,6 +121,8 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Known pitfalls
 
+- **Missing event field:** a GitHub expression turns null and false into 0, so `github.event.repository.private == false` is true when the field is missing. Read the visibility from the API (`gh api repos/<repo> --jq .visibility`) and treat an error as not public.
+- **Hash-lock resolution:** pip ignores `--python-version` for environment markers. `check_hash_locks.py` makes an empty uv venv of the target Python and runs `uv pip install --dry-run --require-hashes` against it. A lock compiled with `--override` and installed with `--no-deps` does not resolve this way, so `scripts/requirements.txt` is not listed.
 - **Commit of a called workflow:** `github.workflow_sha` is the caller. `job.workflow_sha` is the called file. actionlint 1.7.12 does not know that key, so the workflows read it from `toJSON(job)` into the step output `pin`. With `sha`, `head`, `commit`, or `ref` in the name, also in a `fromJSON` path, CodeQL reports an untrusted checkout. To see its findings before a push, unpack the `codeql-bundle-linux64` release of github/codeql-action into a cache folder, then run `codeql database create` with `--language=actions` and analyze with `actions-security-extended.qls` (about 15 seconds).
 - **Own action in a reusable:** actionlint rejects `$/path`, and zizmor rejects `./path`. Pin the action by commit. After a change to an action, commit it first and then move the pins in the workflows.
 - **Local jobs and a private image:** each local job has its own home, and the credential helper of Docker Desktop does not work there. Mark such a harness call `github_only`.
@@ -232,10 +235,12 @@ python3 .github/scaffold/scripts/issues-sync.py \
 ## Suggested next work
 
 1. Other ops repositories still pin older commondevops and containerdevops refs. Their adoption Epics are filed in each repository: androiddevops AND-OPS-001 (#85), cppdevops CPPD-WAVE6-001 (#228), nodedevops NDO-WAVE6-001 (#18), pydevops PDO-WAVE6-001 (#312), rustdevops RDO-CMN-001 (#22).
-2. From 2026-12-25: move the tool pins of the images in one image release, once each upstream release is 7 days old.
+2. From 2026-12-25: move the tool pins of the images in one image release (v6.31.0), once each upstream release is 7 days old, and pin containerdevops 6.25.0. Then write the digests back (v6.31.1).
+3. The weekly fleet check in `devops-security.yml` is off until the owner sets `FLEET_LIVENESS_TOKEN`. Its 8-day window still holds merged pull requests from the Actions outage until 2026-12-29, so a run before then fails on them.
 
 ## Recent history
 
+- 2026-12-22: **v6.30.0** (ops wave 15) adds `common-fleet-liveness` and `common-image-guard`, resolves the hash locks in `ops-repo-ci`, reads the repository visibility from the API in the orchestrator, reads every line of four list inputs, and fixes the permission merge of the caller harness. No image was republished.
 - 2026-12-21: **v6.29.0** (ops wave 12) signs the scheduled image rebuilds through containerdevops 6.24.0, reads every form of a scanner ignore, runs the suppression checker from the pin on request, and makes the artifact sweep fail when it cannot list (CMN-GATEINT-001, CMN-PUBSAFE-001). No image was republished.
 - 2026-12-21: **v6.28.0** (ops wave 11) proves identifiers in the tenant check, rescans a rebuilt `latest`, opens the caller harness to other repositories, and adds the job `required`.
 - 2026-12-21: **v6.27.0** lets a rescan entry name `release_image`. `scripts/newest_release_digest.py` reads the digest from the newest release that published the image, so only the images that jobs run in need a digest release. Pins containerdevops 6.22.0.
@@ -357,4 +362,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-21 — v6.29.0. One deviation is open (CI-034, review 2027-03-31). Next: the tool pins from 2026-12-25.*
+*Last updated: 2026-12-22 — v6.30.0. One deviation is open (CI-034, review 2027-03-31). Next: the image refresh from 2026-12-25 (v6.31.0).*

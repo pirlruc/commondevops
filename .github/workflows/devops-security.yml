@@ -50,3 +50,44 @@ jobs:
       contents: read
       issues: write
     uses: ./.github/workflows/common-deviation-reminder.yml
+
+  # The fleet check needs FLEET_LIVENESS_TOKEN. Until it is set the check is off,
+  # and this job says so on every run (CMN-FLEETLIVE-001).
+  fleet-token:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    outputs:
+      present: ${{ steps.token.outputs.present }}
+    steps:
+      - name: Look for the fleet token
+        id: token
+        env:
+          TOKEN: ${{ secrets.FLEET_LIVENESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${TOKEN}" ]]; then
+            echo "present=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::warning::FLEET_LIVENESS_TOKEN is not set, so the fleet liveness check does not run"
+            echo "present=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+  # Each ops repository still starts runs (CI-072). The window covers the week between two runs.
+  fleet:
+    needs: fleet-token
+    if: needs.fleet-token.outputs.present == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/common-fleet-liveness.yml
+    with:
+      repositories: |
+        pirlruc/commondevops
+        pirlruc/containerdevops
+        pirlruc/nodedevops
+        pirlruc/rustdevops
+        pirlruc/pydevops
+        pirlruc/cppdevops
+      days: 8
+    secrets:
+      fleet_token: ${{ secrets.FLEET_LIVENESS_TOKEN }}

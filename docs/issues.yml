@@ -2044,7 +2044,7 @@ milestones:
           - CI-034
           - APP-PIPE-001
       - id: CMN-LISTALL-001
-        status: open
+        status: done
         title: Read every line of a list input
         decision: >-
           In the context of list inputs of the reusable workflows, facing shell
@@ -2069,7 +2069,7 @@ milestones:
           - CI-035
         tasks:
           - id: CMN-LISTALL-001-T1
-            status: open
+            status: done
             title: Read each list whole
             instructions:
               files:
@@ -2078,7 +2078,7 @@ milestones:
             verification:
               - The local CI passes
       - id: CMN-HARNESS-003
-        status: open
+        status: done
         title: Grant the strongest scope a reusable job asks for in the caller harness
         decision: >-
           In the context of the caller harness, facing a caller job that is
@@ -2106,7 +2106,7 @@ milestones:
           - CI-035
         tasks:
           - id: CMN-HARNESS-003-T1
-            status: open
+            status: done
             title: Merge job permissions by the strongest level
             instructions:
               files:
@@ -2116,7 +2116,7 @@ milestones:
               - The new test fails before the fix and passes after it
               - caller_harness.py push for a repository with such a reusable ends with a verdict, not startup_failure
       - id: CMN-LOCKCHK-001
-        status: open
+        status: done
         title: Fail ops CI when a hash-locked file misses a transitive pin
         decision: >-
           In the context of tool locks that a caller installs with
@@ -2142,7 +2142,7 @@ milestones:
           - CI-022
         tasks:
           - id: CMN-LOCKCHK-001-T1
-            status: open
+            status: done
             title: Add the lock check and its fixtures
             instructions:
               files:
@@ -2156,7 +2156,7 @@ milestones:
               - The fixture with a missing pin fails
               - uv resolves each lock for an empty environment of the compiled Python version, since pip reads markers for its own interpreter
       - id: CMN-FLEETLIVE-001
-        status: open
+        status: done
         title: Report a repository that starts no runs, from another repository
         decision: >-
           In the context of the schedule liveness check, facing a repository
@@ -2183,16 +2183,22 @@ milestones:
           - CI-032
         tasks:
           - id: CMN-FLEETLIVE-001-T1
-            status: open
+            status: done
             title: Add the reusable fleet liveness job
             instructions:
               files:
-                - .github/workflows/
+                - .github/workflows/common-fleet-liveness.yml
+                - .github/workflows/devops-security.yml
+                - scripts/check_fleet_liveness.py
+                - scripts/test_check_fleet_liveness.py
+                - fixtures/harness/cases.yml
             verification:
               - The local CI passes
               - A test with a repository with no runs fails
+              - A run against the real API names the merged pull requests of the Actions outage that ended on 2026-12-21
+              - The harness call without a token fails
       - id: CMN-IMGGUARD-001
-        status: open
+        status: done
         title: Block a bot pull request that changes an image it cannot build
         decision: >-
           In the context of image repositories whose image build needs secrets
@@ -2225,7 +2231,7 @@ milestones:
           - DOCKER-BUILD-006
         tasks:
           - id: CMN-IMGGUARD-001-T1
-            status: open
+            status: done
             title: Add common-image-guard and use it for the three images
             instructions:
               files:
@@ -2236,7 +2242,7 @@ milestones:
               - scripts/test_image_guard.py passes, with a blocked docker/ change and a passing other change
               - check_workflow_jobs passes
       - id: CMN-VISIBILITY-001
-        status: open
+        status: done
         title: Read the repository visibility from the API in the security orchestrator
         decision: >-
           In the context of reusable workflows that make Scorecard blocking only
@@ -2264,7 +2270,7 @@ milestones:
           - CI-071
         tasks:
           - id: CMN-VISIBILITY-001-T1
-            status: open
+            status: done
             title: Add the visibility job to the security orchestrator
             instructions:
               files:

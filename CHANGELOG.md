@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- `common-fleet-liveness`: from a schedule in another repository, fails for a listed repository with commits but no workflow run, or with a merged pull request whose head has no check suite. An API error fails (CI-072, CI-035, CMN-FLEETLIVE-001). This repository runs it weekly for the six ops repositories once `FLEET_LIVENESS_TOKEN` is set.
+- `common-image-guard`: fails a Dependabot pull request that changes a listed image path, so an image change does not merge without a build and a scan. `devops-ci` turns it on for `docker/` (CMN-IMGGUARD-001).
+- `ops-repo-ci`: `hash_locked_files` resolves each listed lock with `uv pip install --dry-run --require-hashes` for `hash_lock_python`, and fails when a pin or a hash is missing (CI-039, CMN-LOCKCHK-001).
+
+### Fixed
+
+- `devops-security-orchestrator` read the visibility from `github.event.repository.private`. On a schedule a missing field compares equal to `false`, so a private caller could get a blocking Scorecard. A job now reads the visibility from the API, and an error counts as not public (CMN-VISIBILITY-001).
+- `common-release-digests`, `common-infra-lint`, `common-config-lint` and `common-python-scripts-test` read only the first line of a list input (CMN-LISTALL-001).
+- The caller harness kept the last level of a permission scope that two jobs declare, so a `write` scope could be reported as `read` (CMN-HARNESS-003).
+
 ## [6.29.0] - 2026-12-21
 
 Workflow release: no image is republished.

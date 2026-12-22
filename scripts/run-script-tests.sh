@@ -20,6 +20,7 @@ check_concurrency_groups
 check_count_floor
 check_doc_hygiene
 check_done_open
+check_fleet_liveness
 check_hash_locks
 check_ignore_horizon
 ignore_entries
