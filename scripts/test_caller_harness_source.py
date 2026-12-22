@@ -65,3 +65,18 @@ def test_its_fixtures_and_its_pin_are_used(source: ch.Source, tmp_path: Path) ->
     job = ch.caller_workflow(source, SHA)["jobs"]["lint-pass"]
     assert job["uses"] == f"o/source/.github/workflows/lint.yml@{SHA}"
     assert job["with"] == {"devops_ref": SHA}
+
+
+def test_the_strongest_level_of_each_scope_is_kept(tmp_path: Path) -> None:
+    """A later read job does not take back an earlier write (CMN-HARNESS-003)."""
+    root = tmp_path / "rel"
+    path = root / ".github/workflows/release.yml"
+    path.parent.mkdir(parents=True)
+    jobs = {
+        "publish": {"permissions": {"contents": "write", "id-token": "write"}},
+        "verify": {"permissions": {"contents": "read", "packages": "read"}},
+        "quiet": {"permissions": {"packages": "none", "actions": "none"}},
+    }
+    path.write_text(yaml.safe_dump({True: {"workflow_call": {}}, "jobs": jobs}))
+    _, permissions = ch.Source("o/rel", root).interface("release")
+    assert permissions == {"contents": "write", "id-token": "write", "packages": "read", "actions": "none"}
