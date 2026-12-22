@@ -65,3 +65,4 @@ def test_its_fixtures_and_its_pin_are_used(source: ch.Source, tmp_path: Path) ->
     job = ch.caller_workflow(source, SHA)["jobs"]["lint-pass"]
     assert job["uses"] == f"o/source/.github/workflows/lint.yml@{SHA}"
     assert job["with"] == {"devops_ref": SHA}
+

@@ -1,4 +1,4 @@
-"""Test helper: run a step of a release workflow with stub gh and cosign."""
+"""Test helper: run a step of a workflow with stub tools such as gh and cosign."""
 
 from __future__ import annotations
 
@@ -60,3 +60,31 @@ def run(work: Path, script: str, **env: str) -> tuple[int, str]:
         ["bash", "-e", "-c", script], cwd=work, env={**base, **env}, capture_output=True, check=False
     )
     return result.returncode, log.read_text()
+
+
+def stub(folder: Path, tool: str, body: str) -> None:
+    """Write an executable shell stub for one tool.
+
+    Args:
+        folder: Directory that ``shell`` puts first on PATH.
+        tool: Name of the tool.
+        body: Shell lines the stub runs.
+    """
+    path = folder / tool
+    path.write_text(f"#!/bin/sh\n{body}\n")
+    path.chmod(0o755)
+
+
+def shell(script: str, cwd: Path, **env: str) -> subprocess.CompletedProcess[str]:
+    """Run a step with bash, with ``cwd`` first on PATH, and capture its output.
+
+    Args:
+        script: Shell script of one step.
+        cwd: Working directory, which also holds the stubs.
+        env: Step environment.
+
+    Returns:
+        The finished process with its text output.
+    """
+    base = {"PATH": f"{cwd}:{os.environ['PATH']}"}
+    return subprocess.run(["bash", "-c", script], cwd=cwd, env={**base, **env}, capture_output=True, text=True, check=False)

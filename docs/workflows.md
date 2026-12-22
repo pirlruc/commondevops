@@ -48,6 +48,8 @@ or the reusable job fails at startup with no useful callee message.
 | `common-threshold-drift.yml` | `contents: read` |
 | `common-policy.yml` | `contents: read`, `actions: read` |
 | `common-deviation-reminder.yml` | `contents: read`, `issues: write` |
+| `common-fleet-liveness.yml` | `contents: read` |
+| `common-image-guard.yml` | `pull-requests: read` |
 | `common-version-preflight.yml` | `contents: read` |
 | `common-release-rehearsal.yml` | `contents: read` |
 | `common-release-verify.yml` | `contents: read`, `packages: read`, `attestations: read` |
@@ -757,6 +759,37 @@ it from a schedule.
 |-------|---------|-------|
 | `days` | `8` | A weekly schedule needs at least 8, so no date falls between two runs |
 | `dry_run` | `false` | Print the changes and write no issue |
+
+## `common-fleet-liveness.yml`
+
+Checks from outside a list of repositories that their events still start runs
+(CI-072). It fails for a repository with commits in the window but no workflow
+run, and for a pull request merged in the window whose head commit has no check
+suite. An API error, an empty list, or an empty token fails the job (CI-035).
+Call it from a schedule in another repository than the ones it checks.
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `repositories` | required | `owner/name`, one per line or separated by spaces |
+| `days` | `8` | A weekly schedule needs at least 8, so no day falls between two runs |
+
+The secret `fleet_token` reads the commits, pull requests, Actions runs and check
+suites of every repository. A fine-grained token with read access to Actions,
+Checks, Contents and Pull requests on those repositories is enough. This repository runs it weekly from `devops-security.yml`, and skips it
+with a warning while `FLEET_LIVENESS_TOKEN` is not set.
+
+## `common-image-guard.yml`
+
+Fails a Dependabot pull request that changes an image path. Dependabot gets no
+secrets, so the image build skips such a pull request and the required job would
+pass without a build or a scan. A maintainer takes the commits into a `feature-*`
+branch, where the image builds. On any other event or author the job is skipped.
+List the job in the needs of the required job.
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `image_paths` | required | Paths or `fnmatch` patterns, one per line. A path ending in `/` matches the folder |
+| `concurrency_suffix` | `""` | Separates two calls in one workflow |
 
 ## `common-version-preflight.yml`
 

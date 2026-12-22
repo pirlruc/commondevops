@@ -1,0 +1,85 @@
+name: Common Fleet Liveness (reusable)
+
+# Checks from outside a list of repositories that their events still start runs
+# (CI-072, CMN-FLEETLIVE-001). It fails for a repository with commits in the
+# window but no workflow run, and for a merged pull request whose head commit has
+# no check suite. An API error, or an empty token, fails the job (CI-035).
+# Callers grant contents: read and pass fleet_token, a token that reads the
+# commits, pull requests, Actions runs and check suites of every repository.
+
+on:
+  workflow_call:
+    inputs:
+      repositories:
+        description: The repositories to check, owner/name, one per line or separated by spaces.
+        required: true
+        type: string
+      days:
+        description: Days in the window. A weekly schedule needs at least 8, so no day falls between two runs.
+        required: false
+        type: number
+        default: 8
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+    secrets:
+      fleet_token:
+        description: Reads the commits, pull requests, Actions runs and check suites of every repository. An empty token fails the job.
+        required: false
+
+permissions: {}
+
+concurrency:
+  group: call-fleet-liveness-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  liveness:
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      # github.workflow_sha is the caller. The job context has the commit of this file.
+      - name: Read the commit of this workflow (CI-034)
+        id: self
+        env:
+          JOB: ${{ toJSON(job) }}
+        run: |
+          set -euo pipefail
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not name the commit of this workflow"
+            exit 1
+          fi
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout the script of this workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ steps.self.outputs.pin }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/check_fleet_liveness.py
+          sparse-checkout-cone-mode: false
+
+      - name: Check that each repository starts runs
+        env:
+          GH_TOKEN: ${{ secrets.fleet_token }}
+          REPOSITORIES: ${{ inputs.repositories }}
+          DAYS: ${{ inputs.days }}
+        run: |
+          set -euo pipefail
+          read -ra repos <<< "$(printf '%s' "${REPOSITORIES}" | tr '\n' ' ')"
+          if [[ "${#repos[@]}" -eq 0 ]]; then
+            echo "::error::repositories is empty, so nothing is checked"
+            exit 1
+          fi
+          python3 -I _commondevops/scripts/check_fleet_liveness.py --days "${DAYS}" "${repos[@]}"

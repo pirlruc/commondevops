@@ -56,7 +56,7 @@ jobs:
             echo "::error::common-release-digests runs only on release: published or a tag push (got ${EVENT}/${ACTION})"
             exit 1
           fi
-          read -r -a refs <<< "${IMAGES}"
+          read -r -a refs <<< "$(printf '%s' "${IMAGES}" | tr '\n' ' ')"
           if [[ "${#refs[@]}" -eq 0 ]]; then
             echo "::error::pass at least one image ref"
             exit 1

@@ -1,0 +1,84 @@
+name: Common Image Guard (reusable)
+
+# A Dependabot pull request gets no secrets, so the image jobs of an image
+# repository skip it, and a skipped job passes the required check. This job
+# fails such a pull request when it changes a listed image path, so a base
+# digest bump is built and scanned on a feature branch before it merges
+# (CMN-IMGGUARD-001). Put this job in the needs of the required job.
+# Other events and authors skip the job.
+
+on:
+  workflow_call:
+    inputs:
+      image_paths:
+        description: >-
+          Paths or globs of the image definitions, separated by spaces or line
+          breaks. A path that ends with / matches everything below it.
+        required: true
+        type: string
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: JSON value for runs-on.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+concurrency:
+  group: call-image-guard-${{ github.workflow }}-${{ github.ref }}-${{ inputs.concurrency_suffix }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Fail on a change to an image path
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_PATHS: ${{ inputs.image_paths }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          files="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${NUMBER}/files" --jq '.[].filename')"
+          FILES="${files}" python3 - <<'PY'
+          import fnmatch
+          import os
+          import sys
+
+          patterns = os.environ["IMAGE_PATHS"].split()
+          if not patterns:
+              print("::error::image_paths is empty, so nothing was checked (CI-035)")
+              sys.exit(1)
+          files = os.environ["FILES"].split("\n")
+          files = [f for f in files if f]
+          if not files:
+              print("::error::the pull request lists no changed file")
+              sys.exit(1)
+
+
+          def matches(name: str, pattern: str) -> bool:
+              if pattern.endswith("/"):
+                  return name.startswith(pattern)
+              return fnmatch.fnmatch(name, pattern)
+
+
+          hits = sorted({f for f in files for p in patterns if matches(f, p)})
+          if hits:
+              print("::error::this Dependabot pull request changes image files that its jobs cannot build:")
+              for name in hits:
+                  print(f"  {name}")
+              print("Take the commits into a feature-* branch, so the image builds and scans, then close this one.")
+              sys.exit(1)
+          print(f"no image path changed ({len(files)} files checked)")
+          PY

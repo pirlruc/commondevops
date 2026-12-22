@@ -31,6 +31,8 @@ from ops_local_tree import copy_files
 ROOT = Path(__file__).resolve().parents[1]
 IAC_PAGE = ROOT / "docs" / "docker-hub-ci-iac.md"
 PINS = ("scripts_ref", "devops_ref")
+# Job permission levels from weakest to strongest (CMN-HARNESS-003).
+LEVELS = ("none", "read", "write")
 pause = time.sleep
 IDENTITY = ("-c", "user.name=harness", "-c", "user.email=harness@localhost", "-c", "commit.gpgsign=false")
 VERDICT = """python3 - <<'PY'
@@ -67,7 +69,8 @@ class Source:
         inputs = set((workflow[True].get("workflow_call") or {}).get("inputs") or {})
         permissions: dict[str, str] = {}
         for job in workflow["jobs"].values():
-            permissions |= job.get("permissions") or {}
+            for scope, level in (job.get("permissions") or {}).items():
+                permissions[scope] = max(level, permissions.get(scope, level), key=LEVELS.index)
         return inputs, permissions
 
     def reusable(self) -> set[str]:

@@ -46,6 +46,12 @@ jobs:
       ruff_paths: scripts/*.py
       yaml_files: docs/issues.yml docs/guardrail-deviations.yml .github/dependabot.yml
       yaml_globs: .github/workflows/*.yml
+      # scripts/requirements.txt is compiled with overrides and installed with
+      # --no-deps, so a plain resolve conflicts by design and it is left out.
+      hash_locked_files: >-
+        scripts/requirements-test.txt scripts/requirements-quality.txt
+        scripts/scaffold-requirements.txt docker/ci-lint/requirements-alpine.txt
+        docker/ci-iac/requirements.txt fixtures/locks/full.txt
     secrets:
       repo_token: ${{ secrets.SCORECARD_TOKEN }}
       guardrails_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
@@ -253,8 +259,17 @@ jobs:
         if: github.event.pull_request.user.login != 'dependabot[bot]'
         run: PYTHON=.ci-venv/bin/python sh scripts/check-python-profile.sh
 
+  # The image jobs skip a Dependabot pull request, so a base bump in docker/
+  # would merge unbuilt. This fails it instead (CMN-IMGGUARD-001).
+  image-guard:
+    permissions:
+      pull-requests: read
+    uses: ./.github/workflows/common-image-guard.yml
+    with:
+      image_paths: docker/
+
   # One required check for every job above and below (CI-032). A skipped job passes,
-  # so a Dependabot pull request can still merge.
+  # so a Dependabot pull request can still merge, unless it changes docker/.
   required:
     if: always()
     needs:
@@ -275,6 +290,7 @@ jobs:
       - script-tests
       - mock-api
       - lint-dependabot
+      - image-guard
     permissions: {}
     uses: ./.github/workflows/common-required-jobs.yml
     with:
