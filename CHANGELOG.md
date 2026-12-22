@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.30.0] - 2026-12-22
+
+Workflow release: no image is republished.
+
 ### Added
 
 - `common-fleet-liveness`: from a schedule in another repository, fails for a listed repository with commits but no workflow run, or with a merged pull request whose head has no check suite. An API error fails (CI-072, CI-035, CMN-FLEETLIVE-001). This repository runs it weekly for the six ops repositories once `FLEET_LIVENESS_TOKEN` is set.
