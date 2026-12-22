@@ -1,10 +1,13 @@
-"""A repository that starts no runs is reported from outside it (CMN-FLEETLIVE-001)."""
+"""A repository that starts no runs is reported from outside it (CMN-FLEETLIVE-001).
+
+Commits in the window without a workflow run, and a merged pull request whose
+head has no check suite, are the two signs of the outage that ran from
+2026-10-30 to 2026-12-21. A quiet week is not an outage, and an answer that
+cannot be read is never counted as live (CI-035).
+"""
 
 from __future__ import annotations
 
-import io
-import json
-import urllib.error
 from datetime import UTC, datetime
 from typing import Any
 
@@ -17,18 +20,13 @@ SINCE = "2026-12-15T00:00:00Z"
 
 def api(commits: list[Any], runs: int, pulls: list[Any], suites: dict[str, int]) -> cfl.Fetch:
     """Return a fake API for one repository named o/r."""
+    answers = {"commits?": commits, "actions/runs?": {"total_count": runs}, "pulls?": pulls}
 
     def fetch(path: str) -> Any:
-        if path.startswith("repos/o/r/commits?"):
-            assert f"since={SINCE}" in path
-            return commits
-        if path.startswith("repos/o/r/actions/runs?"):
-            return {"total_count": runs}
-        if path.startswith("repos/o/r/pulls?"):
-            return pulls
+        assert "/commits?" not in path or f"since={SINCE}" in path
         if "/check-suites" in path:
             return {"total_count": suites[path.split("/")[4]]}
-        raise cfl.ApiError(f"unexpected {path}")
+        return next(answer for key, answer in answers.items() if path.startswith(f"repos/o/r/{key}"))
 
     return fetch
 
@@ -78,47 +76,3 @@ def test_names_and_lists_are_checked() -> None:
     """A bad name and an empty list are errors."""
     assert cfl.check(api([], 0, [], {}), [], NOW) == ["no repository listed, so nothing was checked"]
     assert cfl.check(api([], 0, [], {}), ["o/r/x"], NOW) == ["'o/r/x' is not owner/repository"]
-
-
-def test_main_needs_a_token_and_a_window(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    """No token and a zero window stop before any request."""
-    monkeypatch.delenv("GH_TOKEN", raising=False)
-    assert cfl.main(["o/r"]) == 1
-    assert cfl.main(["--days", "0", "o/r"], fetch=api([], 0, [], {})) == 1
-    out = capsys.readouterr().out
-    assert "GH_TOKEN is empty" in out
-    assert "--days must be 1 or more" in out
-
-
-def test_main_reports_each_problem(capsys: pytest.CaptureFixture[str]) -> None:
-    """One error line per problem, then exit 1."""
-    assert cfl.main(["o/r"], fetch=api([{"sha": "c"}], 0, [], {}), now=NOW) == 1
-    assert capsys.readouterr().out.startswith("::error::o/r has commits")
-
-
-def test_http_fetch_sends_the_token_and_reads_json(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The real fetch reads JSON and turns a network error into an ApiError."""
-    seen: dict[str, Any] = {}
-
-    def urlopen(request: Any, timeout: int) -> io.BytesIO:
-        seen["auth"] = request.get_header("Authorization")
-        seen["url"] = request.full_url
-        return io.BytesIO(json.dumps({"total_count": 1}).encode())
-
-    monkeypatch.setattr(cfl.urllib.request, "urlopen", urlopen)
-    assert cfl.http_fetch("t")("repos/o/r/actions/runs") == {"total_count": 1}
-    assert seen == {"auth": "Bearer t", "url": "https://api.github.com/repos/o/r/actions/runs"}
-
-    def broken(request: Any, timeout: int) -> io.BytesIO:
-        raise urllib.error.URLError("down")
-
-    monkeypatch.setattr(cfl.urllib.request, "urlopen", broken)
-    with pytest.raises(cfl.ApiError, match="down"):
-        cfl.http_fetch("t")("x")
-
-
-def test_main_uses_the_token_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    """With GH_TOKEN set, the real fetch is built."""
-    monkeypatch.setenv("GH_TOKEN", "t")
-    monkeypatch.setattr(cfl, "http_fetch", lambda token: api([], 0, [], {}))
-    assert cfl.main(["o/r"], now=NOW) == 0

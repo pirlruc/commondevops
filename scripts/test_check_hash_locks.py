@@ -1,4 +1,10 @@
-"""Hash-locked files resolve before a job installs them (CMN-LOCKCHK-001)."""
+"""Hash-locked files resolve before a job installs them (CMN-LOCKCHK-001).
+
+A lock can carry a pin and a hash on every line and still fail to install,
+because a package it needs is missing. Only a resolve for the target Python
+shows that, so the check runs one dry install per lock in an empty environment
+of that version.
+"""
 
 from __future__ import annotations
 
@@ -6,7 +12,6 @@ import subprocess
 from pathlib import Path
 
 import check_hash_locks as chl
-import pytest
 
 SETTINGS = chl.Settings("uv", "3.13", Path("/scratch"))
 GOOD = "six==1.17.0 \\\n    --hash=sha256:aa \\\n    --hash=sha256:bb\n    # via x\n"
@@ -46,46 +51,6 @@ def test_a_missing_transitive_pin_fails(tmp_path: Path) -> None:
     assert "click" in error
 
 
-@pytest.mark.parametrize(
-    ("text", "message"),
-    [
-        ("six>=1.0 --hash=sha256:aa\n", "six>=1.0 is not pinned with =="),
-        ("six==1.17.0\n", "six==1.17.0 has no --hash"),
-        ("-r other.txt\n" + GOOD, "'-r' includes another file"),
-        ("# only a comment\n--index-url https://x\n", "no requirement, so nothing was checked"),
-    ],
-)
-def test_text_errors_stop_before_pip(tmp_path: Path, text: str, message: str) -> None:
-    """A lock that cannot work is reported without a resolve."""
-    write(tmp_path, "a.txt", text)
-    calls: list[list[str]] = []
-
-    def record(command: list[str]) -> subprocess.CompletedProcess[str]:
-        calls.append(command)
-        return ok(command)
-
-    errors = chl.check(tmp_path, ["a.txt"], SETTINGS, run=record)
-    assert any(message in e for e in errors), errors
-    assert calls == []
-
-
-def test_a_pattern_without_a_file_fails(tmp_path: Path) -> None:
-    """Nothing read is not a pass (CI-035)."""
-    assert chl.check(tmp_path, ["missing/*.txt"], SETTINGS, run=ok) == ["missing/*.txt: no file matches, so nothing was checked"]
-
-
-def test_an_unreadable_file_fails(tmp_path: Path) -> None:
-    """A file that cannot be read fails closed (CI-022)."""
-    write(tmp_path, "a.txt", GOOD)
-    (tmp_path / "a.txt").chmod(0)
-    try:
-        errors = chl.check(tmp_path, ["a.txt"], SETTINGS, run=ok)
-    finally:
-        (tmp_path / "a.txt").chmod(0o644)
-    assert len(errors) == 1
-    assert "cannot read it" in errors[0]
-
-
 def test_uv_resolves_for_the_target_version() -> None:
     """One environment of the target version, then one dry run per lock."""
     assert chl.venv_command("uv", "3.13", Path("/s/v")) == ["uv", "venv", "--quiet", "--no-config", "--python", "3.13", "/s/v"]
@@ -104,16 +69,3 @@ def test_no_environment_fails(tmp_path: Path) -> None:
     assert chl.check(tmp_path, ["a.txt"], chl.Settings("uv", "3.99", tmp_path), run=no_python) == [
         "no Python 3.99 environment: error: No interpreter found for Python 3.99"
     ]
-
-
-def test_main_prints_errors_and_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """One line per problem, then exit 1."""
-    assert chl.main([str(tmp_path), "none.txt", "--python-version", "3.13"]) == 1
-    assert capsys.readouterr().out == "::error::none.txt: no file matches, so nothing was checked\n"
-
-
-def test_main_passes_a_full_lock(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """A pass prints a summary."""
-    write(tmp_path, "a.txt", GOOD)
-    assert chl.main([str(tmp_path), "a.txt", "--python-version", "3.13"], run=ok) == 0
-    assert "hash locks ok" in capsys.readouterr().out

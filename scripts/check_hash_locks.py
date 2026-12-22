@@ -138,7 +138,28 @@ def resolve_error(uv: str, path: Path, venv: Path, run: Runner) -> str:
 
 def _run(command: list[str]) -> subprocess.CompletedProcess[str]:
     """Run a command and capture its text output."""
-    return subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603
+    return subprocess.run(command, capture_output=True, text=True, check=False)
+
+
+def read_locks(root: Path, files: Sequence[Path], errors: list[str]) -> list[Path]:
+    """Return the locks that pass the static checks, and add the errors of the others.
+
+    Args:
+        root: Directory the paths are shown relative to.
+        files: The lock files.
+        errors: Receives one entry per problem.
+    """
+    readable: list[Path] = []
+    for path in files:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            errors.append(f"{path}: cannot read it: {exc}")
+            continue
+        found = static_errors(str(path.relative_to(root)), text)
+        errors.extend(found)
+        readable.extend([] if found else [path])
+    return readable
 
 
 def check(root: Path, patterns: Sequence[str], settings: Settings, run: Runner = _run) -> list[str]:
@@ -151,16 +172,7 @@ def check(root: Path, patterns: Sequence[str], settings: Settings, run: Runner =
         run: Runs a command and returns its result.
     """
     files, errors = expand(root, patterns)
-    readable: list[Path] = []
-    for path in files:
-        try:
-            text = path.read_text(encoding="utf-8")
-        except OSError as exc:
-            errors.append(f"{path}: cannot read it: {exc}")
-            continue
-        found = static_errors(str(path.relative_to(root)), text)
-        errors.extend(found)
-        readable.extend([] if found else [path])
+    readable = read_locks(root, files, errors)
     if not readable:
         return errors
     venv = settings.scratch / "lock-venv"

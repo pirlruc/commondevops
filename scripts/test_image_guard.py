@@ -1,34 +1,27 @@
-"""A Dependabot pull request may not change an image it cannot build (CMN-IMGGUARD-001)."""
+"""A Dependabot pull request may not change an image it cannot build (CMN-IMGGUARD-001).
+
+Dependabot gets no secrets, so the image jobs skip its pull requests and the
+required job would pass without a build or a scan. The guard fails such a pull
+request when it touches a listed path, and fails when it cannot list the files.
+"""
 
 from __future__ import annotations
 
-import os
 import subprocess
 from pathlib import Path
 
 import pytest
 import yaml
+from release_steps import WORKFLOWS, shell, step, stub
 
-WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/common-image-guard.yml"
+FILES = "printf '%s\\n' {}"
 
 
 def guard(tmp_path: Path, gh_body: str, paths: str) -> subprocess.CompletedProcess[str]:
     """Run the guard step with a stub gh."""
-    stub = tmp_path / "gh"
-    stub.write_text(f"#!/bin/sh\n{gh_body}\n")
-    stub.chmod(0o755)
-    parsed = yaml.safe_load(WORKFLOW.read_text())
-    script = parsed["jobs"]["guard"]["steps"][0]["run"]
-    env = {
-        "PATH": f"{tmp_path}:{os.environ['PATH']}",
-        "GITHUB_REPOSITORY": "o/r",
-        "NUMBER": "7",
-        "IMAGE_PATHS": paths,
-    }
-    return subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, check=False)
-
-
-FILES = "printf '%s\\n' {}"
+    stub(tmp_path, "gh", gh_body)
+    script = step("common-image-guard.yml", "guard", "Fail on a change to an image path")
+    return shell(script, tmp_path, GITHUB_REPOSITORY="o/r", NUMBER="7", IMAGE_PATHS=paths)
 
 
 @pytest.mark.parametrize(
@@ -45,32 +38,26 @@ def test_image_paths_decide(tmp_path: Path, changed: str, paths: str, blocked: b
     """A listed path fails the job, another path passes."""
     result = guard(tmp_path, FILES.format(changed), paths)
     assert (result.returncode != 0) is blocked, result.stdout + result.stderr
-    if blocked:
-        assert "Take the commits into a feature-* branch" in result.stdout
+    assert ("Take the commits into a feature-* branch" in result.stdout) is blocked
 
 
-def test_an_api_error_fails_closed(tmp_path: Path) -> None:
-    """No file list means no pass."""
-    result = guard(tmp_path, "echo 'HTTP 500' >&2; exit 1", "docker/")
+@pytest.mark.parametrize(
+    ("gh_body", "paths", "message"),
+    [
+        ("echo 'HTTP 500' >&2; exit 1", "docker/", ""),
+        ("true", "docker/", "lists no changed file"),
+        (FILES.format("docker/x"), " \n ", "nothing was checked"),
+    ],
+)
+def test_nothing_read_fails_closed(tmp_path: Path, gh_body: str, paths: str, message: str) -> None:
+    """An API error, an empty file list and empty paths fail (CI-035)."""
+    result = guard(tmp_path, gh_body, paths)
     assert result.returncode != 0
-
-
-def test_an_empty_answer_fails_closed(tmp_path: Path) -> None:
-    """A pull request always changes a file, so an empty list is an error."""
-    result = guard(tmp_path, "true", "docker/")
-    assert result.returncode == 1
-    assert "lists no changed file" in result.stdout
-
-
-def test_empty_paths_check_nothing_and_fail(tmp_path: Path) -> None:
-    """An input with only spaces is an error, not a pass (CI-035)."""
-    result = guard(tmp_path, FILES.format("docker/x"), " \n ")
-    assert result.returncode == 1
-    assert "nothing was checked" in result.stdout
+    assert message in result.stdout
 
 
 def test_only_a_dependabot_pull_request_runs_the_guard() -> None:
     """Other events and authors skip the job, which the required job accepts."""
-    condition = yaml.safe_load(WORKFLOW.read_text())["jobs"]["guard"]["if"]
+    condition = yaml.safe_load((WORKFLOWS / "common-image-guard.yml").read_text())["jobs"]["guard"]["if"]
     assert "github.event_name == 'pull_request'" in condition
     assert "github.event.pull_request.user.login == 'dependabot[bot]'" in condition

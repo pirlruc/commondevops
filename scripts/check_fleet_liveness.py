@@ -20,15 +20,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
-import urllib.error
-import urllib.request
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-API = "https://api.github.com"
 Fetch = Callable[[str], Any]
+Runner = Callable[..., subprocess.CompletedProcess[str]]
 REPO_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.")
 
 
@@ -36,29 +35,20 @@ class ApiError(RuntimeError):
     """The API could not answer one request."""
 
 
-def http_fetch(token: str) -> Fetch:
-    """Return a function that reads one API path as JSON with the token.
+def gh_fetch(path: str, run: Runner = subprocess.run) -> Any:
+    """Read one API path as JSON with gh, which takes the token from GH_TOKEN.
 
     Args:
-        token: GitHub token that can read every listed repository.
+        path: API path without the host.
+        run: Runs a command and returns its result.
     """
-
-    def fetch(path: str) -> Any:
-        request = urllib.request.Request(  # noqa: S310
-            f"{API}/{path}",
-            headers={
-                "Authorization": f"Bearer {token}",
-                "Accept": "application/vnd.github+json",
-                "X-GitHub-Api-Version": "2022-11-28",
-            },
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
-                return json.load(response)
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-            raise ApiError(f"{path}: {exc}") from exc
-
-    return fetch
+    result = run(["gh", "api", path], capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise ApiError(f"{path}: {(result.stderr or result.stdout).strip()}")
+    try:
+        return json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise ApiError(f"{path}: {exc}") from exc
 
 
 def valid_name(name: str) -> bool:
@@ -136,7 +126,7 @@ def main(argv: Sequence[str] | None = None, fetch: Fetch | None = None, now: dat
 
     Args:
         argv: Command-line arguments without the program name.
-        fetch: Reads one API path. The default reads the API with GH_TOKEN.
+        fetch: Reads one API path. The default reads the API with gh and GH_TOKEN.
         now: The end of the window. The default is the current time.
     """
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
@@ -147,11 +137,10 @@ def main(argv: Sequence[str] | None = None, fetch: Fetch | None = None, now: dat
         print("::error::--days must be 1 or more")
         return 1
     if fetch is None:
-        token = os.environ.get("GH_TOKEN", "")
-        if not token:
+        if not os.environ.get("GH_TOKEN", ""):
             print("::error::GH_TOKEN is empty, so no repository can be read")
             return 1
-        fetch = http_fetch(token)
+        fetch = gh_fetch
     since = (now or datetime.now(UTC)) - timedelta(days=args.days)
     problems = check(fetch, args.repos, since)
     for problem in problems:
