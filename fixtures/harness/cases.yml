@@ -277,8 +277,7 @@ cases:
     fail: {repositories: pirlruc/commondevops}
     why: The harness passes no secret, so the empty token must fail the job. scripts/test_check_fleet_liveness.py covers a pass.
   common-image-guard:
-    pass: {image_paths: docker/}
-    why: The harness pushes a branch, and the guard runs only on a Dependabot pull request, so a call is skipped. scripts/test_image_guard.py runs the step.
+    why: The guard runs only on a Dependabot pull request, and a harness push is not one, so a call is always skipped. scripts/test_image_guard.py runs the step.
   common-pins-verify:
     fail: {pin_script: ops/missing.sh}
     why: The caller owns the pin script.
