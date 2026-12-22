@@ -2193,7 +2193,8 @@ milestones:
           In the context of image repositories whose image build needs secrets
           that a Dependabot pull request does not get, facing a skipped build
           that the required job counts as green, we decided to fail the required
-          job when a Dependabot pull request changes a listed image path, to
+          job when a Dependabot pull request changes a listed image path, in a
+          new reusable workflow so that no current caller needs a new scope, to
           achieve no image change merged without a build and a scan, accepting
           that a maintainer moves each such change to a feature branch.
         overview:
@@ -2203,14 +2204,16 @@ milestones:
             `required / aggregate` passes and the pull request can merge. The
             next tag or scheduled rebuild is the first build of that change.
           goal: >-
-            `common-required-jobs` takes `image_paths`. On a Dependabot pull
-            request that changes one of them, the aggregate fails with a message
-            that names the paths and the way to build them.
+            `common-image-guard` takes `image_paths`. On a Dependabot pull
+            request that changes one of them, its job fails with a message that
+            names the paths and the way to build them. The caller lists the job
+            in the needs of its required job.
         acceptance_criteria:
-          - A Dependabot pull request that changes a listed path fails the aggregate
-          - A pull request by a person with the same change, and a Dependabot pull request that changes other paths, are unaffected
-          - An empty input keeps the old behaviour
+          - A Dependabot pull request that changes a listed path fails the guard job
+          - A pull request by a person with the same change, and a Dependabot pull request that changes other paths, pass or skip
+          - An empty input or an empty file list fails (CI-035)
           - The changed files are read from the API, and an API error fails closed
+          - common-required-jobs keeps its permissions, so no current caller breaks
         guardrail_refs:
           - CI-032
           - CI-035
@@ -2218,15 +2221,14 @@ milestones:
         tasks:
           - id: CMN-IMGGUARD-001-T1
             status: open
-            title: Add image_paths to common-required-jobs and use it for the three images
+            title: Add common-image-guard and use it for the three images
             instructions:
               files:
-                - .github/workflows/common-required-jobs.yml
-                - scripts/image_change_guard.py
-                - tests/test_image_change_guard.py
+                - .github/workflows/common-image-guard.yml
+                - scripts/test_image_guard.py
                 - .github/workflows/devops-ci.yml
             verification:
-              - The test of a Dependabot change to docker/ fails on the old workflow and passes on the new
+              - scripts/test_image_guard.py passes, with a blocked docker/ change and a passing other change
               - check_workflow_jobs passes
       - id: CMN-VISIBILITY-001
         status: open
