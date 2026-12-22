@@ -1,8 +1,9 @@
 # Inputs for scripts/caller_harness.py (CMN-HARNESS-001).
 #
 # Every reusable workflow is here. "pass" and "fail" are the inputs of one call each.
-# "why" says why one of them is missing. The harness adds scripts_ref where the
-# workflow has that input. The files are inline, because a scanner of this
+# "why" says why one of them is missing. "modes" holds one such pair per named
+# mode, for a workflow whose modes run different steps. The harness adds
+# scripts_ref where the workflow has that input. The files are inline, because a scanner of this
 # repository would report the broken ones. None of them is below scripts/.
 files:
   README.md: |
@@ -17,6 +18,12 @@ files:
     #!/usr/bin/env bash
     if [ $1 = x ]
     echo ok
+  lint/good/Dockerfile: |
+    FROM scratch
+    COPY README.md /README.md
+  lint/bad/Dockerfile: |
+    FROM debian
+    RUN cd /tmp && touch x
   sast/good/app.py: |
     print("ok")
   sast/bad/app.py: |
@@ -213,8 +220,14 @@ cases:
     pass: {files: settings/good.yaml, schemas: settings/good.yaml=settings/port.schema.json, nginx_configs: settings/nginx.conf, nginx_hosts: app, concurrency_suffix: pass}
     fail: {files: settings/*.yaml, concurrency_suffix: fail}
   common-infra-lint:
-    pass: {blocking: true, shell_scripts: ops/good.sh, run_shfmt: true, concurrency_suffix: pass}
-    fail: {blocking: true, shell_scripts: ops/bad.sh, concurrency_suffix: fail}
+    # One pair per linted kind, so the hadolint step has its own fail call (CMN-HARNESSMODE-001).
+    modes:
+      shell:
+        pass: {blocking: true, shell_scripts: ops/good.sh, run_shfmt: true, concurrency_suffix: pass}
+        fail: {blocking: true, shell_scripts: ops/bad.sh, concurrency_suffix: fail}
+      dockerfile:
+        pass: {blocking: true, shell_scripts: ops/good.sh, dockerfiles: lint/good/Dockerfile, concurrency_suffix: dockerfile-pass}
+        fail: {blocking: true, shell_scripts: ops/good.sh, dockerfiles: lint/bad/Dockerfile, concurrency_suffix: dockerfile-fail}
   common-doc-verify:
     pass: {blocking: true, shell_scripts: ops/good.sh, run_link_lint: true, pinned_link_lint: true, run_hygiene: true}
     fail: {blocking: true, shell_scripts: ops/bad.sh}

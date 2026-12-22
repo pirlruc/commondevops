@@ -5,8 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.31.0] - 2026-12-22
+
+Workflow release: no image is republished.
+
+### Added
+
+- `ops-repo-ci`: `check_rescan_parity` fails when a `rescans` entry of the security orchestrator uses other dockle exemptions or another Trivy ignore file than the build of the same image in the caller, or when no entry was compared (CI-047, CI-035, CMN-RESCANPR-001). A rescan that is stricter than its build fails the schedule on rules instead of news: containerdevops' weekly rescan of `ci-container` failed this way on 2026-12-22. `devops-ci` turns it on.
+- The caller harness accepts `modes` in a case: one pass and fail pair per named mode of a workflow, with calls named `<workflow>-<mode>-pass` and `-fail`. The old shape still parses (CMN-HARNESSMODE-001). `common-infra-lint` has a `dockerfile` mode, so hadolint has its own fail call.
+- `devops-security.yml` lists the stale `ci-run-*` versions of ci-lint, ci-supply-chain and ci-iac every week with containerdevops `container-registry-sweep` 6.25.0. It deletes nothing (CMN-SWEEP-001).
+
+### Fixed
+
+- The weekly rescan of `ci-lint-alpine` did not accept `settings.py`, which its build accepts for both variants (CMN-RESCANPR-001).
+
 ### Changed
 
+- Every containerdevops pin moves from 6.24.0 to 6.25.0. Its reusable workflows did not change between the two; 6.25.0 adds the registry sweep and reads every line of its list inputs.
 - `docs/workflows.md`: `common-python-scripts-test` names the checks it leaves out and points to pydevops `python-scripts.yml` for the whole Python profile (CMN-SCRIPTSDOC-001).
 
 ## [6.30.0] - 2026-12-22

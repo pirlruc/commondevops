@@ -362,8 +362,8 @@ reusables against this repository (`scripts_ref: ${{ github.sha }}`).
 Weekly secrets/SAST, supply-chain, Scorecard, token audit, and registry rescans
 of the published linux/amd64 images through
 [`devops-security-orchestrator.yml`](#devops-security-orchestratoryml) and
-containerdevops `container-published-rescan.yml` at 6.24.0
-(`58eeb9da34b3e580304fe53dd3e1017496e49c83`). The rescan reads the
+containerdevops `container-published-rescan.yml` at 6.25.0
+(`268d4310b59a3fb7ddfac770881d331c748767c3`). The rescan reads the
 digests of the newest release that published each image (CI-029). The SARIF categories match the `image_name`-derived
 categories uploaded by `container-image-pipeline.yml` at that same commit.
 
@@ -414,6 +414,11 @@ python scripts/caller_harness.py push --source <owner>/<repo> --root <its checko
 repository, for fixtures with a lockfile. `files` is written over it, `changes` is
 the second commit, and `github_only` lists the calls that `local` skips.
 
+A workflow whose modes run different steps has `modes` instead of one pair: a
+mapping from a mode name to its own `pass`, `fail`, `why`, and `github_only`. The
+calls are named `<workflow>-<mode>-pass` and `<workflow>-<mode>-fail`, and a mode
+without both calls and without `why` stops the harness (CMN-HARNESSMODE-001).
+
 ## Local parity via `scripts_ref` (CMN-WF-004)
 
 Consumers should not copy `check-ci-docker.sh`. Pin this repo, sparse-checkout
@@ -439,8 +444,8 @@ The same SHA is the sparse-checkout ref for this runner.
 
 ## Published-image rescan caller (CMN-RESCAN-001)
 
-Copy-ready job. Pin containerdevops **6.24.0**
-(`58eeb9da34b3e580304fe53dd3e1017496e49c83`) for both `uses:` and `scripts_ref`.
+Copy-ready job. Pin containerdevops **6.25.0**
+(`268d4310b59a3fb7ddfac770881d331c748767c3`) for both `uses:` and `scripts_ref`.
 Digest-pin the image (CI-026); do not float on `:latest`.
 
 ```yaml
@@ -451,10 +456,10 @@ Digest-pin the image (CI-026); do not float on `:latest`.
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@58eeb9da34b3e580304fe53dd3e1017496e49c83 # 6.24.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@268d4310b59a3fb7ddfac770881d331c748767c3 # 6.25.0
     with:
       image: ghcr.io/pirlruc/<image>@sha256:<digest>
-      scripts_ref: 58eeb9da34b3e580304fe53dd3e1017496e49c83 # 6.24.0
+      scripts_ref: 268d4310b59a3fb7ddfac770881d331c748767c3 # 6.25.0
       pkg_types: library
       ignorefile: docker/<image>/.trivyignore.yaml
       results_artifact: published-<image>-scan
@@ -1085,6 +1090,7 @@ permissions).
 | `check_schedule_liveness` | `false` | Warn when a scheduled workflow has not run for two periods plus 24 hours (advisory, CI-063). Requires `actions: read` on the caller job |
 | `check_workflow_policy` | `false` | Fail on reusable concurrency-group (CI-058) or top-level permissions (CI-025) policy violations. A reusable with a target input names an input in its group, and a dispatch branch compares `github.workflow` with its own name. Requires `contents: read` on the caller job |
 | `check_workflow_jobs` | `false` | Fail when a job depends on a skippable job without a status function and the named results (CI-071), when an optional ref input has no `github.sha` fallback, when a job with a write scope accepts a branch as its ref input (CI-034), or when the job `required` calls `common-required-jobs` and does not need every other job of its workflow (CI-044). A job that only a schedule starts can be left out |
+| `check_rescan_parity` | `false` | Fail when a `rescans` entry of the security orchestrator uses other `dockle_ignore`, `dockle_accept_files`, or `ignorefile` values than the `container-image-pipeline` build of the same image in this repository, or when no entry was compared. A scheduled rescan then fails only on news, such as a new advisory, and not on rules that drifted from the build (CI-047, CI-035) |
 | `pinned_link_lint` | `false` | Run the link linter of the pinned commondevops revision (see `common-doc-verify.yml`) |
 | `ruff_paths` | `""` | Paths for the doc-verify ruff check |
 | `yaml_files` | `""` | YAML files for the doc-verify parser |

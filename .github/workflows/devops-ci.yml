@@ -39,6 +39,7 @@ jobs:
       check_schedule_liveness: true
       check_workflow_policy: true
       check_workflow_jobs: true
+      check_rescan_parity: true
       pinned_link_lint: true
       nested_pin_repos: pirlruc/containerdevops
       mount_runner_git: true

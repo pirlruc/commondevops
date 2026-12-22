@@ -25,7 +25,7 @@ jobs:
       rescans: |
         [
           {"release_image":"ghcr.io/pirlruc/ci-lint","pkg_types":"library","ignorefile":"docker/ci-lint/.trivyignore.yaml","results_artifact":"published-ci-lint-scan","sarif_category":"trivy-image-ci-lint","blocking":true,"verify_signature":true,"run_dockle":true,"dockle_accept_files":"settings.py"},
-          {"release_image":"ghcr.io/pirlruc/ci-lint","tag_suffix":"-alpine","pkg_types":"library","ignorefile":"docker/ci-lint/.trivyignore.yaml","results_artifact":"published-ci-lint-scan-alpine","sarif_category":"trivy-image-ci-lint-alpine","blocking":true,"verify_signature":true,"run_dockle":true},
+          {"release_image":"ghcr.io/pirlruc/ci-lint","tag_suffix":"-alpine","pkg_types":"library","ignorefile":"docker/ci-lint/.trivyignore.yaml","results_artifact":"published-ci-lint-scan-alpine","sarif_category":"trivy-image-ci-lint-alpine","blocking":true,"verify_signature":true,"run_dockle":true,"dockle_accept_files":"settings.py"},
           {"release_image":"ghcr.io/pirlruc/ci-supply-chain","pkg_types":"library","ignorefile":"docker/ci-supply-chain/.trivyignore.yaml","results_artifact":"published-ci-supply-chain-scan","sarif_category":"trivy-image-ci-supply-chain-alpine","blocking":true,"verify_signature":true,"run_dockle":true},
           {"release_image":"ghcr.io/pirlruc/ci-supply-chain","tag_suffix":"-debian","pkg_types":"library","ignorefile":"docker/ci-supply-chain/.trivyignore.yaml","results_artifact":"published-ci-supply-chain-scan-debian","sarif_category":"trivy-image-ci-supply-chain","blocking":true,"verify_signature":true,"run_dockle":true},
           {"release_image":"ghcr.io/pirlruc/ci-iac","pkg_types":"library","ignorefile":"docker/ci-iac/.trivyignore.yaml","results_artifact":"published-ci-iac-scan","sarif_category":"trivy-image-ci-iac","blocking":true,"verify_signature":true,"run_dockle":true}
@@ -91,3 +91,22 @@ jobs:
       days: 8
     secrets:
       fleet_token: ${{ secrets.FLEET_LIVENESS_TOKEN }}
+
+  # Old ci-run handoff versions of the three images that nothing references
+  # (CMN-SWEEP-001). It only lists them; a deletion needs delete: true and the
+  # maintainer's decision. GitHub checks the reusable's packages: write when
+  # this workflow starts, also in list mode.
+  registry:
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [ci-lint, ci-supply-chain, ci-iac]
+    permissions:
+      packages: write
+    uses: pirlruc/containerdevops/.github/workflows/container-registry-sweep.yml@268d4310b59a3fb7ddfac770881d331c748767c3 # 6.25.0
+    with:
+      package: ${{ matrix.package }}
+      delete: false
+      scripts_ref: 268d4310b59a3fb7ddfac770881d331c748767c3 # 6.25.0
+    secrets:
+      scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}

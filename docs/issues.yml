@@ -2315,7 +2315,7 @@ milestones:
             verification:
               - The local CI passes
       - id: CMN-HARNESSMODE-001
-        status: open
+        status: done
         title: Let the caller harness run one pass and fail pair per mode of a workflow
         decision: >-
           In the context of the caller harness, facing reusable workflows with a
@@ -2339,17 +2339,18 @@ milestones:
           - CI-035
         tasks:
           - id: CMN-HARNESSMODE-001-T1
-            status: open
+            status: done
             title: Accept a list of named cases per workflow
             instructions:
               files:
                 - scripts/caller_harness.py
-                - scripts/test_caller_harness.py
+                - scripts/test_caller_harness_modes.py
+                - fixtures/harness/cases.yml
             verification:
               - A test with two named pairs renders four caller jobs
               - The local CI passes
       - id: CMN-SWEEP-001
-        status: open
+        status: done
         title: List the stale ci-run versions of the three images with the registry sweep
         decision: >-
           In the context of the ci-lint, ci-supply-chain and ci-iac images,
@@ -2376,7 +2377,7 @@ milestones:
           - CI-035
         tasks:
           - id: CMN-SWEEP-001-T1
-            status: open
+            status: done
             title: Call the registry sweep in list mode from the scheduled workflow
             instructions:
               files:
@@ -2384,6 +2385,46 @@ milestones:
             verification:
               - check_workflow_permissions and check_concurrency_groups pass
               - A dispatch log shows the candidate count of each package
+      - id: CMN-RESCANPR-001
+        status: done
+        title: Fail when a scheduled rescan uses other scan rules than the build of its image
+        decision: >-
+          In the context of weekly rescans of published images, facing dockle
+          exemptions and ignore files that are written twice, once for the
+          build and once for the rescan, we decided to compare the two copies
+          in ops-repo-ci on every pull request, to achieve a rescan that fails
+          only on new findings, accepting one more check of the workflow files.
+        overview:
+          problem: >-
+            A rescan entry carries its own dockle_ignore, dockle_accept_files
+            and ignorefile. When the build of the image exempts more, the
+            weekly rescan fails on a finding the build accepted, and nothing
+            runs it before the schedule. The ci-lint Alpine rescan already
+            lacked the settings.py acceptance of its build. In containerdevops
+            the same gap turned the weekly security run red on 2026-12-22.
+          goal: >-
+            A pull request fails when a rescan entry and the build of the same
+            image disagree.
+        acceptance_criteria:
+          - scripts/check_rescan_parity.py compares each rescans entry with the container-image-pipeline build of its image
+          - A run that compares nothing, or reads an expression it cannot compare, fails (CI-035)
+          - ops-repo-ci runs it with check_rescan_parity, and devops-ci turns it on
+        guardrail_refs:
+          - CI-047
+          - CI-035
+        tasks:
+          - id: CMN-RESCANPR-001-T1
+            status: done
+            title: Compare rescan entries with their builds
+            instructions:
+              files:
+                - scripts/check_rescan_parity.py
+                - scripts/test_check_rescan_parity.py
+                - .github/workflows/ops-repo-ci.yml
+                - .github/workflows/devops-security.yml
+            verification:
+              - The check reports the ci-lint Alpine gap before the fix and passes after it
+              - The local CI passes
       - id: CMN-SCRIPTSDOC-001
         status: done
         title: Say when a caller uses common-python-scripts-test or pydevops python-scripts
