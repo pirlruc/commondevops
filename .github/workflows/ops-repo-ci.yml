@@ -114,6 +114,20 @@ on:
         required: false
         type: string
         default: ""
+      hash_locked_files:
+        description: >-
+          Hash-locked requirements files or globs, separated by spaces or line
+          breaks. Each one must install with --require-hashes, so a missing
+          transitive pin fails here and not in a later scheduled job (CI-039).
+          Leave out a file compiled with overrides and installed with --no-deps.
+        required: false
+        type: string
+        default: ""
+      hash_lock_python:
+        description: Python version the listed locks were compiled for
+        required: false
+        type: string
+        default: "3.13"
     secrets:
       repo_token:
         required: false
@@ -352,3 +366,41 @@ jobs:
             .ci-venv/bin/python tool/scripts/check_workflow_jobs.py caller/.github/workflows || status=$?
           fi
           exit "${status}"
+
+  hash-locks:
+    if: inputs.hash_locked_files != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: caller
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ inputs.scripts_ref || github.sha }}
+          path: tool
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/check_hash_locks.py
+          sparse-checkout-cone-mode: false
+      # The same uv image the ci-lint build stage pins. Only the binary is copied out.
+      - name: Take uv from its pinned image
+        run: |
+          set -euo pipefail
+          id="$(docker create ghcr.io/astral-sh/uv:0.12.0@sha256:606e70c71c852d03f611b1e56a195d08648507018a7057fab82c4974c4eae105 /uv)"
+          docker cp "${id}:/uv" "${RUNNER_TEMP}/uv"
+          docker rm "${id}" > /dev/null
+          "${RUNNER_TEMP}/uv" --version
+      - name: Resolve each hash-locked file (CMN-LOCKCHK-001)
+        env:
+          LOCKS: ${{ inputs.hash_locked_files }}
+          PYTHON_VERSION: ${{ inputs.hash_lock_python }}
+        run: |
+          set -euo pipefail
+          read -ra patterns <<< "$(printf '%s' "${LOCKS}" | tr '\n' ' ')"
+          python3 tool/scripts/check_hash_locks.py caller "${patterns[@]}" \
+            --python-version "${PYTHON_VERSION}" --uv "${RUNNER_TEMP}/uv"

@@ -2147,9 +2147,14 @@ milestones:
             instructions:
               files:
                 - .github/workflows/ops-repo-ci.yml
+                - scripts/check_hash_locks.py
+                - scripts/test_check_hash_locks.py
+                - fixtures/locks/full.txt
+                - fixtures/locks/partial.txt
             verification:
               - The local CI passes
               - The fixture with a missing pin fails
+              - uv resolves each lock for an empty environment of the compiled Python version, since pip reads markers for its own interpreter
       - id: CMN-FLEETLIVE-001
         status: open
         title: Report a repository that starts no runs, from another repository

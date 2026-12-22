@@ -46,6 +46,12 @@ jobs:
       ruff_paths: scripts/*.py
       yaml_files: docs/issues.yml docs/guardrail-deviations.yml .github/dependabot.yml
       yaml_globs: .github/workflows/*.yml
+      # scripts/requirements.txt is compiled with overrides and installed with
+      # --no-deps, so a plain resolve conflicts by design and it is left out.
+      hash_locked_files: >-
+        scripts/requirements-test.txt scripts/requirements-quality.txt
+        scripts/scaffold-requirements.txt docker/ci-lint/requirements-alpine.txt
+        docker/ci-iac/requirements.txt fixtures/locks/full.txt
     secrets:
       repo_token: ${{ secrets.SCORECARD_TOKEN }}
       guardrails_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
