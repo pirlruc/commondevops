@@ -103,7 +103,32 @@ jobs:
     secrets:
       checkout_token: ${{ secrets.checkout_token }}
 
+  # A schedule event may carry no repository, and GitHub compares a missing
+  # value with false as equal, so the event cannot decide (CMN-VISIBILITY-001).
+  visibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      public: ${{ steps.read.outputs.public }}
+    steps:
+      - name: Read the visibility
+        id: read
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          visibility="$(gh api "repos/${GITHUB_REPOSITORY}" --jq .visibility)" || visibility=""
+          if [[ "${visibility}" == "public" ]]; then
+            echo "public=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "public=false" >> "${GITHUB_OUTPUT}"
+            echo "::warning::visibility of ${GITHUB_REPOSITORY} is '${visibility:-unknown}', so Scorecard is advisory in this run"
+          fi
+
   scorecard:
+    needs: visibility
     if: >-
       github.event.pull_request.user.login != 'dependabot[bot]' &&
       github.event.repository.fork == false
@@ -114,7 +139,7 @@ jobs:
       id-token: write
     uses: ./.github/workflows/common-scorecard.yml
     with:
-      blocking: ${{ inputs.blocking && github.event.repository.private == false }}
+      blocking: ${{ inputs.blocking && needs.visibility.outputs.public == 'true' }}
       publish_results: false
     secrets:
       repo_token: ${{ secrets.repo_token }}
@@ -278,7 +303,7 @@ jobs:
 
   aggregate:
     if: always()
-    needs: [secrets-sast, supply-chain, scorecard, token-audit, digests, rescan, posture, alert-regression]
+    needs: [secrets-sast, supply-chain, visibility, scorecard, token-audit, digests, rescan, posture, alert-regression]
     permissions:
       contents: read
     uses: ./.github/workflows/common-security-aggregate.yml

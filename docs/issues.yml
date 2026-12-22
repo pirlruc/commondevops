@@ -2230,7 +2230,7 @@ milestones:
               - check_workflow_jobs passes
       - id: CMN-VISIBILITY-001
         status: open
-        title: Read the repository visibility from the API in the Scorecard callers
+        title: Read the repository visibility from the API in the security orchestrator
         decision: >-
           In the context of reusable workflows that make Scorecard blocking only
           for a public repository, facing a condition on an event field that a
@@ -2239,13 +2239,15 @@ milestones:
           on every event, accepting one API call per run.
         overview:
           problem: >-
-            devops-security-orchestrator, ops-repo-ci and devops-ci pass
-            `blocking` from `github.event.repository.private == false`. GitHub
-            compares a missing value with false as 0 == 0, so a private caller on
-            an event without the field gets a blocking Scorecard
-            (GR-EVENTREPO-001).
+            devops-security-orchestrator passes the Scorecard `blocking` input
+            from `github.event.repository.private == false`. Callers run it on
+            a schedule. GitHub compares a missing value with false as 0 == 0, so
+            a private caller on an event without the field gets a blocking
+            Scorecard (GR-EVENTREPO-001). ops-repo-ci takes the value from its
+            caller, and devops-ci runs only on push, pull request and dispatch,
+            which carry the field.
           goal: >-
-            One job reads `visibility` from the API, and the Scorecard calls use
+            One job reads `visibility` from the API, and the Scorecard call uses
             its output.
         acceptance_criteria:
           - No reusable workflow decides on github.event.repository.private or visibility
@@ -2256,14 +2258,13 @@ milestones:
         tasks:
           - id: CMN-VISIBILITY-001-T1
             status: open
-            title: Add the visibility job and use it in the three Scorecard calls
+            title: Add the visibility job to the security orchestrator
             instructions:
               files:
                 - .github/workflows/devops-security-orchestrator.yml
-                - .github/workflows/ops-repo-ci.yml
-                - .github/workflows/devops-ci.yml
+                - scripts/test_visibility_job.py
             verification:
-              - grep finds no repository.private condition in the workflows
+              - scripts/test_visibility_job.py fails on the old workflow and passes on the new
               - The local CI passes
       - id: CMN-DIGESTPOLL-001
         status: rejected
