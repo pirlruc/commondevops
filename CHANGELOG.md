@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- `docs/workflows.md`: `common-python-scripts-test` names the checks it leaves out and points to pydevops `python-scripts.yml` for the whole Python profile (CMN-SCRIPTSDOC-001).
+
 ## [6.30.0] - 2026-12-22
 
 Workflow release: no image is republished.

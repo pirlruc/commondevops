@@ -2314,6 +2314,108 @@ milestones:
                 - .github/workflows/common-release-digests.yml
             verification:
               - The local CI passes
+      - id: CMN-HARNESSMODE-001
+        status: open
+        title: Let the caller harness run one pass and fail pair per mode of a workflow
+        decision: >-
+          In the context of the caller harness, facing reusable workflows with a
+          mode input whose modes run different steps, we decided to accept a
+          list of cases per workflow, each with its own pass and fail inputs, to
+          achieve a tested fail path for every mode, accepting a longer case file.
+        overview:
+          problem: >-
+            fixtures/harness/cases.yml holds one pass input and one fail input
+            for each workflow. A workflow with a mode input (gates and
+            scheduled) can prove only one mode from outside its repository. The
+            other mode's fail path is proven only by local runs.
+          goal: >-
+            A workflow can have more than one named case, and the harness runs
+            and checks each pair.
+        acceptance_criteria:
+          - A case file entry can hold several named pairs, and the old shape still parses
+          - Each pair's caller job names carry the case name, and the verdict needs every pair
+          - A pair with only pass or only fail and no why fails the check (CI-035)
+        guardrail_refs:
+          - CI-035
+        tasks:
+          - id: CMN-HARNESSMODE-001-T1
+            status: open
+            title: Accept a list of named cases per workflow
+            instructions:
+              files:
+                - scripts/caller_harness.py
+                - scripts/test_caller_harness.py
+            verification:
+              - A test with two named pairs renders four caller jobs
+              - The local CI passes
+      - id: CMN-SWEEP-001
+        status: open
+        title: List the stale ci-run versions of the three images with the registry sweep
+        decision: >-
+          In the context of the ci-lint, ci-supply-chain and ci-iac images,
+          whose pipeline pushes a ci-run handoff tag on every build, facing
+          versions that nothing references and nothing removes, we decided to
+          call containerdevops container-registry-sweep in list mode from the
+          scheduled workflow, to achieve a visible count of stale versions,
+          accepting that deletion stays a separate, approved run.
+        overview:
+          problem: >-
+            The first page of each package already holds 10 to 14 ci-run
+            versions. The containerdevops 6.25.0 sweep lists versions whose tags
+            all start with ci-run- and that no tagged index references, but
+            this repository does not call it.
+          goal: >-
+            A weekly scheduled job lists the candidates of each image, with
+            delete false.
+        acceptance_criteria:
+          - The containerdevops pin is 6.25.0 or later
+          - A matrix job calls container-registry-sweep for the three packages with delete false and an immutable scripts_ref
+          - One dispatch lists candidates and deletes nothing
+        guardrail_refs:
+          - CI-034
+          - CI-035
+        tasks:
+          - id: CMN-SWEEP-001-T1
+            status: open
+            title: Call the registry sweep in list mode from the scheduled workflow
+            instructions:
+              files:
+                - .github/workflows/devops-security.yml
+            verification:
+              - check_workflow_permissions and check_concurrency_groups pass
+              - A dispatch log shows the candidate count of each package
+      - id: CMN-SCRIPTSDOC-001
+        status: done
+        title: Say when a caller uses common-python-scripts-test or pydevops python-scripts
+        decision: >-
+          In the context of two reusable workflows for repositories of flat
+          Python scripts, facing callers that cannot tell which one applies, we
+          decided to document common-python-scripts-test as the tests-and-coverage
+          tier and to point to pydevops python-scripts.yml for the full Python
+          profile, to achieve one clear choice, accepting two workflows that
+          overlap on pytest.
+        overview:
+          problem: >-
+            common-python-scripts-test.yml runs the tests and branch coverage of
+            helper scripts. pydevops 3.17.0 ships python-scripts.yml, which runs
+            the whole Python profile and a scheduled mode. The docs do not say
+            which one a caller picks.
+          goal: >-
+            docs/workflows.md names the tier of each and when to move to the
+            full profile.
+        acceptance_criteria:
+          - The common-python-scripts-test section names what it does not check and links python-scripts.yml at a release tag
+        guardrail_refs:
+          - PY-TEST-002
+        tasks:
+          - id: CMN-SCRIPTSDOC-001-T1
+            status: done
+            title: Document the two tiers in docs/workflows.md
+            instructions:
+              files:
+                - docs/workflows.md
+            verification:
+              - The doc job passes
 
   - name: Documentation follow-up
     epics:

@@ -234,12 +234,14 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Suggested next work
 
-1. Other ops repositories still pin older commondevops and containerdevops refs. Their adoption Epics are filed in each repository: androiddevops AND-OPS-001 (#85), cppdevops CPPD-WAVE6-001 (#228), nodedevops NDO-WAVE6-001 (#18), pydevops PDO-WAVE6-001 (#312), rustdevops RDO-CMN-001 (#22).
-2. From 2026-12-25: move the tool pins of the images in one image release (v6.31.0), once each upstream release is 7 days old, and pin containerdevops 6.25.0. Then write the digests back (v6.31.1).
+1. nodedevops, rustdevops, pydevops and cppdevops pin v6.30.0. androiddevops still pins v6.12.0; its adoption is AND-IMGGUARD-001 there.
+2. From 2026-12-25: move the tool pins of the images in one image release (v6.31.0), once each upstream release is 7 days old, and pin containerdevops 6.25.0. The same release can call the registry sweep in list mode (CMN-SWEEP-001). Then write the digests back (v6.31.1).
 3. The weekly fleet check in `devops-security.yml` is off until the owner sets `FLEET_LIVENESS_TOKEN`. Its 8-day window still holds merged pull requests from the Actions outage until 2026-12-29, so a run before then fails on them.
+4. CMN-HARNESSMODE-001: the case file holds one pass and fail pair per workflow, so a workflow with modes proves only one of them from outside.
 
 ## Recent history
 
+- 2026-12-22: docs(issues): file CMN-HARNESSMODE-001 and CMN-SWEEP-001, and document the two Python script tiers (CMN-SCRIPTSDOC-001).
 - 2026-12-22: **v6.30.0** (ops wave 15) adds `common-fleet-liveness` and `common-image-guard`, resolves the hash locks in `ops-repo-ci`, reads the repository visibility from the API in the orchestrator, reads every line of four list inputs, and fixes the permission merge of the caller harness. No image was republished.
 - 2026-12-21: **v6.29.0** (ops wave 12) signs the scheduled image rebuilds through containerdevops 6.24.0, reads every form of a scanner ignore, runs the suppression checker from the pin on request, and makes the artifact sweep fail when it cannot list (CMN-GATEINT-001, CMN-PUBSAFE-001). No image was republished.
 - 2026-12-21: **v6.28.0** (ops wave 11) proves identifiers in the tenant check, rescans a rebuilt `latest`, opens the caller harness to other repositories, and adds the job `required`.
@@ -362,4 +364,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-22 — v6.30.0. One deviation is open (CI-034, review 2027-03-31). Next: the image refresh from 2026-12-25 (v6.31.0).*
+*Last updated: 2026-12-22 — v6.30.0; follow-ups CMN-HARNESSMODE-001 and CMN-SWEEP-001 filed. One deviation is open (CI-034, review 2027-03-31). Next: the image refresh from 2026-12-25 (v6.31.0).*

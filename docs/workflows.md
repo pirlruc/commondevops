@@ -982,6 +982,13 @@ For a repository that has some Python helper scripts and is not a Python package
 No test at all is a failure. The tools come from the hash-locked requirements of
 this repository.
 
+It runs the tests, branch coverage and, if asked, ruff check. It does not run
+mypy, the docstring gates, vulture, deptry, bandit, the complexity and
+maintainability floors, pip-audit or a mutation score. A repository whose
+scripts are held to the whole Python profile calls
+[pydevops `python-scripts.yml`](https://github.com/pirlruc/pydevops/blob/3.17.0/docs/workflows.md)
+instead: `mode: gates` on pull requests and `mode: scheduled` on a schedule.
+
 | Input | Default | Notes |
 |-------|---------|-------|
 | `tests` | `scripts/tests` | Folder of the tests |
