@@ -70,7 +70,7 @@ public, so `checkout_token` is optional.
 | CMN-CONCNAME-001, CMN-GATEINT-001, CMN-PUBSAFE-001 | Done (`6.29.0`) |
 | CMN-LISTALL-001, CMN-HARNESS-003, CMN-LOCKCHK-001, CMN-FLEETLIVE-001, CMN-IMGGUARD-001, CMN-VISIBILITY-001 | Done (`6.30.0`). CMN-DIGESTPOLL-001 rejected: the wait sits inside a bounded write and read-back loop |
 | CMN-RESCANPR-001, CMN-HARNESSMODE-001, CMN-SWEEP-001 | Done (`6.31.0`). The sweep lists only; a deletion needs `delete: true` and the maintainer's decision |
-| CMN-LEAKLOGIN-001 | Open. T1 (optional registry login in `common-secret-leak`, job has `packages: read`) is done on `feature-secret-leak-login`, for 6.32.0. T2 (contract checker without the scaffold read) and T3 (login in `common-client-contract` and `common-hermetic-tests`) are open |
+| CMN-LEAKLOGIN-001 | Open. T1 (optional registry login in `common-secret-leak`, job has `packages: read`) is done (`6.32.0`). T2 (contract checker without the scaffold read) and T3 (login in `common-client-contract` and `common-hermetic-tests`) are open |
 | CMN-JOBSHA-001 | Open. CI-034 deviation until 2027-03-31, waits for guardrails GR-JOBSHA-001 |
 | CMN-IMGVERIFY-001 | Done in containerdevops 6.22.0 as `verify_prefixes` of `container-compose-rescan.yml` |
 
@@ -88,7 +88,7 @@ public, so `checkout_token` is optional.
 | `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.22.0` index `sha256:6b451aebd6111ee1481f8deb1d5ee115e807befa4365a05ba40b18400f1ab118`. Actions amd64 `sha256:464d8a20de5ec25e493d845eaca52a0fd25b98aedf349689a4e2ef36742a8e8d`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.22.0-debian` index `sha256:c73961a206f7125d6e8f36b194f0a7b05cd75be85b4e861cf8bfd7749525b0ff`. Actions amd64 `sha256:9fd6f9e490cd81c60a4e8f71d31467f461ae3b075bda9c19f5eb05212e72fe47`. |
 | `ghcr.io/pirlruc/ci-iac` | `6.22.0` index `sha256:42a96fe97bb38792bf26b89597743c89333440ff65d821a6f2e43e3c614cb231`. Actions amd64 `sha256:3c5a74fbd056eaad2c3df1302a1a61e31e55ad9c18eceaaaedaa9ad538ea001b`. |
-| Release (reusables) | **v6.31.0**. Read the commit with `git rev-list -n1 v6.31.0`. |
+| Release (reusables) | **v6.32.0**. Read the commit with `git rev-list -n1 v6.32.0`. |
 | Release (images) | ci-lint, ci-supply-chain, and ci-iac **6.22.0**. All signed with cosign 3. |
 
 ## Local image sizes / posture (2026-08-12, `du -sxm /`)
@@ -236,12 +236,13 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Suggested next work
 
-1. From 2026-12-25: move the tool pins of the images in one image release (v6.32.0), once each upstream release is 7 days old, and pin containerdevops 6.26.0 (its sweep lists with a read-only token). Then write the digests back (v6.32.1).
+1. From 2026-12-25: move the tool pins of the images in one image release (v6.33.0), once each upstream release is 7 days old, and pin containerdevops 6.26.0 (its sweep lists with a read-only token). Then write the digests back (v6.32.1).
 2. The weekly fleet check runs with `FLEET_LIVENESS_TOKEN`. Its 8-day window holds merged pull requests from the Actions outage of 2026-12-21 until 2026-12-29, so the run of 2026-12-28 fails on them; the run of 2027-01-04 should pass.
 3. androiddevops still pins v6.12.0; its adoption is AND-IMGGUARD-001 there.
 
 ## Recent history
 
+- 2026-12-23: **v6.32.0** gives `common-secret-leak` an optional registry login (`container_login` with the job token, or `container_token`), and the job requests `packages: read` (CMN-LEAKLOGIN-001-T1). A token passed from a caller keeps only the reusable job's permissions.
 - 2026-12-22: **v6.31.0** (ops wave 16) adds `check_rescan_parity` to `ops-repo-ci`, accepts `modes` in the harness case file, lists stale `ci-run-*` versions with the containerdevops registry sweep, and moves every containerdevops pin to 6.25.0. No image was republished.
 - 2026-12-22: docs(issues): file CMN-HARNESSMODE-001 and CMN-SWEEP-001, and document the two Python script tiers (CMN-SCRIPTSDOC-001).
 - 2026-12-22: **v6.30.0** (ops wave 15) adds `common-fleet-liveness` and `common-image-guard`, resolves the hash locks in `ops-repo-ci`, reads the repository visibility from the API in the orchestrator, reads every line of four list inputs, and fixes the permission merge of the caller harness. No image was republished.
@@ -366,4 +367,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-22 — v6.31.0 (ops wave 16). One deviation is open (CI-034, review 2027-03-31). Next: the image refresh from 2026-12-25 (v6.32.0).*
+*Last updated: 2026-12-23 — v6.32.0 (registry login for common-secret-leak). One deviation is open (CI-034, review 2027-03-31). Next: the image refresh from 2026-12-25 (v6.33.0).*
