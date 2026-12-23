@@ -70,7 +70,7 @@ public, so `checkout_token` is optional.
 | CMN-CONCNAME-001, CMN-GATEINT-001, CMN-PUBSAFE-001 | Done (`6.29.0`) |
 | CMN-LISTALL-001, CMN-HARNESS-003, CMN-LOCKCHK-001, CMN-FLEETLIVE-001, CMN-IMGGUARD-001, CMN-VISIBILITY-001 | Done (`6.30.0`). CMN-DIGESTPOLL-001 rejected: the wait sits inside a bounded write and read-back loop |
 | CMN-RESCANPR-001, CMN-HARNESSMODE-001, CMN-SWEEP-001 | Done (`6.31.0`). The sweep lists only; a deletion needs `delete: true` and the maintainer's decision |
-| CMN-LEAKLOGIN-001 | Open. T1 (optional registry login in `common-secret-leak`) is done on `feature-secret-leak-login`, for 6.32.0. T2 (contract checker without the scaffold read) is open. `common-client-contract` `generator_image` and `common-hermetic-tests` `image` pull with no login either |
+| CMN-LEAKLOGIN-001 | Open. T1 (optional registry login in `common-secret-leak`, job has `packages: read`) is done on `feature-secret-leak-login`, for 6.32.0. T2 (contract checker without the scaffold read) and T3 (login in `common-client-contract` and `common-hermetic-tests`) are open |
 | CMN-JOBSHA-001 | Open. CI-034 deviation until 2027-03-31, waits for guardrails GR-JOBSHA-001 |
 | CMN-IMGVERIFY-001 | Done in containerdevops 6.22.0 as `verify_prefixes` of `container-compose-rescan.yml` |
 

@@ -56,7 +56,7 @@ or the reusable job fails at startup with no useful callee message.
 | `common-client-contract.yml` | `contents: read` |
 | `common-tenant-outsider.yml` | `contents: read` |
 | `common-hermetic-tests.yml` | `contents: read` |
-| `common-secret-leak.yml` | `contents: read` |
+| `common-secret-leak.yml` | `contents: read`, `packages: read` |
 | `common-migration.yml` | `contents: read` |
 | `common-canary.yml` | `contents: read` |
 | `common-python-scripts-test.yml` | `contents: read` |
@@ -943,15 +943,17 @@ before the search.
 | `container_registry` | `ghcr.io` | Registry for the optional login |
 | `container_username` | `""` | User for the registry login. Empty uses `github.actor`. |
 
-Secret `container_token` is optional. A stack with a private image passes it, and
-the job runs `docker login --password-stdin` before `test_command` and
-`docker logout` at the end, also after a failure. Without it the log says
-`no container_token; the stack can pull public images only`, and nothing else
-changes. The job requests `contents: read` only, so a caller that does not use the
-login grants nothing new (CI-031). The token is a read-only package token: the
-caller's `secrets.GITHUB_TOKEN` with `packages: read` granted on the calling job
-(the package has to grant the caller repository Actions read access), or a
-token with `read:packages`. It is not written on a command line or in the log.
+The login is off by default. `container_login: true` logs in with `github.token`,
+and the secret `container_token` (a token with `read:packages`) logs in with that
+instead; either one is enough. The job runs `docker login --password-stdin` before
+`test_command` and `docker logout` at the end, also after a failure. With neither,
+the log says `no container_token and container_login is false; the stack can pull
+public images only`. The token is not written on a command line or in the log.
+
+The job requests `contents: read` and `packages: read`, and a token passed in is
+limited to the permissions of the reusable job. The calling job must therefore
+grant `packages: read`; without it the run fails with `startup_failure` (CI-031).
+The package also has to grant the caller repository Actions read access.
 
 ## `common-migration.yml`
 
