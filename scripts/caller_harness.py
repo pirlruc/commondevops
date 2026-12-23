@@ -150,6 +150,10 @@ def caller_workflow(source: Source, sha: str) -> dict[str, Any]:
         for expected in ("pass", "fail")
         if expected in pair
     }
+    for name, case in source.data()["cases"].items():
+        for suffix, pair in pairs(case):
+            if "needs" in pair:
+                jobs[f"{name.removeprefix('common-')}{suffix}-pass"]["needs"] = pair["needs"]
     jobs["verdict"] = {
         "if": "always()",
         "needs": list(jobs),

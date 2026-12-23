@@ -13,6 +13,16 @@ on:
         required: false
         type: string
         default: .
+      sbom_artifact:
+        description: Artifact of an earlier job of this run that has a CycloneDX file. It is scanned instead of the directory. Needs sbom_path.
+        required: false
+        type: string
+        default: ""
+      sbom_path:
+        description: CycloneDX JSON file of the build, in sbom_artifact, or in working_directory when that is empty. Empty scans the directory.
+        required: false
+        type: string
+        default: ""
       license_deny_list:
         description: JSON array of SPDX license substrings to deny (empty → guardrails thresholds)
         required: false
@@ -88,6 +98,14 @@ on:
       working_directory:
         type: string
         default: .
+      sbom_artifact:
+        description: Artifact of an earlier job of this run that has a CycloneDX file. It is scanned instead of the directory. Needs sbom_path.
+        type: string
+        default: ""
+      sbom_path:
+        description: CycloneDX JSON file of the build, in sbom_artifact, or in working_directory when that is empty. Empty scans the directory.
+        type: string
+        default: ""
       license_deny_list:
         type: string
         default: "[]"
@@ -235,8 +253,34 @@ jobs:
           INSTALL_ONLY: ${{ inputs.license_engine == 'grant' && 'syft,grype,trivy,grant' || 'syft,grype,trivy' }}
         run: bash _commondevops/scripts/install-common-tools.sh
 
+      # A directory scan cannot see what a build tool resolved. A missing artifact stops the job.
+      - name: Download the SBOM of the caller
+        if: inputs.sbom_artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.sbom_artifact }}
+          path: _caller_sbom
+
+      # Not advisory: without a usable file nothing is scanned (CI-035).
+      - name: Read the SBOM of the caller
+        if: inputs.sbom_artifact != '' || inputs.sbom_path != ''
+        env:
+          SBOM_ARTIFACT: ${{ inputs.sbom_artifact }}
+          SBOM_PATH: ${{ inputs.sbom_path }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${SBOM_PATH}" ]]; then
+            echo "::error::sbom_artifact needs sbom_path, the name of the file in the artifact"
+            exit 1
+          fi
+          file="${SBOM_PATH}"
+          if [[ -n "${SBOM_ARTIFACT}" ]]; then file="${GITHUB_WORKSPACE}/_caller_sbom/${SBOM_PATH}"; fi
+          python3 "${COMMONDEVOPS_SCRIPTS}/check_caller_sbom.py" "${file}" scan-results/sbom-cdx.json
+          syft convert scan-results/sbom-cdx.json -o spdx-json=scan-results/sbom-spdx.json
+
       - name: Syft SBOM (CycloneDX + SPDX)
         id: syft
+        if: inputs.sbom_path == ''
         continue-on-error: true
         run: |
           set -euo pipefail
@@ -264,9 +308,11 @@ jobs:
               "${CFG[@]}" --fail-on "${SEV_LO}" -o json=scan-results/grype.json
           fi
 
-      - name: Trivy filesystem
+      - name: Trivy (directory or SBOM)
         id: trivy
         continue-on-error: true
+        env:
+          SBOM_PATH: ${{ inputs.sbom_path }}
         run: |
           set -euo pipefail
           if [[ -z "${SEV_UP}" ]]; then
@@ -276,13 +322,17 @@ jobs:
           mkdir -p scan-results
           CFG=()
           [[ -f trivy.yaml ]] && CFG=(--config trivy.yaml)
-          trivy fs --scanners vuln --severity "CRITICAL,${SEV_UP}" \
-            --skip-dirs _commondevops \
+          source=(fs --skip-dirs _commondevops)
+          target=.
+          if [[ -n "${SBOM_PATH}" ]]; then
+            source=(sbom)
+            target=scan-results/sbom-cdx.json
+          fi
+          trivy "${source[@]}" --scanners vuln --severity "CRITICAL,${SEV_UP}" \
             --format sarif --output scan-results/trivy.sarif \
-            "${CFG[@]}" .
-          trivy fs --scanners vuln --severity "CRITICAL,${SEV_UP}" \
-            --skip-dirs _commondevops \
-            --exit-code 1 "${CFG[@]}" .
+            "${CFG[@]}" "${target}"
+          trivy "${source[@]}" --scanners vuln --severity "CRITICAL,${SEV_UP}" \
+            --exit-code 1 "${CFG[@]}" "${target}"
 
       - name: License gate (grant)
         id: grant

@@ -3,7 +3,8 @@
 # Every reusable workflow is here. "pass" and "fail" are the inputs of one call each.
 # "why" says why one of them is missing. "modes" holds one such pair per named
 # mode, for a workflow whose modes run different steps. The harness adds
-# scripts_ref where the workflow has that input. The files are inline, because a scanner of this
+# scripts_ref where the workflow has that input. "needs" names a call that ends before
+# the passing one starts. The files are inline, because a scanner of this
 # repository would report the broken ones. None of them is below scripts/.
 files:
   README.md: |
@@ -40,6 +41,14 @@ files:
     iniconfig==2.3.0
   chain/bad/requirements.txt: |
     pyyaml==5.3
+  chain/sbom/good.json: |
+    {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1, "components": [
+      {"type": "library", "name": "iniconfig", "version": "2.3.0", "purl": "pkg:pypi/iniconfig@2.3.0", "licenses": [{"license": {"id": "MIT"}}]}]}
+  chain/sbom/bad.json: |
+    {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1, "components": [
+      {"type": "library", "name": "PyYAML", "version": "5.3", "purl": "pkg:pypi/pyyaml@5.3", "licenses": [{"license": {"id": "MIT"}}]}]}
+  chain/sbom/empty.json: |
+    {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1, "components": []}
   proto/good/buf.yaml: &buf |
     version: v2
   proto/good/harness/v1/a.proto: |
@@ -111,13 +120,22 @@ files:
   client/old/api.txt: |
     v0
   tenant/server.py: |
+    # Tenant 1 has the member and the reader, and tenant 2 has the neighbour. The second
+    # argument names the check that is missing: open, nested, role, or closed for none.
     import http.server, sys
     class Api(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
-            allowed = self.headers.get("X-User") == "member" or sys.argv[2] == "open"
-            self.send_response(200 if allowed else 404)
+            user, hole = self.headers.get("X-User"), sys.argv[2]
+            tenant, item = (self.path.split("/") + ["", ""])[2:4]
+            allowed = tenant == {"member": "1", "reader": "1", "neighbour": "2"}.get(user)
+            if user == "neighbour" and item and hole != "nested":
+                allowed = False
+            if user == "reader" and self.command == "DELETE" and hole != "role":
+                allowed = False
+            self.send_response(200 if allowed or hole == "open" else 404)
             self.end_headers()
         do_DELETE = do_GET
+        def log_message(self, *args): pass
     http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), Api).serve_forever()
   tenant/start.sh: |
     ! curl -s -o /dev/null "http://127.0.0.1:$1" || { echo "port $1 is in use" >&2; exit 1; }
@@ -129,8 +147,22 @@ files:
     info: {title: Harness, version: "1"}
     paths:
       /tenants/{id}: {get: {responses: {"200": {description: ok}}}, delete: {responses: {"204": {description: gone}}}}
+      /tenants/{id}/{note}: {get: {responses: {"200": {description: ok}}}, delete: {responses: {"204": {description: gone}}}}
+  tenant/nested.json: |
+    {"version": 2, "owner": "member", "params": {"id": "1", "note": "7"}, "identities": {
+      "member": {"headers": {"X-User": "member"}},
+      "neighbour": {"headers": {"X-User": "neighbour"}, "params": {"id": "2"}}}}
+  tenant/role.json: |
+    {"version": 2, "owner": "member", "params": {"id": "1", "note": "7"}, "identities": {
+      "member": {"headers": {"X-User": "member"}},
+      "reader": {"headers": {"X-User": "reader"}, "denied": ["DELETE /tenants/{id}", "DELETE /tenants/{id}/{note}"]}}}
   tenant/seeds.json: |
-    {"outsider": {"X-User": "outsider"}, "member": {"X-User": "member"}, "params": {"id": "1"}}
+    {"outsider": {"X-User": "outsider"}, "member": {"X-User": "member"}, "params": {"id": "1", "note": "7"}}
+  eol/good.txt: |
+    3.14  # default
+  eol/bad.txt: |
+    3.14
+    2.99
   leak/run.sh: |
     echo "name=harness-marker-4711" > leak/markers
     echo "INSERT INTO people VALUES ('$1');" > leak/dump.sql
@@ -146,6 +178,30 @@ files:
       counts) echo "{\"rows\": $(($(wc -l < "$db") - 1))}" ;;
       revision) head -n 1 "$db" ;;
     esac
+  restore/stores.json: |
+    {"stores": {"database": "database.sql", "uploads": "uploads"}}
+  restore/tool.py: |
+    # A stack in a folder: a SQLite file and a folder of uploads.
+    import json, os, pathlib, sqlite3, sys
+    mode, label = sys.argv[1:3]
+    stack = pathlib.Path(os.environ["RUNNER_TEMP"], f"restore-{label}", os.environ["STACK"])
+    backup, photo = pathlib.Path(os.environ["BACKUP_DIR"]), stack / "uploads" / "photo"
+    if mode == "start":
+        photo.parent.mkdir(parents=True)
+    database = sqlite3.connect(stack / "app.db", isolation_level=None)
+    if mode == "start" and stack.name == "source":
+        database.executescript("create table people (name text); insert into people values ('a'), ('b');")
+        photo.write_text("x")
+    elif mode == "backup":
+        (backup / "database.sql").write_text("\n".join(database.iterdump()))
+        (backup / "uploads").mkdir()
+        (backup / "uploads" / "photo").write_bytes(photo.read_bytes())
+    elif mode == "restore":
+        database.executescript((backup / "database.sql").read_text())
+        photo.write_bytes((backup / "uploads" / "photo").read_bytes())
+    elif mode == "counts":
+        people = database.execute("select count(*) from people").fetchone()[0]
+        print(json.dumps({"database": {"people": people}, "uploads": {"files": len(list(photo.parent.iterdir()))}}))
   python/src/helper.py: |
     """A helper."""
 
@@ -197,8 +253,16 @@ cases:
     pass: {generator_command: bash client/generate.sh, client_path: client/out, concurrency_suffix: pass}
     fail: {generator_command: bash client/generate.sh, client_path: client/old, concurrency_suffix: fail}
   common-tenant-outsider:
-    pass: &tenant {spec: tenant/openapi.yaml, seeds: tenant/seeds.json, base_url: "http://127.0.0.1:18473", start_command: bash tenant/start.sh 18473 closed, concurrency_suffix: pass}
-    fail: {<<: *tenant, base_url: "http://127.0.0.1:18474", start_command: bash tenant/start.sh 18474 open, concurrency_suffix: fail}
+    modes:
+      outsider:
+        pass: &tenant {spec: tenant/openapi.yaml, seeds: tenant/seeds.json, base_url: "http://127.0.0.1:18473", start_command: bash tenant/start.sh 18473 closed, concurrency_suffix: pass}
+        fail: {<<: *tenant, base_url: "http://127.0.0.1:18474", start_command: bash tenant/start.sh 18474 open, concurrency_suffix: fail}
+      nested:
+        pass: {<<: *tenant, seeds: tenant/nested.json, base_url: "http://127.0.0.1:18475", start_command: bash tenant/start.sh 18475 closed, concurrency_suffix: nested-pass}
+        fail: {<<: *tenant, seeds: tenant/nested.json, base_url: "http://127.0.0.1:18476", start_command: bash tenant/start.sh 18476 nested, concurrency_suffix: nested-fail}
+      role:
+        pass: {<<: *tenant, seeds: tenant/role.json, base_url: "http://127.0.0.1:18477", start_command: bash tenant/start.sh 18477 closed, concurrency_suffix: role-pass}
+        fail: {<<: *tenant, seeds: tenant/role.json, base_url: "http://127.0.0.1:18478", start_command: bash tenant/start.sh 18478 role, concurrency_suffix: role-fail}
   common-hermetic-tests:
     pass: &hermetic {image: "docker.io/library/python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534", setup_command: apt-get -qq update && apt-get -qqy install faketime, test_command: python -c "import datetime; print(datetime.date.today())", concurrency_suffix: pass}
     fail: {<<: *hermetic, test_command: python -c "import datetime; assert datetime.date.today().year < 2028", shift_days: 1500, concurrency_suffix: fail}
@@ -208,6 +272,17 @@ cases:
   common-migration:
     pass: {upgrade_command: bash migration/tool.sh pass up, downgrade_command: bash migration/tool.sh pass down, seed_command: bash migration/tool.sh pass seed, counts_command: bash migration/tool.sh pass counts, revision_command: bash migration/tool.sh pass revision, concurrency_suffix: pass}
     fail: {upgrade_command: bash migration/tool.sh fail up, downgrade_command: bash migration/tool.sh fail stuck, seed_command: bash migration/tool.sh fail seed, counts_command: bash migration/tool.sh fail counts, revision_command: bash migration/tool.sh fail revision, concurrency_suffix: fail}
+  common-restore-check:
+    modes:
+      stores:
+        pass: {stores: restore/stores.json, backup_list_command: echo database uploads, restore_list_command: echo database uploads, source_command: python3 restore/tool.py start pass, backup_command: python3 restore/tool.py backup pass, scratch_command: python3 restore/tool.py start pass, restore_command: python3 restore/tool.py restore pass, counts_command: python3 restore/tool.py counts pass, concurrency_suffix: pass}
+        fail: {stores: restore/stores.json, backup_list_command: echo database uploads, restore_list_command: echo database, source_command: python3 restore/tool.py start missing, backup_command: python3 restore/tool.py backup missing, scratch_command: python3 restore/tool.py start missing, restore_command: python3 restore/tool.py restore missing, counts_command: python3 restore/tool.py counts missing, concurrency_suffix: missing}
+      rows:
+        why: The passing call above compares the rows too.
+        fail: {stores: restore/stores.json, backup_list_command: echo database uploads, restore_list_command: echo database uploads, source_command: python3 restore/tool.py start rows, backup_command: python3 restore/tool.py backup rows, scratch_command: python3 restore/tool.py start rows, restore_command: true, counts_command: python3 restore/tool.py counts rows, concurrency_suffix: rows}
+      password:
+        why: The passing call above gives no password to a program.
+        fail: {stores: restore/stores.json, backup_list_command: echo database uploads, restore_list_command: echo database uploads, source_command: python3 restore/tool.py start password, backup_command: 'sleep 1 & python3 -c "import time; time.sleep(1)" "$DR_PASSWORD"; python3 restore/tool.py backup password', scratch_command: python3 restore/tool.py start password, restore_command: python3 restore/tool.py restore password, counts_command: python3 restore/tool.py counts password, concurrency_suffix: password}
   common-canary:
     # The local runner acts as a pull request, which a canary rejects.
     github_only: [pass]
@@ -235,8 +310,22 @@ cases:
     pass: {blocking: true, working_directory: sast/good, semgrep_config: rule.yml, concurrency_suffix: ./sast/good}
     fail: {blocking: true, working_directory: sast/bad, semgrep_config: rule.yml, concurrency_suffix: fail}
   common-supply-chain:
-    pass: {blocking: true, working_directory: chain/good, upload_sarif: false, concurrency_suffix: ./chain/good}
-    fail: {blocking: true, working_directory: chain/bad, upload_sarif: false, concurrency_suffix: fail}
+    modes:
+      directory:
+        pass: {blocking: true, working_directory: chain/good, upload_sarif: false, concurrency_suffix: ./chain/good}
+        fail: {blocking: true, working_directory: chain/bad, upload_sarif: false, concurrency_suffix: fail}
+      sbom:
+        pass: &sbom {blocking: true, sbom_path: chain/sbom/good.json, upload_sarif: false, concurrency_suffix: sbom-pass}
+        fail: {<<: *sbom, sbom_path: chain/sbom/bad.json, concurrency_suffix: sbom-fail}
+      sbom-empty:
+        why: An SBOM without a component has no passing form.
+        fail: {<<: *sbom, blocking: false, sbom_path: chain/sbom/empty.json, concurrency_suffix: sbom-empty}
+      # The passing call reads the artifact of the first call above. A local run has no artifacts.
+      sbom-artifact:
+        needs: supply-chain-directory-pass
+        github_only: [pass, fail]
+        pass: {<<: *sbom, sbom_artifact: common-supply-chain-results-.-chain-good, sbom_path: sbom-cdx.json, concurrency_suffix: artifact-pass}
+        fail: {<<: *sbom, blocking: false, sbom_artifact: not-uploaded, sbom_path: sbom-cdx.json, concurrency_suffix: artifact-fail}
   common-buf:
     pass: {working_directory: proto/good}
     fail: {working_directory: proto/bad}
@@ -277,6 +366,10 @@ cases:
   common-deviation-reminder:
     pass: {dry_run: true}
     why: The harness must not write issues, so it only lists them.
+  common-eol-watch:
+    # The harness must not write issues, so the passing call only lists them.
+    pass: {product: python, versions_file: eol/good.txt, dry_run: true, concurrency_suffix: pass}
+    fail: {product: python, versions_file: eol/bad.txt, dry_run: true, concurrency_suffix: fail}
   common-ios-xcode:
     fail: {working_directory: ops}
     why: A passing build takes macOS minutes. The self-CI builds the fixture when it changes.

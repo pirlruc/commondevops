@@ -2565,7 +2565,7 @@ milestones:
             verification:
               - The new tests pass and a caller's fixture smoke call runs locally
       - id: CMN-SBOMIN-001
-        status: open
+        status: done
         title: Let common-supply-chain scan an SBOM that the caller's build produced
         decision: In the context of callers whose dependency graph is only known to their build tool
           (Gradle, Cargo, vcpkg), facing a common-supply-chain that only runs Syft on a directory
@@ -2597,7 +2597,7 @@ milestones:
           - CI-034
         tasks:
           - id: CMN-SBOMIN-001-T1
-            status: open
+            status: done
             title: Add the sbom_artifact mode to common-supply-chain with harness cases
             instructions:
               files:
@@ -2607,7 +2607,7 @@ milestones:
               - A CycloneDX fixture with a known vulnerable component fails, a clean one passes, and
                 an empty one fails
       - id: CMN-DRPARITY-001
-        status: open
+        status: done
         title: Check that a backup and its restore name the same stores
         decision: In the context of services that ship a Compose stack with databases and volumes,
           facing backup and restore scripts that each repository writes by hand and that drift when
@@ -2634,7 +2634,7 @@ milestones:
           - CI-035
         tasks:
           - id: CMN-DRPARITY-001-T1
-            status: open
+            status: done
             title: Add the backup and restore parity workflow with harness cases
             instructions:
               files:
@@ -2679,7 +2679,7 @@ milestones:
             verification:
               - A local run that leaves a job out without a reason fails
       - id: CMN-TENANTIDS-001
-        status: open
+        status: done
         title: Let each identity of the tenant outsider check bring its own path identifiers
         decision: In the context of the tenant outsider workflow, which walks every route as an outsider
           with identifiers from one seed file, facing cases where the outsider's own path and a victim's
@@ -2706,7 +2706,7 @@ milestones:
           - CI-035
         tasks:
           - id: CMN-TENANTIDS-001-T1
-            status: open
+            status: done
             title: Add per-identity path parameters and roles to the seed format
             instructions:
               files:
@@ -2717,7 +2717,7 @@ milestones:
               - The nested-identifier fail case fails and the pass case passes
               - A seed file in the old format still passes
       - id: CMN-EOLWATCH-001
-        status: open
+        status: done
         title: Watch the end-of-life dates of supported runtimes in one reusable
         decision: In the context of ops repositories that name supported runtime and base image versions,
           facing one Python-only end-of-life watch kept inline in one repository and none in the others,
@@ -2743,7 +2743,7 @@ milestones:
           - CI-035
         tasks:
           - id: CMN-EOLWATCH-001-T1
-            status: open
+            status: done
             title: Add common-eol-watch.yml with harness cases
             instructions:
               files:

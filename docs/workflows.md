@@ -48,6 +48,7 @@ or the reusable job fails at startup with no useful callee message.
 | `common-threshold-drift.yml` | `contents: read` |
 | `common-policy.yml` | `contents: read`, `actions: read` |
 | `common-deviation-reminder.yml` | `contents: read`, `issues: write` |
+| `common-eol-watch.yml` | `contents: read`, `issues: write` |
 | `common-fleet-liveness.yml` | `contents: read` |
 | `common-image-guard.yml` | `pull-requests: read` |
 | `common-version-preflight.yml` | `contents: read` |
@@ -58,6 +59,7 @@ or the reusable job fails at startup with no useful callee message.
 | `common-hermetic-tests.yml` | `contents: read` |
 | `common-secret-leak.yml` | `contents: read`, `packages: read` |
 | `common-migration.yml` | `contents: read` |
+| `common-restore-check.yml` | `contents: read` |
 | `common-canary.yml` | `contents: read` |
 | `common-python-scripts-test.yml` | `contents: read` |
 | `common-config-lint.yml` | `contents: read` |
@@ -179,9 +181,30 @@ for gitleaks ranges. Prefer `ghcr.io/pirlruc/ci-lint` for the same toolset.
 
 | Input | Default | Notes |
 |-------|---------|-------|
+| `sbom_path` | `""` | CycloneDX JSON file that is scanned instead of the directory |
+| `sbom_artifact` | `""` | Artifact of an earlier job of the same run that has the file |
 | `license_deny_list` | `"[]"` | JSON array string for `spdx-deny` |
 | `license_engine` | `grant` | `grant` or `spdx-deny`. `spdx-deny` reads the concluded and the declared license of each package, and fails without an SBOM |
 | `license_allow_list` | vendored | Grant patterns in `scripts/supply-chain.profile.thresholds.yml` (SC-LIC-001) |
+
+A directory scan does not see what Gradle, Cargo, or vcpkg resolved. Let the build
+write a CycloneDX file, upload it, and pass its name. Grype, Trivy, and the license
+gate then read that file, with the same versions and thresholds:
+
+```yaml
+  supply-chain:
+    needs: build
+    uses: pirlruc/commondevops/.github/workflows/common-supply-chain.yml@<sha>
+    with:
+      scripts_ref: <sha>
+      sbom_artifact: sbom
+      sbom_path: bom.json
+```
+
+The job fails, also with `blocking: false`, when the artifact or the file is missing,
+when it is not CycloneDX JSON, or when no component has a package URL (CI-035). A
+library without one is named in a warning, because no scanner can match it. The caller
+answers for the completeness of the file.
 
 Thresholds are **vendored** at `scripts/supply-chain.profile.thresholds.yml`
 (not `docs/guardrails/…` — the submodule is often deinitialized for consumers).
@@ -439,6 +462,7 @@ A workflow whose modes run different steps has `modes` instead of one pair: a
 mapping from a mode name to its own `pass`, `fail`, `why`, and `github_only`. The
 calls are named `<workflow>-<mode>-pass` and `<workflow>-<mode>-fail`, and a mode
 without both calls and without `why` stops the harness (CMN-HARNESSMODE-001).
+`needs` in a pair names a call that ends before its passing call starts.
 
 ## Local parity via `scripts_ref` (CMN-WF-004)
 
@@ -786,6 +810,36 @@ it from a schedule.
 | `days` | `8` | A weekly schedule needs at least 8, so no date falls between two runs |
 | `dry_run` | `false` | Print the changes and write no issue |
 
+## `common-eol-watch.yml`
+
+Keeps one issue open for each version in use that is at most `warn_days` before its
+end of life, or past it. The dates come from [endoflife.date](https://endoflife.date).
+Later runs update the issue, and it closes when the version is not in the file any
+more. Call it from a schedule, once per product.
+
+Let `versions_file` be the file that sets the version, so the watch cannot fall
+behind it:
+
+```yaml
+    with:
+      product: debian
+      versions_file: docker/app/Dockerfile
+      versions_pattern: '^FROM debian:([0-9.]+)'
+```
+
+A version that the service does not know, a failed request, and a file without a
+version fail the job, and no issue changes then (CI-035). `22.11.0` counts as `22` when
+the service lists only that.
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `product` | required | Name at endoflife.date, such as `python`, `nodejs`, `debian`, or `alpine-linux` |
+| `versions_file` | required | Without a pattern: one version per line, and `#` starts a comment |
+| `versions_pattern` | `""` | Regular expression with one group, which is the version |
+| `warn_days` | `90` | Days before the end of life that open an issue |
+| `dry_run` | `false` | Print the changes and write no issue |
+| `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
+
 ## `common-fleet-liveness.yml`
 
 Checks from outside a list of repositories that their events still start runs
@@ -912,6 +966,28 @@ with one value for each path parameter, and optional `routes` with a `body`,
 `query`, or `params` for one route. A parameter without a value fails the job.
 The stack has to run on the runner, because the outsider also calls `DELETE`.
 
+Version 2 of the seed file names any number of identities (APP-TENANT-002):
+
+```json
+{"version": 2, "owner": "anna",
+ "params": {"tenantId": "1", "noteId": "7"},
+ "identities": {
+   "anna": {"headers": {"Authorization": "Bearer a"}},
+   "berta": {"headers": {"Authorization": "Bearer b"}},
+   "carl": {"headers": {"Authorization": "Bearer c"}, "params": {"tenantId": "2"}},
+   "dora": {"headers": {"Authorization": "Bearer d"}, "denied": ["DELETE /tenants/{tenantId}/notes/{noteId}"]}}}
+```
+
+- The `owner` takes the place of the member, and the top `params` are its identifiers.
+- `berta` is an outsider for every route.
+- `carl` has his own tenant. His `params` replace those of the owner, so he sends note 7
+  of anna below tenant 2. Routes that have only his identifiers are not judged, and a
+  GET there has to answer him: else tenant 2 could be made up.
+- `dora` is a lower role. She has to be refused on the `denied` routes only, and at
+  least one other GET has to answer her: else she may not be signed in at all.
+
+An unknown key fails. A file without `version` works as before.
+
 | Input | Default | Notes |
 |-------|---------|-------|
 | `spec` | required | Path of the OpenAPI document. The start command may write it. |
@@ -1011,6 +1087,39 @@ downgrade.
 | `counts_command` | required | Prints a JSON object with the number of rows of each table. |
 | `revision_command` | required | Prints the revision of the database, or nothing when it is empty. |
 | `changed_tables` | `""` | Space-separated tables that a new migration changes on purpose |
+| `timeout_minutes` | `20` | Time limit of the job |
+| `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
+
+## `common-restore-check.yml`
+
+Proves that a backup restores (INFRA-DR-005, INFRA-DR-008). It compares the stores that
+the backup and the restore name with a manifest, backs up a stack with rows, restores
+it into an empty stack, and compares the rows of each table.
+
+```json
+{"stores": {"database": "database.sql", "uploads": "uploads"}}
+```
+
+Each path is below `BACKUP_DIR`, which every command gets. A store without a file, a
+file without a store, a store without a row, and rows in the empty stack before the
+restore fail. `STACK` is `source` or `scratch`, for commands that serve both.
+
+`DR_PASSWORD` and the file `DR_PASSWORD_FILE` (mode 600) have a password for this run.
+Use it for the test databases. The job fails when a process has it in its arguments
+(INFRA-DR-009). It reads the process list 50 times a second, so a very short process
+can be missed. No secret of the caller is needed.
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `stores` | required | Path of the manifest |
+| `backup_list_command` | required | Prints the stores of the backup script. Read them from the script, such as `backup.sh --list` |
+| `restore_list_command` | required | The same for the restore script |
+| `source_command` | required | Starts the stack with rows in every store |
+| `backup_command` | required | Writes to `BACKUP_DIR` |
+| `scratch_command` | required | Starts an empty stack, and waits until its database is ready |
+| `restore_command` | required | Restores `BACKUP_DIR` into the empty stack |
+| `counts_command` | required | Prints `{"database": {"people": 2}}` for `STACK` |
+| `cleanup_command` | `""` | Stops both stacks, also after a failure |
 | `timeout_minutes` | `20` | Time limit of the job |
 | `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
 

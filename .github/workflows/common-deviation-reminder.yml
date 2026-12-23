@@ -87,6 +87,7 @@ jobs:
           path: _commondevops
           sparse-checkout: |
             scripts/deviation_reminder.py
+            scripts/tracking_issues.py
             scripts/scaffold-requirements.txt
           sparse-checkout-cone-mode: false
 

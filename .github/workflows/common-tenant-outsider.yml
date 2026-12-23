@@ -145,6 +145,7 @@ jobs:
           sparse-checkout: |
             scripts/check_tenant_outsider.py
             scripts/tenant_proof.py
+            scripts/tenant_seeds.py
             scripts/scaffold-requirements.txt
           sparse-checkout-cone-mode: false
 
