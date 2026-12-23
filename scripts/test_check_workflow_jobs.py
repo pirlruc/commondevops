@@ -39,6 +39,31 @@ def test_a_privileged_job_rejects_a_branch(permissions: object) -> None:
     assert cwj.ref_input_errors(workflow(FALLBACK, permissions, RESOLVE)) == []
 
 
+@pytest.mark.parametrize(
+    "script",
+    [
+        'git rev-parse "refs/tags/${REF}"',
+        'gh api "repos/o/r/git/ref/tags/${REF}"',
+        '[[ "${REF}" =~ ^[0-9a-f]{40}$ ]]',
+        'case "${REF}" in *[!0-9a-f]*) exit 1 ;; esac',
+    ],
+)
+def test_scripts_of_another_repository_need_a_check_before_the_checkout(script: str) -> None:
+    """A read-only job also runs the code behind the ref, often with a secret."""
+    parsed = workflow(FALLBACK, {"contents": "read"})
+    steps = parsed["jobs"]["build"]["steps"]
+    steps[0]["with"]["repository"] = "o/r"
+    problem = "build: checks out another repository and does not reject a branch in scripts_ref before that (CI-034)"
+    check = {"env": {"REF": "${{ inputs.scripts_ref }}"}, "run": script}
+    assert cwj.ref_input_errors(parsed) == [problem]
+    steps.append(check)
+    assert cwj.ref_input_errors(parsed) == [problem]
+    steps.insert(0, check)
+    assert cwj.ref_input_errors(parsed) == []
+    steps[:] = [{"uses": "actions/checkout@v7", "with": {"ref": FALLBACK, "repository": "${{ github.repository }}"}}]
+    assert cwj.ref_input_errors(parsed) == []
+
+
 def test_other_checkouts_are_ignored() -> None:
     """A fixed ref, a read-all token, and a step without a checkout pass."""
     assert cwj.ref_input_errors(workflow("main", "write-all")) == []

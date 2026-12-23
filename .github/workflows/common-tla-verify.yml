@@ -64,14 +64,31 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Require scripts_ref for cross-repo callers (CI-034)
+      - name: Require an immutable scripts_ref (CI-034)
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
           REPO: ${{ github.repository }}
         run: |
-          set -eu
-          if [ "${REPO}" != "pirlruc/commondevops" ] && [ -z "${SCRIPTS_REF}" ]; then
-            echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
+          ref="${SCRIPTS_REF}"
+          if [ -z "${ref}" ]; then
+            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+              echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
+              exit 1
+            fi
+            exit 0
+          fi
+          # A branch can move under a job that holds a token, so its name is refused.
+          ok=no
+          case "${ref}" in
+            *[!0-9a-f]*) ;;
+            *) if [ "${#ref}" -eq 40 ]; then ok=yes; fi ;;
+          esac
+          case "${ref}" in
+            v[0-9]*.[0-9]*.[0-9]*)
+              case "${ref#v}" in *[!0-9.]*) ;; *) ok=yes ;; esac ;;
+          esac
+          if [ "${ok}" != yes ]; then
+            echo "CI-034: scripts_ref must be a full commit SHA or a release tag such as v6.32.0, not '${ref}'" >&2
             exit 1
           fi
 
