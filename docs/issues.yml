@@ -5576,3 +5576,76 @@ milestones:
           - .github/workflows/ci-iac-image.yml
         verification:
         - A workflow-only release does not republish the images
+    - id: CMN-LEAKLOGIN-001
+      status: open
+      title: Let a caller stack of common-secret-leak pull private images, and drop the scaffold read of the client contract
+      decision: >-
+        In the context of callers whose end-to-end stack uses a private image,
+        facing a docker pull that fails with unauthorized and a contract check
+        that makes every caller token read a repository it does not otherwise
+        need, we decided to add an optional registry login to
+        common-secret-leak in the shape that containerdevops
+        container-compose-smoke already has, and to ship the contract checker
+        from this repository, to achieve one credential scope per caller,
+        accepting a small copy of the checker to maintain here.
+      overview:
+        problem: >-
+          common-secret-leak runs a caller's test_command with no registry
+          login, so a Compose stack with a private image fails on pull.
+          common-client-contract.yml checks out the private github-scaffold
+          repository only to run scripts/contract_lock.py, so each caller's
+          contract_token must read that repository although callers otherwise
+          read only guardrails.
+        goal: >-
+          A caller passes at most one read-only package token for private
+          images, and a contract token needs no read access to the scaffold
+          repository.
+      acceptance_criteria:
+      - container_login (default false), container_registry, container_username and the secret container_token are optional. The login uses container_token, else github.token, and runs only when container_login is true or container_token is not empty
+      - The login uses --password-stdin, the token is not on a command line, and the job logs out with if always()
+      - The job requests contents read and packages read, because a token is limited to the permissions of the reusable job. Callers grant packages read on the calling job (CI-031). No workflow calls it yet, so it ships as a minor release
+      - The same gap in the other workflows that start a caller stack or run a caller image is listed
+      - The contract checker comes from this repository at the pinned ref, or reading the scaffold is optional
+      guardrail_refs:
+      - CI-018
+      - CI-024
+      - CI-025
+      - CI-031
+      - CI-052
+      - CI-061
+      tasks:
+      - id: CMN-LEAKLOGIN-001-T1
+        status: open
+        title: Add the optional registry login and logout to common-secret-leak, with packages read on the job
+        instructions:
+          files:
+          - .github/workflows/common-secret-leak.yml
+          - docs/workflows.md
+          - CHANGELOG.md
+        verification:
+        - sh scripts/check-ci-local.sh passes
+        - A call without container_token logs that only public images can be pulled
+        - A call with container_login true, or with container_token, pulls a private image and the log has no token
+      - id: CMN-LEAKLOGIN-001-T2
+        status: open
+        title: Run the contract checker from this repository, not from the scaffold
+        instructions:
+          files:
+          - .github/workflows/common-client-contract.yml
+          - scripts/
+          - docs/workflows.md
+        verification:
+        - A contract_token without access to the scaffold repository passes the contract check
+        - The checker is read at the pinned commit of this workflow (CI-034)
+        - Proposal. Ship contract_lock.py from this repository like the other scripts, and keep it in step with the scaffold copy. The alternative is to make the scaffold checkout optional and fail closed when the checker is missing (CI-035). Not implemented in this epic's first change.
+      - id: CMN-LEAKLOGIN-001-T3
+        status: open
+        title: Log in to the registry in common-client-contract and common-hermetic-tests
+        instructions:
+          files:
+          - .github/workflows/common-client-contract.yml
+          - .github/workflows/common-hermetic-tests.yml
+          - docs/workflows.md
+        verification:
+        - A private generator_image or image is pulled with container_login or container_token
+        - Not implemented in this epic's first change. Both pull a caller image with no login today.

@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- `common-secret-leak`: optional `container_login`, `container_registry`, `container_username` and the secret `container_token` log in to a registry before `test_command`, so a stack can pull a private image. The login uses `--password-stdin` and the job logs out at the end. Off by default (CMN-LEAKLOGIN-001).
+
+### Changed
+
+- `common-secret-leak` requests `packages: read`, because a token is limited to the permissions of the reusable job. A caller must grant `packages: read` on the calling job, or the run fails with `startup_failure` (CI-031). No workflow in the organization calls it yet, so this is a minor release.
+
 ## [6.31.0] - 2026-12-22
 
 Workflow release: no image is republished.

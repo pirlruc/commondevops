@@ -56,7 +56,7 @@ or the reusable job fails at startup with no useful callee message.
 | `common-client-contract.yml` | `contents: read` |
 | `common-tenant-outsider.yml` | `contents: read` |
 | `common-hermetic-tests.yml` | `contents: read` |
-| `common-secret-leak.yml` | `contents: read` |
+| `common-secret-leak.yml` | `contents: read`, `packages: read` |
 | `common-migration.yml` | `contents: read` |
 | `common-canary.yml` | `contents: read` |
 | `common-python-scripts-test.yml` | `contents: read` |
@@ -940,6 +940,20 @@ before the search.
 | `container_logs` | `true` | Also search the logs of every container on this runner. No container fails. |
 | `timeout_minutes` | `30` | Time limit of the job |
 | `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
+| `container_registry` | `ghcr.io` | Registry for the optional login |
+| `container_username` | `""` | User for the registry login. Empty uses `github.actor`. |
+
+The login is off by default. `container_login: true` logs in with `github.token`,
+and the secret `container_token` (a token with `read:packages`) logs in with that
+instead; either one is enough. The job runs `docker login --password-stdin` before
+`test_command` and `docker logout` at the end, also after a failure. With neither,
+the log says `no container_token and container_login is false; the stack can pull
+public images only`. The token is not written on a command line or in the log.
+
+The job requests `contents: read` and `packages: read`, and a token passed in is
+limited to the permissions of the reusable job. The calling job must therefore
+grant `packages: read`; without it the run fails with `startup_failure` (CI-031).
+The package also has to grant the caller repository Actions read access.
 
 ## `common-migration.yml`
 
