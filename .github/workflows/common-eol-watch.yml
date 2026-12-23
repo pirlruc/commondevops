@@ -1,0 +1,143 @@
+name: Common EOL Watch (reusable)
+
+# Keeps one issue open for each version in use that is close to its end of life or
+# past it, with the dates of endoflife.date. Call it from a schedule.
+# Callers grant contents: read and issues: write.
+
+on:
+  workflow_call:
+    inputs:
+      product:
+        description: Name of the product at endoflife.date, such as python, nodejs, or debian
+        required: true
+        type: string
+      versions_file:
+        description: File of the caller that names the versions in use. Without versions_pattern it has one version per line.
+        required: true
+        type: string
+      versions_pattern:
+        description: Regular expression. Group 1 of each match in versions_file is a version.
+        required: false
+        type: string
+        default: ""
+      warn_days:
+        description: Days before the end of life that open an issue
+        required: false
+        type: number
+        default: 90
+      dry_run:
+        description: Print the changes and write no issue
+        required: false
+        type: boolean
+        default: false
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+  workflow_dispatch:
+    inputs:
+      product:
+        description: Name of the product at endoflife.date, such as python, nodejs, or debian
+        required: true
+        type: string
+      versions_file:
+        description: File of the caller that names the versions in use. Without versions_pattern it has one version per line.
+        required: true
+        type: string
+      versions_pattern:
+        description: Regular expression. Group 1 of each match in versions_file is a version.
+        type: string
+        default: ""
+      warn_days:
+        description: Days before the end of life that open an issue
+        type: number
+        default: 90
+      dry_run:
+        description: Print the changes and write no issue
+        type: boolean
+        default: false
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+concurrency:
+  group: >-
+    ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common EOL Watch (reusable)'
+        && format('dispatch-{0}-{1}', github.workflow, github.ref)
+        || format('call-eol-watch-{0}-{1}-{2}', github.workflow, github.ref, inputs.concurrency_suffix) }}
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # github.workflow_sha is the caller. The job context has the commit of this file.
+      - name: Read the commit of this workflow (CI-034)
+        id: self
+        env:
+          JOB: ${{ toJSON(job) }}
+        run: |
+          set -euo pipefail
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not name the commit of this workflow"
+            exit 1
+          fi
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout the scripts of this workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ steps.self.outputs.pin }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/check_eol.py
+            scripts/eol_table.py
+            scripts/tracking_issues.py
+          sparse-checkout-cone-mode: false
+
+      - name: Compare the versions with their end of life
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCT: ${{ inputs.product }}
+          VERSIONS_FILE: ${{ inputs.versions_file }}
+          VERSIONS_PATTERN: ${{ inputs.versions_pattern }}
+          WARN_DAYS: ${{ inputs.warn_days }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          args=(--product "${PRODUCT}" --versions-file "${VERSIONS_FILE}" --versions-pattern="${VERSIONS_PATTERN}")
+          args+=(--warn-days "${WARN_DAYS}" --repository "${GITHUB_REPOSITORY}")
+          if [[ "${DRY_RUN}" == "true" ]]; then
+            args+=(--dry-run)
+          fi
+          python3 _commondevops/scripts/check_eol.py "${args[@]}"
