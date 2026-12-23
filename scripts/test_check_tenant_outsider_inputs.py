@@ -49,7 +49,7 @@ def test_only_a_local_stack_is_called(api: Path, capsys: pytest.CaptureFixture[s
 @pytest.mark.parametrize(
     ("seeds", "message"),
     [
-        ({"member": {"a": "b"}}, "no headers for the outsider"),
+        ({"member": {"a": "b"}}, "no headers for an outsider"),
         ({"outsider": {"a": "b"}}, "no headers for the member"),
         ({"outsider": {"a": "b"}, "member": {"a": "b"}}, "same headers"),
     ],
