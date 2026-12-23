@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.32.0] - 2026-12-23
+
+Workflow release: no image is republished.
+
 ### Added
 
 - `common-secret-leak`: optional `container_login`, `container_registry`, `container_username` and the secret `container_token` log in to a registry before `test_command`, so a stack can pull a private image. The login uses `--password-stdin` and the job logs out at the end. Off by default (CMN-LEAKLOGIN-001).

@@ -5615,7 +5615,7 @@ milestones:
       - CI-061
       tasks:
       - id: CMN-LEAKLOGIN-001-T1
-        status: open
+        status: done
         title: Add the optional registry login and logout to common-secret-leak, with packages read on the job
         instructions:
           files:
