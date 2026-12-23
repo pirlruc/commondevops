@@ -103,10 +103,10 @@ jobs:
         package: [ci-lint, ci-supply-chain, ci-iac]
     permissions:
       packages: write
-    uses: pirlruc/containerdevops/.github/workflows/container-registry-sweep.yml@268d4310b59a3fb7ddfac770881d331c748767c3 # 6.25.0
+    uses: pirlruc/containerdevops/.github/workflows/container-registry-sweep.yml@ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0
     with:
       package: ${{ matrix.package }}
       delete: false
-      scripts_ref: 268d4310b59a3fb7ddfac770881d331c748767c3 # 6.25.0
+      scripts_ref: ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0
     secrets:
       scripts_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}

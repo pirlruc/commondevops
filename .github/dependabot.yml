@@ -36,8 +36,11 @@ multi-ecosystem-groups:
       include: scope
 
 updates:
+  # "/" covers the workflows only. A composite action needs its own folder.
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/*
     patterns: ["*"]
     multi-ecosystem-group: all-dependencies
     registries:

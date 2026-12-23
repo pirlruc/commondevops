@@ -170,6 +170,33 @@ jobs:
     outputs:
       refs: ${{ steps.newest.outputs.refs }}
     steps:
+      - name: Require an immutable scripts_ref (CI-034)
+        env:
+          SCRIPTS_REF: ${{ inputs.scripts_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          ref="${SCRIPTS_REF}"
+          if [ -z "${ref}" ]; then
+            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+              echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
+              exit 1
+            fi
+            exit 0
+          fi
+          # A branch can move under a job that holds a token, so its name is refused.
+          ok=no
+          case "${ref}" in
+            *[!0-9a-f]*) ;;
+            *) if [ "${#ref}" -eq 40 ]; then ok=yes; fi ;;
+          esac
+          case "${ref}" in
+            v[0-9]*.[0-9]*.[0-9]*)
+              case "${ref#v}" in *[!0-9.]*) ;; *) ok=yes ;; esac ;;
+          esac
+          if [ "${ok}" != yes ]; then
+            echo "CI-034: scripts_ref must be a full commit SHA or a release tag such as v6.32.0, not '${ref}'" >&2
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pirlruc/commondevops
@@ -206,10 +233,10 @@ jobs:
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@268d4310b59a3fb7ddfac770881d331c748767c3 # 6.25.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0
     with:
       image: ${{ matrix.scan.release_image && format('{0}:{1}', matrix.scan.release_image, fromJSON(needs.digests.outputs.refs)[matrix.scan.results_artifact]) || matrix.scan.image }}
-      scripts_ref: 268d4310b59a3fb7ddfac770881d331c748767c3 # 6.25.0
+      scripts_ref: ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0
       pkg_types: ${{ matrix.scan.pkg_types }}
       ignorefile: ${{ matrix.scan.ignorefile }}
       results_artifact: ${{ matrix.scan.results_artifact }}
@@ -239,10 +266,10 @@ jobs:
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@268d4310b59a3fb7ddfac770881d331c748767c3 # 6.25.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0
     with:
       image: ${{ matrix.scan.release_image && format('{0}:{1}', matrix.scan.release_image, fromJSON(needs.digests.outputs.refs)[matrix.scan.results_artifact]) || matrix.scan.image }}
-      scripts_ref: 268d4310b59a3fb7ddfac770881d331c748767c3 # 6.25.0
+      scripts_ref: ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0
       pkg_types: ${{ matrix.scan.pkg_types }}
       ignorefile: ${{ matrix.scan.ignorefile }}
       results_artifact: ${{ matrix.scan.results_artifact }}
@@ -274,6 +301,33 @@ jobs:
         with:
           persist-credentials: false
           path: caller
+      - name: Require an immutable scripts_ref (CI-034)
+        env:
+          SCRIPTS_REF: ${{ inputs.scripts_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          ref="${SCRIPTS_REF}"
+          if [ -z "${ref}" ]; then
+            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+              echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
+              exit 1
+            fi
+            exit 0
+          fi
+          # A branch can move under a job that holds a token, so its name is refused.
+          ok=no
+          case "${ref}" in
+            *[!0-9a-f]*) ;;
+            *) if [ "${#ref}" -eq 40 ]; then ok=yes; fi ;;
+          esac
+          case "${ref}" in
+            v[0-9]*.[0-9]*.[0-9]*)
+              case "${ref#v}" in *[!0-9.]*) ;; *) ok=yes ;; esac ;;
+          esac
+          if [ "${ok}" != yes ]; then
+            echo "CI-034: scripts_ref must be a full commit SHA or a release tag such as v6.32.0, not '${ref}'" >&2
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pirlruc/commondevops
