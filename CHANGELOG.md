@@ -16,7 +16,6 @@ Workflow release: no image is republished.
 - `common-supply-chain`: `sbom_path` and `sbom_artifact` scan a CycloneDX file of the caller's build instead of the directory, with the same gates (SC-VULN-001, SC-LIC-001, CMN-SBOMIN-001).
 - `common-tenant-outsider`: version 2 of the seed file, with several identities, identifiers per identity, and roles. The old format still works (APP-TENANT-002, CMN-TENANTIDS-001).
 - Caller harness: `needs` in a case orders two calls.
-
 - `ops-repo-ci`: `check_vendored_copies` compares each script with a `Vendored from` header with its source at the commit that the workflows pin (CI-034, CMN-VENDORPIN-001).
 - `scripts/check_local_coverage.py` fails when a local run neither ran nor named a job of the workflow (CI-008, CMN-SKIPLIST-001).
 - `common-client-contract` and `common-hermetic-tests`: the optional secret `container_token`, with `container_registry` and `container_username`, logs in to a registry for a private image. No new job permission (CMN-LEAKLOGIN-001).
