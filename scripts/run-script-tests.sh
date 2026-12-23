@@ -42,6 +42,12 @@ config_lint
 contract_lock
 cron_schedule
 deviation_reminder
+backup_stores
+restore_check
+check_caller_sbom
+check_eol
+eol_table
+tracking_issues
 doc_links_fences
 doc_links_parse
 doc_links_root
@@ -66,6 +72,7 @@ suppression_parse
 suppression_patterns
 suppression_rules
 tenant_proof
+tenant_seeds
 version_preflight
 workflow_result_names
 workflow_skip_needs
