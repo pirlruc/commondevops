@@ -1,0 +1,183 @@
+name: Common Restore Check (reusable)
+
+# Compares the stores that a backup and its restore name, restores a fresh backup of a
+# seeded stack into an empty one, and compares the rows (INFRA-DR-005, INFRA-DR-008).
+# The commands of the caller get a password for this run in DR_PASSWORD and in the file
+# DR_PASSWORD_FILE, and the check fails when a process has it as an argument
+# (INFRA-DR-009). Callers grant contents: read.
+
+on:
+  workflow_call:
+    inputs:
+      stores:
+        description: 'JSON file that names the path of each store below BACKUP_DIR, as {"stores": {"database": "database.sql"}}'
+        required: true
+        type: string
+      backup_list_command:
+        description: Prints the stores that the backup script saves, separated by spaces or lines. Read them from the script itself.
+        required: true
+        type: string
+      restore_list_command:
+        description: Prints the stores that the restore script restores, in the same form
+        required: true
+        type: string
+      source_command:
+        description: Starts the stack that is backed up, with rows in every store
+        required: true
+        type: string
+      backup_command:
+        description: Backs up the source stack to BACKUP_DIR
+        required: true
+        type: string
+      scratch_command:
+        description: Starts an empty stack beside the source, and waits until its database is ready
+        required: true
+        type: string
+      restore_command:
+        description: Restores BACKUP_DIR into the scratch stack
+        required: true
+        type: string
+      counts_command:
+        description: 'Prints the rows of STACK (source or scratch) as {"database": {"people": 2}}, for every store'
+        required: true
+        type: string
+      cleanup_command:
+        description: Stops both stacks. It runs at the end, also after a failure.
+        required: false
+        type: string
+        default: ""
+      timeout_minutes:
+        description: Time limit of the job
+        required: false
+        type: number
+        default: 20
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+  workflow_dispatch:
+    inputs:
+      stores:
+        description: 'JSON file that names the path of each store below BACKUP_DIR, as {"stores": {"database": "database.sql"}}'
+        required: true
+        type: string
+      backup_list_command:
+        description: Prints the stores that the backup script saves, separated by spaces or lines. Read them from the script itself.
+        required: true
+        type: string
+      restore_list_command:
+        description: Prints the stores that the restore script restores, in the same form
+        required: true
+        type: string
+      source_command:
+        description: Starts the stack that is backed up, with rows in every store
+        required: true
+        type: string
+      backup_command:
+        description: Backs up the source stack to BACKUP_DIR
+        required: true
+        type: string
+      scratch_command:
+        description: Starts an empty stack beside the source, and waits until its database is ready
+        required: true
+        type: string
+      restore_command:
+        description: Restores BACKUP_DIR into the scratch stack
+        required: true
+        type: string
+      counts_command:
+        description: 'Prints the rows of STACK (source or scratch) as {"database": {"people": 2}}, for every store'
+        required: true
+        type: string
+      cleanup_command:
+        description: Stops both stacks. It runs at the end, also after a failure.
+        type: string
+        default: ""
+      timeout_minutes:
+        description: Time limit of the job
+        type: number
+        default: 20
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+concurrency:
+  group: >-
+    ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Common Restore Check (reusable)'
+        && format('dispatch-{0}-{1}', github.workflow, github.ref)
+        || format('call-restore-check-{0}-{1}-{2}', github.workflow, github.ref, inputs.concurrency_suffix) }}
+  cancel-in-progress: true
+
+jobs:
+  restore:
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
+    timeout-minutes: ${{ inputs.timeout_minutes }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # github.workflow_sha is the caller. The job context has the commit of this file.
+      - name: Read the commit of this workflow (CI-034)
+        id: self
+        env:
+          JOB: ${{ toJSON(job) }}
+        run: |
+          set -euo pipefail
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not name the commit of this workflow"
+            exit 1
+          fi
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout the scripts of this workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ steps.self.outputs.pin }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/restore_check.py
+            scripts/backup_stores.py
+          sparse-checkout-cone-mode: false
+
+      - name: Back up, restore, and compare
+        env:
+          STORES: ${{ inputs.stores }}
+          BACKUP_LIST_COMMAND: ${{ inputs.backup_list_command }}
+          RESTORE_LIST_COMMAND: ${{ inputs.restore_list_command }}
+          SOURCE_COMMAND: ${{ inputs.source_command }}
+          BACKUP_COMMAND: ${{ inputs.backup_command }}
+          SCRATCH_COMMAND: ${{ inputs.scratch_command }}
+          RESTORE_COMMAND: ${{ inputs.restore_command }}
+          COUNTS_COMMAND: ${{ inputs.counts_command }}
+        run: python3 _commondevops/scripts/restore_check.py --stores "${STORES}"
+
+      - name: Clean up
+        if: always() && inputs.cleanup_command != ''
+        env:
+          CLEANUP: ${{ inputs.cleanup_command }}
+        run: bash -euo pipefail -c "${CLEANUP}"
