@@ -6,7 +6,7 @@
 |-------|-------|
 | **Folder** | `ops/commondevops/` |
 | **Remote** | <https://github.com/pirlruc/commondevops> (public). Image publishes are finished. The owner can set the repo private. Do not change visibility from an agent session. |
-| **Branch** | `main`. Release **v6.29.0**. Guardrails **1.23.0** (`dbf920f7bdf22f763221895a05be995aa1bb6bc5`). Scaffold **1.23.0** (`6147210a9d803e4d94833f325843cd50dc27fa9b`), infra archetype. |
+| **Branch** | `main`. Release **v6.32.0**. Guardrails **1.23.0** (`dbf920f7bdf22f763221895a05be995aa1bb6bc5`). Scaffold **1.23.0** (`6147210a9d803e4d94833f325843cd50dc27fa9b`), infra archetype. |
 | **Role** | Reusable GitHub Actions for infra lint, secrets/SAST, supply-chain, Scorecard, OpenTofu, SOPS, release + `ci-lint` / `ci-supply-chain` / `ci-iac` images |
 | **Type** | CI infrastructure |
 
@@ -19,7 +19,7 @@ matching `scripts_ref` + `checkout_token`. `common-doc-verify.yml` /
 `common-scaffold-verify.yml` ship in 4.1.0; older pins do not have them.
 
 Companion: [containerdevops](https://github.com/pirlruc/containerdevops)
-**6.25.0**, which the workflows here pin. Callers compose GHCR
+**6.27.0**, which the workflows here pin. Callers compose GHCR
 refs from `handoff_package` + `digest`.
 `common-doc-verify.yml` / `common-scaffold-verify.yml` shipped in **4.1.0**
 (`dcd9ca1c4eb8faedba170fef5dbecc61d7b284b3`) and remain. Callers must re-pin
@@ -70,7 +70,9 @@ public, so `checkout_token` is optional.
 | CMN-CONCNAME-001, CMN-GATEINT-001, CMN-PUBSAFE-001 | Done (`6.29.0`) |
 | CMN-LISTALL-001, CMN-HARNESS-003, CMN-LOCKCHK-001, CMN-FLEETLIVE-001, CMN-IMGGUARD-001, CMN-VISIBILITY-001 | Done (`6.30.0`). CMN-DIGESTPOLL-001 rejected: the wait sits inside a bounded write and read-back loop |
 | CMN-RESCANPR-001, CMN-HARNESSMODE-001, CMN-SWEEP-001 | Done (`6.31.0`). The sweep lists only; a deletion needs `delete: true` and the maintainer's decision |
-| CMN-LEAKLOGIN-001 | Open. T1 (optional registry login in `common-secret-leak`, job has `packages: read`) is done (`6.32.0`). T2 (contract checker without the scaffold read) and T3 (login in `common-client-contract` and `common-hermetic-tests`) are open |
+| CMN-LEAKLOGIN-001, CMN-REFGUARD-001, CMN-RETAINPOL-001, CMN-VENDORPIN-001, CMN-LOCALNEEDS-001, CMN-SKIPLIST-001 | Done (next release) |
+| CMN-DEPACTIONS-001 | Open. T1 (Dependabot reads the composite actions) is done. T2 moves the ci-lint and ci-iac pip locks to uv projects with the next image release |
+| CMN-SBOMIN-001, CMN-TENANTIDS-001, CMN-EOLWATCH-001, CMN-DRPARITY-001 | Open. Planned for the next release |
 | CMN-JOBSHA-001 | Open. CI-034 deviation until 2027-03-31, waits for guardrails GR-JOBSHA-001 |
 | CMN-IMGVERIFY-001 | Done in containerdevops 6.22.0 as `verify_prefixes` of `container-compose-rescan.yml` |
 
@@ -81,7 +83,7 @@ public, so `checkout_token` is optional.
 | guardrails submodule | tag **1.23.0** → `dbf920f7bdf22f763221895a05be995aa1bb6bc5` |
 | github-scaffold submodule | tag **1.23.0** → `6147210a9d803e4d94833f325843cd50dc27fa9b` |
 | methodologies (links only; not a submodule) | tag **1.19.0** |
-| containerdevops (all `uses:` and `scripts_ref`) | tag **6.25.0** → `268d4310b59a3fb7ddfac770881d331c748767c3` |
+| containerdevops (all `uses:` and `scripts_ref`) | tag **6.27.0** → `ddad4e921bbc52089d9b18ca6f1886cf6a3065ef` |
 | actions/checkout | `3d3c42e…` (v7.0.1) |
 | `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.22.0` index `sha256:b8fe6f88d6d5bdc5e574e2125792a64adefa78e30d1955b2acd20e58aff6d77c`. Actions amd64 `sha256:2794301842c92ac6c63b75bdae7ca4f833f4cc4d20ca28b23664bf0414af38b3`. |
 | `ghcr.io/pirlruc/ci-lint` (alpine) | `6.22.0-alpine` index `sha256:4ab44a2b4b58602b5d5e7c3bb325cd6c5089554400d6340c81c304a9b3b4b5d2`. Actions amd64 `sha256:127225b8d9093c27d65cd2530eceb55b17b47dfea32f54634296ba1550668fb1`. |
@@ -138,6 +140,8 @@ python3 .github/scaffold/scripts/issues-sync.py \
 - **A new job permission breaks callers:** GitHub checks every job at startup, also a skipped one. That is why the dismissed-alert check is in the orchestrator and not in `common-suppression-diff`.
 - **Scaffold sync** overwrites `scripts/check-submodule-pins.sh` with a version that does not check the scaffold pin. Restore this repository's version and edit the pins.
 - **Suppression checker:** callers vendor exactly seven modules. Do not add an eighth.
+- **Vendored copies:** `check_vendored_copies` compares copies of repositories that the workflows pin. The scaffold is private, so `check-ci-local.sh` compares `scripts/contract_lock.py` with it, and CI does not.
+- **`scripts_ref` guard:** the step "Require an immutable scripts_ref (CI-034)" is POSIX sh, because some job images have no bash. `scripts/test_scripts_ref_guard.py` keeps every copy equal. The caller harness sets `scripts_ref` itself, so it has no case with a branch name.
 
 - **Reusable `github.sha`:** inside a called workflow, `github.sha` is the caller commit. A cross-repo caller passes `scripts_ref` equal to the `uses` pin (CI-034). The cosign verify container does not see the host docker login. Pass `REGISTRY_TOKEN`. Verify the signature after sign, and the attestation only after the provenance push.
 - **Release digest append:** `common-release-digests.yml` runs inline with no checkout (`scripts/append-release-digests.sh` was removed); `scripts_ref` is deprecated and ignored (emits a warning when non-empty) so the `uses:` pin is the only revision that runs. It logs in to GHCR with `GH_TOKEN` (`packages: read`) because anonymous `imagetools inspect` of `ci-lint` returns 401. Do not pass the index digest to awk as `-v index=`; gawk reserves `index`. A tag `v6.7.0` is inspected as `6.7.0` because the publish tags drop the leading `v`. Sections are keyed per image repository (`## Image digests: <repo>`) and the step re-reads and retries after `gh release edit` to recover from concurrent sibling writers. 6.0.1 did not republish, so the 6.0.0 Release carries the 6.0.0 `ci-lint` digests. `ci-supply-chain` and `ci-iac` 6.0.0 scans failed, so those tags were not published.

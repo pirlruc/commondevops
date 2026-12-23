@@ -362,8 +362,8 @@ reusables against this repository (`scripts_ref: ${{ github.sha }}`).
 Weekly secrets/SAST, supply-chain, Scorecard, token audit, and registry rescans
 of the published linux/amd64 images through
 [`devops-security-orchestrator.yml`](#devops-security-orchestratoryml) and
-containerdevops `container-published-rescan.yml` at 6.25.0
-(`268d4310b59a3fb7ddfac770881d331c748767c3`). The rescan reads the
+containerdevops `container-published-rescan.yml` at 6.27.0
+(`ddad4e921bbc52089d9b18ca6f1886cf6a3065ef`). The rescan reads the
 digests of the newest release that published each image (CI-029). The SARIF categories match the `image_name`-derived
 categories uploaded by `container-image-pipeline.yml` at that same commit.
 
@@ -380,10 +380,31 @@ sh scripts/run-ops-local.sh .github/workflows/ci.yml
 sh scripts/run-ops-local.sh .github/workflows/ci.yml --only lint
 ```
 
+A call with `needs` starts after the jobs that it names. It gets their results and
+outputs, so its condition and inputs are those of GitHub. When one of them did not
+run here in full, or its output is not known, the call is listed as not run.
+
 The run ends with a list of the jobs that it could not run, and why: a job with
 a write scope, a macOS runner, or a language toolchain. Steps that install system packages
-or log in to a registry are skipped and named. A passing run does not replace
-the required checks.
+or log in to a registry are skipped and named. A second list has the jobs whose
+condition is false for a pull request. A passing run does not replace the required checks.
+
+`scripts/check_local_coverage.py` fails when a local run leaves a job out without a
+word (CI-008). It reads the log of the run, and takes the other jobs by name:
+
+```sh
+sh scripts/run-ops-local.sh .github/workflows/ci.yml > local.log
+python3 check_local_coverage.py .github/workflows/ci.yml --log local.log \
+  --ran unit-tests --skipped "emulator: needs a device"
+```
+
+## Refs that a reusable accepts (CI-034)
+
+A job of a reusable that checks out scripts at `scripts_ref` stops before the
+checkout unless the value is a full commit SHA or a release tag such as `v6.32.0`. A
+branch name fails, because a branch can move under a job that holds a token. An empty
+value works in this repository only. `check_workflow_jobs` of `ops-repo-ci` fails when
+a reusable of the caller has such a checkout and no test before it.
 
 ## Artifact and SARIF names
 
@@ -444,8 +465,8 @@ The same SHA is the sparse-checkout ref for this runner.
 
 ## Published-image rescan caller (CMN-RESCAN-001)
 
-Copy-ready job. Pin containerdevops **6.25.0**
-(`268d4310b59a3fb7ddfac770881d331c748767c3`) for both `uses:` and `scripts_ref`.
+Copy-ready job. Pin containerdevops **6.27.0**
+(`ddad4e921bbc52089d9b18ca6f1886cf6a3065ef`) for both `uses:` and `scripts_ref`.
 Digest-pin the image (CI-026); do not float on `:latest`.
 
 ```yaml
@@ -456,10 +477,10 @@ Digest-pin the image (CI-026); do not float on `:latest`.
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@268d4310b59a3fb7ddfac770881d331c748767c3 # 6.25.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0
     with:
       image: ghcr.io/pirlruc/<image>@sha256:<digest>
-      scripts_ref: 268d4310b59a3fb7ddfac770881d331c748767c3 # 6.25.0
+      scripts_ref: ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0
       pkg_types: library
       ignorefile: docker/<image>/.trivyignore.yaml
       results_artifact: published-<image>-scan
@@ -503,7 +524,7 @@ guardrail script, and Molecule. `playbooks` syntax-checks each named
 playbook. `public_submodules` inits those paths before the lint. `results_retention_days` on
 `common-supply-chain` defaults to 1. `common-secrets-sast` uploads redacted
 gitleaks and semgrep JSON when `upload_results` is true, kept for
-`results_retention_days` (default 7).
+`results_retention_days` (default 1, CI-041).
 
 ## Check permissions and runners
 
@@ -854,9 +875,11 @@ files have to match the locked release, and the lock has to be the newest releas
 With `generator_command`, the job deletes the tracked files of `client_path`,
 generates the client again, and fails when git sees a difference.
 
-The secret `contract_token` reads the release of the service and the lock script
-in the private `pirlruc/github-scaffold`. A run with `lock` and without it fails
-and names it. The generation needs no secret.
+The secret `contract_token` reads the release of the service. A run with `lock` and
+without it fails and names it. The lock script comes from this repository, at the
+commit of the workflow, so the token needs no access to the scaffold. The generation
+needs no secret, except for a private `generator_image`: see
+[Private images](#private-images-in-a-caller-stack).
 
 | Input | Default | Notes |
 |-------|---------|-------|
@@ -866,6 +889,8 @@ and names it. The generation needs no secret.
 | `client_path` | `""` | Folder that the generator writes. It has to be tracked by git. |
 | `generator_image` | `""` | Image with a digest that has the generator. Empty runs the command on the runner. |
 | `clean` | `true` | Delete the tracked files of client_path before the generation, so a generator that writes nothing fails. Set false when hand-written files are in the folder. |
+| `container_registry` | `ghcr.io` | Registry for the optional login |
+| `container_username` | `""` | User for the registry login. Empty uses `github.actor`. |
 | `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
 
 ## `common-tenant-outsider.yml`
@@ -918,8 +943,18 @@ move.
 | `setup_command` | `""` | Command that runs online first, in the same container. It installs the dependencies, and libfaketime when the image does not have it. |
 | `clock_probe` | `date +%s` | Command that prints the seconds since 1970 as the program under test sees them. The job fails when that clock does not move. |
 | `shift_days` | `400` | Days that the second run moves the clock. 0 skips the second run. |
+| `container_registry` | `ghcr.io` | Registry for the optional login |
+| `container_username` | `""` | User for the registry login. Empty uses `github.actor`. |
 | `timeout_minutes` | `30` | Time limit of the job |
 | `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
+
+### Private images in a caller stack
+
+`common-client-contract` and `common-hermetic-tests` log in to `container_registry`
+when the caller passes the secret `container_token`, a token with `read:packages`,
+and log out at the end. They request `contents: read` only, so a job token cannot
+pull a private image there: a new scope would stop every caller that does not grant
+it (CI-031). `common-secret-leak` has `packages: read` and takes the job token too.
 
 ## `common-secret-leak.yml`
 
@@ -1102,9 +1137,10 @@ permissions).
 | `check_published_digests` | `false` | Fail when a pin of an image this repository published is not the newest tag or digest (CI-062). Reads `.github/workflows/*.yml` and `scripts/*.sh` |
 | `check_ignore_horizon` | `false` | Fail when a scanner ignore is past `vuln_ignore_max_days` (DOCKER-SEC-001); needs `guardrails_token` |
 | `check_schedule_liveness` | `false` | Warn when a scheduled workflow has not run for two periods plus 24 hours (advisory, CI-063). Requires `actions: read` on the caller job |
-| `check_workflow_policy` | `false` | Fail on reusable concurrency-group (CI-058) or top-level permissions (CI-025) policy violations. A reusable with a target input names an input in its group, and a dispatch branch compares `github.workflow` with its own name. Requires `contents: read` on the caller job |
-| `check_workflow_jobs` | `false` | Fail when a job depends on a skippable job without a status function and the named results (CI-071), when an optional ref input has no `github.sha` fallback, when a job with a write scope accepts a branch as its ref input (CI-034), or when the job `required` calls `common-required-jobs` and does not need every other job of its workflow (CI-044). A job that only a schedule starts can be left out |
+| `check_workflow_policy` | `false` | Fail on reusable concurrency-group (CI-058) or top-level permissions (CI-025) policy violations, and on an `upload-artifact` step without `retention-days` or above `actions_artifact_retention_days` (CI-041). A recorded CI-041 deviation with that key sets the limit. A reusable with a target input names an input in its group, and a dispatch branch compares `github.workflow` with its own name. Requires `contents: read` on the caller job |
+| `check_workflow_jobs` | `false` | Fail when a job depends on a skippable job without a status function and the named results (CI-071), when an optional ref input has no `github.sha` fallback, when a job with a write scope, or one that checks out another repository at its ref input, accepts a branch there (CI-034), or when the job `required` calls `common-required-jobs` and does not need every other job of its workflow (CI-044). A job that only a schedule starts can be left out |
 | `check_rescan_parity` | `false` | Fail when a `rescans` entry of the security orchestrator uses other `dockle_ignore`, `dockle_accept_files`, or `ignorefile` values than the `container-image-pipeline` build of the same image in this repository, or when no entry was compared. A scheduled rescan then fails only on news, such as a new advisory, and not on rules that drifted from the build (CI-047, CI-035) |
+| `check_vendored_copies` | `false` | Fail when a script with a `Vendored from <repository> <tag>` header differs from its source, or names another revision than the commit that the workflows pin of that repository (CI-034). A copy from a repository that no workflow pins is listed, not compared |
 | `pinned_link_lint` | `false` | Run the link linter of the pinned commondevops revision (see `common-doc-verify.yml`) |
 | `ruff_paths` | `""` | Paths for the doc-verify ruff check |
 | `yaml_files` | `""` | YAML files for the doc-verify parser |
