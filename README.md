@@ -42,6 +42,7 @@ private `ghcr.io/pirlruc` image with `container.credentials`.
 | [`common-threshold-drift.yml`](.github/workflows/common-threshold-drift.yml) | Vendored threshold keys against the guardrails pin |
 | [`common-policy.yml`](.github/workflows/common-policy.yml) | Dates of scanner ignores, workflow policy, and silent schedules in one job |
 | [`common-deviation-reminder.yml`](.github/workflows/common-deviation-reminder.yml) | One issue for each deviation that is close to its review date |
+| [`common-eol-watch.yml`](.github/workflows/common-eol-watch.yml) | One issue for each version in use that is close to its end of life |
 | [`common-version-preflight.yml`](.github/workflows/common-version-preflight.yml) | Version sources against each other and against the release tag |
 | [`common-release-rehearsal.yml`](.github/workflows/common-release-rehearsal.yml) | The build side of a release on a pull request. Publishes nothing |
 | [`common-release-verify.yml`](.github/workflows/common-release-verify.yml) | Assets, checksums, signatures, provenance, and image digests of a published release |
@@ -50,6 +51,7 @@ private `ghcr.io/pirlruc` image with `container.credentials`.
 | [`common-hermetic-tests.yml`](.github/workflows/common-hermetic-tests.yml) | Tests without a network, and with a moved clock |
 | [`common-secret-leak.yml`](.github/workflows/common-secret-leak.yml) | Marked values in a database dump, container logs, and mail |
 | [`common-migration.yml`](.github/workflows/common-migration.yml) | Upgrade of a database with rows, and a replay of new migrations |
+| [`common-restore-check.yml`](.github/workflows/common-restore-check.yml) | A backup of a seeded stack, restored into an empty one, with the rows compared |
 | [`common-canary.yml`](.github/workflows/common-canary.yml) | Counts of a live service against a floor, on a schedule |
 | [`common-python-scripts-test.yml`](.github/workflows/common-python-scripts-test.yml) | Tests, coverage, and ruff for a few Python helper scripts |
 | [`common-config-lint.yml`](.github/workflows/common-config-lint.yml) | YAML, JSON, TOML, JSON Schema, nginx, Caddy, and systemd files |

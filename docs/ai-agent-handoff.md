@@ -6,7 +6,7 @@
 |-------|-------|
 | **Folder** | `ops/commondevops/` |
 | **Remote** | <https://github.com/pirlruc/commondevops> (public). Image publishes are finished. The owner can set the repo private. Do not change visibility from an agent session. |
-| **Branch** | `main`. Release **v6.32.0**. Guardrails **1.23.0** (`dbf920f7bdf22f763221895a05be995aa1bb6bc5`). Scaffold **1.23.0** (`6147210a9d803e4d94833f325843cd50dc27fa9b`), infra archetype. |
+| **Branch** | `main`. Release **v6.33.0**. Guardrails **1.23.0** (`dbf920f7bdf22f763221895a05be995aa1bb6bc5`). Scaffold **1.23.0** (`6147210a9d803e4d94833f325843cd50dc27fa9b`), infra archetype. |
 | **Role** | Reusable GitHub Actions for infra lint, secrets/SAST, supply-chain, Scorecard, OpenTofu, SOPS, release + `ci-lint` / `ci-supply-chain` / `ci-iac` images |
 | **Type** | CI infrastructure |
 
@@ -70,9 +70,8 @@ public, so `checkout_token` is optional.
 | CMN-CONCNAME-001, CMN-GATEINT-001, CMN-PUBSAFE-001 | Done (`6.29.0`) |
 | CMN-LISTALL-001, CMN-HARNESS-003, CMN-LOCKCHK-001, CMN-FLEETLIVE-001, CMN-IMGGUARD-001, CMN-VISIBILITY-001 | Done (`6.30.0`). CMN-DIGESTPOLL-001 rejected: the wait sits inside a bounded write and read-back loop |
 | CMN-RESCANPR-001, CMN-HARNESSMODE-001, CMN-SWEEP-001 | Done (`6.31.0`). The sweep lists only; a deletion needs `delete: true` and the maintainer's decision |
-| CMN-LEAKLOGIN-001, CMN-REFGUARD-001, CMN-RETAINPOL-001, CMN-VENDORPIN-001, CMN-LOCALNEEDS-001, CMN-SKIPLIST-001 | Done (next release) |
+| CMN-LEAKLOGIN-001, CMN-REFGUARD-001, CMN-RETAINPOL-001, CMN-VENDORPIN-001, CMN-LOCALNEEDS-001, CMN-SKIPLIST-001, CMN-SBOMIN-001, CMN-TENANTIDS-001, CMN-EOLWATCH-001, CMN-DRPARITY-001 | Done (`6.33.0`) |
 | CMN-DEPACTIONS-001 | Open. T1 (Dependabot reads the composite actions) is done. T2 moves the ci-lint and ci-iac pip locks to uv projects with the next image release |
-| CMN-SBOMIN-001, CMN-TENANTIDS-001, CMN-EOLWATCH-001, CMN-DRPARITY-001 | Open. Planned for the next release |
 | CMN-JOBSHA-001 | Open. CI-034 deviation until 2027-03-31, waits for guardrails GR-JOBSHA-001 |
 | CMN-IMGVERIFY-001 | Done in containerdevops 6.22.0 as `verify_prefixes` of `container-compose-rescan.yml` |
 
@@ -90,7 +89,7 @@ public, so `checkout_token` is optional.
 | `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.22.0` index `sha256:6b451aebd6111ee1481f8deb1d5ee115e807befa4365a05ba40b18400f1ab118`. Actions amd64 `sha256:464d8a20de5ec25e493d845eaca52a0fd25b98aedf349689a4e2ef36742a8e8d`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.22.0-debian` index `sha256:c73961a206f7125d6e8f36b194f0a7b05cd75be85b4e861cf8bfd7749525b0ff`. Actions amd64 `sha256:9fd6f9e490cd81c60a4e8f71d31467f461ae3b075bda9c19f5eb05212e72fe47`. |
 | `ghcr.io/pirlruc/ci-iac` | `6.22.0` index `sha256:42a96fe97bb38792bf26b89597743c89333440ff65d821a6f2e43e3c614cb231`. Actions amd64 `sha256:3c5a74fbd056eaad2c3df1302a1a61e31e55ad9c18eceaaaedaa9ad538ea001b`. |
-| Release (reusables) | **v6.32.0**. Read the commit with `git rev-list -n1 v6.32.0`. |
+| Release (reusables) | **v6.33.0**. Read the commit with `git rev-list -n1 v6.33.0`. |
 | Release (images) | ci-lint, ci-supply-chain, and ci-iac **6.22.0**. All signed with cosign 3. |
 
 ## Local image sizes / posture (2026-08-12, `du -sxm /`)
@@ -132,6 +131,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 - **Local jobs and a private image:** each local job has its own home, and the credential helper of Docker Desktop does not work there. Mark such a harness call `github_only`.
 - **Harness inputs:** give one call of each reusable a value with a slash. The 6.24.0 harness used plain words only and missed a wrong artifact name.
 - **New job in `devops-ci.yml`:** add it to `needs` of `required`, or `check_workflow_jobs` fails.
+- **Shared issue code:** `scripts/tracking_issues.py` opens, updates, and closes the issues of a scheduled job by a marker in the first line. `deviation_reminder.py` and `check_eol.py` use it.
 - **New reusable workflow:** add a passing and a failing case to `fixtures/harness/cases.yml`, or the tests fail. Add a new module to `COVERED` in `scripts/run-script-tests.sh`.
 - **Local runner:** it skips steps that use `apt-get`, `sudo`, or `docker login`, and it names jobs with a write scope, a matrix, or a macOS runner. Docker Desktop does not share `/tmp`, so its work folder is under `~/.cache/commondevops-local`.
 - **syft licenses:** `licenseConcluded` is always `NOASSERTION`. The license is in `licenseDeclared`.
@@ -246,6 +246,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Recent history
 
+- 2026-12-23: **v6.33.0** (ops wave 21) refuses a branch name as `scripts_ref` in every reusable, adds `common-eol-watch` and `common-restore-check`, an SBOM input, tenant identities, `check_vendored_copies`, an artifact retention rule, and local runs of calls with `needs`. Pins containerdevops 6.27.0. No image was republished.
 - 2026-12-23: **v6.32.0** gives `common-secret-leak` an optional registry login (`container_login` with the job token, or `container_token`), and the job requests `packages: read` (CMN-LEAKLOGIN-001-T1). A token passed from a caller keeps only the reusable job's permissions.
 - 2026-12-22: **v6.31.0** (ops wave 16) adds `check_rescan_parity` to `ops-repo-ci`, accepts `modes` in the harness case file, lists stale `ci-run-*` versions with the containerdevops registry sweep, and moves every containerdevops pin to 6.25.0. No image was republished.
 - 2026-12-22: docs(issues): file CMN-HARNESSMODE-001 and CMN-SWEEP-001, and document the two Python script tiers (CMN-SCRIPTSDOC-001).
@@ -371,4 +372,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-23 — v6.32.0 (registry login for common-secret-leak). One deviation is open (CI-034, review 2027-03-31). Next: the image refresh from 2026-12-25 (v6.33.0).*
+*Last updated: 2026-12-23 — v6.33.0 (ref guard in every reusable, two new reusables, SBOM input, tenant identities). One deviation is open (CI-034, review 2027-03-31). Next: the image refresh from 2026-12-25 (v6.34.0), with CMN-DEPACTIONS-001-T2.*
