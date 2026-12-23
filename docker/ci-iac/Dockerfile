@@ -69,9 +69,13 @@ COPY --from=ghcr.io/astral-sh/uv:0.12.0@sha256:606e70c71c852d03f611b1e56a195d086
 ENV UV_SYSTEM_PYTHON=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
-COPY requirements.txt /tmp/requirements.txt
-RUN uv pip install --system --no-cache --require-hashes -r /tmp/requirements.txt \
- && rm -f /tmp/requirements.txt
+# uv.lock has the versions and hashes (pyproject.toml). The export installs them into
+# the system Python. --no-deps: the lock is complete, and pip would enforce the pins
+# that it overrides.
+COPY pyproject.toml uv.lock /lock/
+RUN uv export --quiet --frozen --project /lock --only-group image --no-emit-project --output-file /tmp/requirements.txt \
+ && uv pip install --system --no-cache --no-deps --require-hashes -r /tmp/requirements.txt \
+ && rm -rf /tmp/requirements.txt /lock
 
 FROM dhi.io/python:3.13-debian13-dev@sha256:18f6171c15cd8c20ee977114a210b65d699485d62f5b63961a96b8f8f44bd647
 

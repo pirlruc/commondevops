@@ -50,9 +50,13 @@ ENV UV_SYSTEM_PYTHON=1 \
     PYTHONUNBUFFERED=1
 # semgrep publishes manylinux wheels only, so Alpine does not ship it.
 # Debian owns the unsuffixed tags. This variant has zizmor and yamllint.
-COPY requirements-alpine.txt /tmp/requirements.txt
-RUN uv pip install --system --no-cache --require-hashes -r /tmp/requirements.txt \
- && rm -f /tmp/requirements.txt
+# uv.lock has the versions and hashes (pyproject.toml). The export installs them into
+# the system Python. --no-deps: the lock is complete, and pip would enforce the pins
+# that it overrides.
+COPY pyproject.toml uv.lock /lock/
+RUN uv export --quiet --frozen --project /lock --only-group alpine --no-emit-project --output-file /tmp/requirements.txt \
+ && uv pip install --system --no-cache --no-deps --require-hashes -r /tmp/requirements.txt \
+ && rm -rf /tmp/requirements.txt /lock
 
 # ---------------------------------------------------------------------------
 # Final image

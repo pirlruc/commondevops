@@ -45,10 +45,13 @@ COPY --from=ghcr.io/astral-sh/uv:0.12.0@sha256:606e70c71c852d03f611b1e56a195d086
 ENV UV_SYSTEM_PYTHON=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
-# --no-deps: the lock overrides two semgrep pins (scripts/ci-overrides.txt).
-COPY requirements.txt /tmp/requirements.txt
-RUN uv pip install --system --no-cache --no-deps --require-hashes -r /tmp/requirements.txt \
- && rm -f /tmp/requirements.txt
+# uv.lock has the versions and hashes (pyproject.toml). The export installs them into
+# the system Python. --no-deps: the lock is complete, and pip would enforce the pins
+# that it overrides.
+COPY pyproject.toml uv.lock /lock/
+RUN uv export --quiet --frozen --project /lock --only-group debian --no-emit-project --output-file /tmp/requirements.txt \
+ && uv pip install --system --no-cache --no-deps --require-hashes -r /tmp/requirements.txt \
+ && rm -rf /tmp/requirements.txt /lock
 
 # gzip donor. The install stays out of the final image so dive does not count
 # the apt indexes. actions/checkout runs tar, and tar execs this binary.

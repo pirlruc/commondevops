@@ -28,4 +28,9 @@ echo "==> agent instructions"
 echo "==> contract_lock.py is the copy of the scaffold"
 sed '2d' scripts/contract_lock.py | cmp - .github/scaffold/scripts/contract_lock.py
 
+# CI compares the pins with the locks (test_image_locks.py). This resolves them.
+echo "==> image locks"
+uv lock -q --check --project docker/ci-lint
+uv lock -q --check --project docker/ci-iac
+
 exec .venv/bin/python scripts/run_ops_local.py .github/workflows/devops-ci.yml "$@"

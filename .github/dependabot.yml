@@ -100,19 +100,23 @@ updates:
     cooldown:
       default-days: 7
 
-  - package-ecosystem: pip
-    directory: /docker/ci-lint
+  # uv projects, because the pip updates of these folders failed on the private
+  # submodules. This updater clones them with the registry (CMN-DEPACTIONS-001).
+  - package-ecosystem: uv
+    directories:
+      - /docker/ci-lint
+      - /docker/ci-iac
     patterns: ["*"]
     multi-ecosystem-group: all-dependencies
+    registries:
+      - github-private
     cooldown:
       default-days: 7
-
-  - package-ecosystem: pip
-    directory: /docker/ci-iac
-    patterns: ["*"]
-    multi-ecosystem-group: all-dependencies
-    cooldown:
-      default-days: 7
+    # Security updates ignore multi-ecosystem groups. Group them.
+    groups:
+      uv-security:
+        applies-to: security-updates
+        patterns: ["*"]
 
   # Outside the group so an untagged submodule tip does not block it (SC-DEP-004).
   - package-ecosystem: gitsubmodule
