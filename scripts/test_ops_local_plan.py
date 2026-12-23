@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from local_repos import github
 from local_workflows import caller_file, create
+from ops_local_job import Job, Result
 from ops_local_plan import Planner
 from ops_local_tree import git
 
@@ -36,8 +37,9 @@ def test_every_job_runs_or_is_named(repos: tuple[Path, Path, str]) -> None:
         "ops / many: uses a matrix",
         "ops / last: needs the result of another job",
         "other: calls org/repo/.github/workflows/y.yml",
-        "after: needs another job or a matrix",
     ]
+    assert planner.off == ["ops / quiet"]
+    assert [item.label for item in planner.waiting] == ["after"]
 
 
 @pytest.mark.parametrize(
@@ -73,3 +75,95 @@ def test_another_repository_on_this_machine_is_called(repos: tuple[Path, Path, s
     (root / ".github/workflows/ci.yml").write_text(text)
     planner = Planner(root, root, github(sha), {"o/source": tools})
     assert [job.name for job in planner.jobs(root / ".github/workflows/ci.yml", root, {})] == ["ops / say"]
+
+
+SMOKE = """
+on:
+  workflow_call:
+    inputs: {word: {type: string, default: none}}
+jobs:
+  check: {runs-on: ubuntu-24.04, steps: [{run: 'test "${{ inputs.word }}" = hello'}]}
+"""
+CALLS = """
+on: push
+jobs:
+  changes: {runs-on: ubuntu-24.04, outputs: {word: '${{ steps.x.outputs.word }}'}, steps: [{run: 'true'}]}
+  mac: {runs-on: macos-15, steps: []}
+  never: {if: 'false', runs-on: ubuntu-24.04, steps: []}
+"""
+
+
+def released(repos: tuple[Path, Path, str], call: str, *results: Result, left_out: list[str] | None = None) -> tuple[list[Job], Planner]:
+    """Plan a caller with one waiting call named ``smoke`` and hand it the results."""
+    root, tools, sha = repos
+    (root / ".github/workflows/smoke.yml").write_text(SMOKE)
+    (root / ".github/workflows/ci.yml").write_text(f"{CALLS}  smoke: {{uses: ./.github/workflows/smoke.yml, {call}}}\n")
+    planner = Planner(root, tools, github(sha))
+    assert [job.name for job in planner.jobs(root / ".github/workflows/ci.yml", root, {})] == ["changes"]
+    return planner.release(list(results), left_out or []), planner
+
+
+CHANGED = Result("changes", outputs={"word": "hello"})
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        "needs: changes",
+        "needs: [changes], if: needs.changes.outputs.word == 'hello', with: {word: '${{ needs.changes.outputs.word }}'}",
+        "needs: [changes, never], if: always()",
+    ],
+)
+def test_a_call_runs_after_the_jobs_that_it_needs(repos: tuple[Path, Path, str], call: str) -> None:
+    """A fixture call behind a change filter runs before the push (CMN-LOCALNEEDS-001)."""
+    jobs, planner = released(repos, call, CHANGED)
+    assert [job.name for job in jobs] == ["smoke / check"]
+    assert jobs[0].contexts["inputs"]["word"] == ("hello" if "with" in call else "none")
+    assert not planner.waiting
+
+
+@pytest.mark.parametrize(
+    ("call", "reason"),
+    [
+        ("needs: mac", "needs mac, which did not run here in full"),
+        ("needs: typo", "needs typo, which did not run here in full"),
+        ("needs: changes, if: needs.changes.outputs.other == 'x'", "reads the output other of changes, which is not known here"),
+        ("needs: changes, if: 'nope()'", "nope"),
+        ("needs: smoke", "needs smoke, which did not run here in full"),
+    ],
+)
+def test_a_call_with_an_unknown_need_is_named(repos: tuple[Path, Path, str], call: str, reason: str) -> None:
+    """It is a gap of the local run, with its reason."""
+    jobs, planner = released(repos, call, CHANGED)
+    assert not jobs
+    assert not planner.waiting
+    assert reason in planner.not_run[-1]
+
+
+@pytest.mark.parametrize(
+    ("call", "result"),
+    [
+        ("needs: changes", Result("changes", failed=True)),
+        ("needs: [changes, never]", CHANGED),
+        ("needs: changes, if: needs.changes.outputs.word == 'x'", CHANGED),
+    ],
+)
+def test_a_call_that_ci_skips_is_off(repos: tuple[Path, Path, str], call: str, result: Result) -> None:
+    """A failed or skipped need and a false condition stop the call on GitHub too."""
+    jobs, planner = released(repos, call, result)
+    assert not jobs
+    assert planner.off[-1] == "smoke"
+
+
+def test_a_need_left_out_on_the_command_line_blocks_the_call(repos: tuple[Path, Path, str]) -> None:
+    """The needed job has no result."""
+    planner = released(repos, "needs: changes", left_out=["changes: left out on the command line"])[1]
+    assert planner.not_run[-1] == "smoke: needs changes, which did not run here in full"
+
+
+def test_a_call_waits_for_another_waiting_call(repos: tuple[Path, Path, str]) -> None:
+    """The second one starts one round later."""
+    more = "needs: changes}\n  last: {uses: ./.github/workflows/smoke.yml, needs: smoke"
+    jobs, planner = released(repos, more, CHANGED)
+    assert [job.name for job in jobs] == ["smoke / check"]
+    assert [job.name for job in planner.release([CHANGED, Result("smoke / check")], [])] == ["last / check"]

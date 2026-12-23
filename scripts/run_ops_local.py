@@ -136,12 +136,21 @@ def select(jobs: list[Job], only: list[str], skip: list[str]) -> tuple[list[Job]
     return [job for job in jobs if wanted(job.name)], left_out
 
 
-def report(results: list[Result], not_run: list[str], verbose: bool) -> list[str]:
+def print_gaps(results: list[Result], not_run: list[str], off: list[str]) -> None:
+    """Print every part that did not run, and the jobs that CI does not run either."""
+    skipped = [f"{result.name}: {step}" for result in results for step in result.skipped]
+    print("\nNot run here. CI runs these:", *sorted([*not_run, *skipped]), sep="\n  ")
+    if off:
+        print("\nOff for a pull request:", *(f"{name}: its condition is false" for name in sorted(off)), sep="\n  ")
+
+
+def report(results: list[Result], not_run: list[str], off: list[str], verbose: bool) -> list[str]:
     """Print the logs of failed jobs and every part that did not run.
 
     Args:
         results: Results of the jobs that ran.
         not_run: One line for each job that did not.
+        off: Jobs whose condition is false. CI does not run them either.
         verbose: Print every log.
 
     Returns:
@@ -150,8 +159,7 @@ def report(results: list[Result], not_run: list[str], verbose: bool) -> list[str
     failed = [result.name for result in results if result.failed]
     for result in filter(lambda item: verbose or item.failed, results):
         print(f"\n===== {result.name}\n{result.log}")
-    skipped = [f"{result.name}: {step}" for result in results for step in result.skipped]
-    print("\nNot run here. CI runs these:", *sorted([*not_run, *skipped]), sep="\n  ")
+    print_gaps(results, not_run, off)
     print(f"\n{len(results)} jobs ran, {len(failed)} failed", *failed, sep="\n  ")
     return failed
 
@@ -169,9 +177,13 @@ def main(argv: list[str]) -> int:
     try:
         places = Places(root, HERE, work, CACHE / "home", python_folder(root), sources)
         results = execute(jobs, places, options.workers)
+        while planner.waiting:
+            jobs, more = select(planner.release(results, left_out), options.only, options.skip)
+            left_out += more
+            results += execute(jobs, places, options.workers)
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    failed = report(results, [*planner.not_run, *left_out], options.verbose)
+    failed = report(results, [*planner.not_run, *left_out], planner.off, options.verbose)
     # A run without a job checked nothing, so it is not a pass (CI-035).
     return 0 if results and not failed else 1
 

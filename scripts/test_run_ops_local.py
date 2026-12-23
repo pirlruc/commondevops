@@ -38,10 +38,11 @@ def test_the_command_reports_success_and_gaps(
     """The workspace is removed at the end."""
     assert start(repos, monkeypatch, tmp_path, "--verbose") == 0
     out = capsys.readouterr().out
-    assert "ok: ops / say" in out
-    assert "===== ops / say" in out
-    assert "mac: needs another runner" in out
-    assert "1 jobs ran, 0 failed" in out
+    expected = (
+        "ok: ops / say", "===== ops / say", "mac: needs another runner", "ops / quiet: its condition is false",
+        "after: needs ops, which did not run here in full", "1 jobs ran, 0 failed",
+    )
+    assert [text for text in expected if text not in out] == []
     assert not list((tmp_path / "cache").glob("run-*"))
 
 

@@ -23,7 +23,7 @@ jobs:
     steps:
       - {uses: actions/checkout@v7}
       - {run: 'test "${{ inputs.word }}" = hello'}
-  off: {if: inputs.word == 'none', runs-on: ubuntu-24.04, steps: []}
+  quiet: {if: inputs.word == 'none', runs-on: ubuntu-24.04, steps: []}
   scan: {runs-on: ubuntu-24.04, steps: [{uses: org/scan-action@v1}]}
   swift: {runs-on: ubuntu-24.04, container: {image: 'swift:6@sha256:0'}, steps: []}
   text: {runs-on: ubuntu-24.04, container: 'debian:13', steps: []}
