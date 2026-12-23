@@ -4,8 +4,9 @@ result names that parallel calls share (CI-058), and the needs of the job that
 stands for all others in the required checks (CI-044).
 
 A checkout of a caller's ``ref`` input falls back to ``github.sha`` when the
-input is empty. A job with a write scope also rejects a branch name: an earlier
-step resolves the input under ``refs/tags/`` or matches a 40-character SHA.
+input is empty. A job with a write scope, and a job that runs scripts of another
+repository, also reject a branch name: an earlier step resolves the input under
+``refs/tags/`` or matches a 40-character SHA.
 """
 
 from __future__ import annotations
@@ -21,7 +22,8 @@ from workflow_skip_needs import _needs, skip_needs_errors
 
 _INPUT = re.compile(r"\binputs\.([A-Za-z0-9_-]+)")
 _SCHEDULED = re.compile(r"(\$\{\{\s*)?github\.event_name == 'schedule'(\s*\}\})?")
-_IMMUTABLE = re.compile(r"refs/tags/|\[0-9a-f\]\{40\}")
+_IMMUTABLE = re.compile(r"refs?/tags/|\[0-9a-f\]\{40\}|\[!0-9a-f\]")
+_OWN = re.compile(r"\$\{\{\s*github\.repository\s*\}\}")
 
 
 def _writes(job: dict[str, Any], default: object) -> bool:
@@ -54,31 +56,52 @@ def _checks_input(step: dict[str, Any], name: str) -> bool:
     return bool(_IMMUTABLE.search(str(step.get("run", "")))) and f"inputs.{name}" in environment
 
 
-def _ref_input(step: dict[str, Any]) -> tuple[str, str] | None:
-    """Return ``(input name, ref expression)`` of a checkout that takes an input.
+def _rejects_branch(steps: list[dict[str, Any]], name: str) -> bool:
+    """Return whether one of the steps tests that an input is a tag or a full SHA."""
+    return any(_checks_input(step, name) for step in steps)
+
+
+def _ref_input(step: dict[str, Any]) -> tuple[str, str, bool] | None:
+    """Return what a checkout takes from an input.
 
     Args:
         step: One parsed step.
 
     Returns:
-        None for any other step, and for a checkout with a fixed ref.
+        The input name, the ref expression, and whether the checkout reads another
+        repository. None for any other step, and for a checkout with a fixed ref.
     """
     if not str(step.get("uses", "")).startswith("actions/checkout@"):
         return None
-    ref = str((step.get("with") or {}).get("ref", ""))
+    given = step.get("with") or {}
+    ref = str(given.get("ref", ""))
     found = _INPUT.search(ref)
-    return (found.group(1), ref) if found else None
+    other = bool(given.get("repository")) and not _OWN.fullmatch(str(given["repository"]).strip())
+    return (found.group(1), ref, other) if found else None
 
 
 def _ref_problems(
-    steps: list[dict[str, Any]], taken: tuple[str, str], optional: bool, writes: bool
+    steps: list[dict[str, Any]], index: int, taken: tuple[str, str, bool], optional: bool, writes: bool
 ) -> list[str]:
-    """Return the problems of one checkout that takes an input."""
-    key, ref = taken
+    """Return the problems of one checkout that takes an input.
+
+    A check of the caller's own ref can come after the checkout, because it needs
+    the tags. For another repository it comes before.
+
+    Args:
+        steps: The steps of the job.
+        index: Position of the checkout.
+        taken: Result of ``_ref_input``.
+        optional: Whether the caller can leave the input out.
+        writes: Whether the job token has a write scope.
+    """
+    key, ref, other = taken
     problems: list[str] = []
     if optional and "github.sha" not in ref:
         problems.append(f"an empty {key} does not fall back to github.sha (CI-034)")
-    if writes and not any(_checks_input(step, key) for step in steps):
+    if other and not _rejects_branch(steps[:index], key):
+        problems.append(f"checks out another repository and does not reject a branch in {key} before that (CI-034)")
+    elif writes and not _rejects_branch(steps, key):
         problems.append(f"has a write scope and does not reject a branch in {key} (CI-034)")
     return problems
 
@@ -87,9 +110,10 @@ def _job_ref_errors(job: dict[str, Any], default: object, declared: dict[str, An
     """Return the CI-034 problems of one job."""
     steps = job.get("steps") or []
     problems: list[str] = []
-    for taken in filter(None, map(_ref_input, steps)):
-        optional = not (declared.get(taken[0]) or {}).get("required")
-        problems.extend(_ref_problems(steps, taken, optional, _writes(job, default)))
+    for index, step in enumerate(steps):
+        if taken := _ref_input(step):
+            optional = not (declared.get(taken[0]) or {}).get("required")
+            problems.extend(_ref_problems(steps, index, taken, optional, _writes(job, default)))
     return problems
 
 

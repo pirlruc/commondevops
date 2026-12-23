@@ -1,0 +1,3 @@
+# Vendored from guardrails 1.23.0 ci/profile.thresholds.yml, only the keys that a
+# script of this folder reads. check_threshold_drift.py compares them with the pack.
+actions_artifact_retention_days: 1 # CI-041

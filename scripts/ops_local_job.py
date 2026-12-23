@@ -41,6 +41,7 @@ class Result:
     name: str
     failed: bool = False
     log: str = ""
+    outputs: dict[str, str] = field(default_factory=dict)
     skipped: list[str] = field(default_factory=list)
 
 
@@ -202,6 +203,7 @@ class JobRun:
         try:
             for step in self.job.spec["steps"]:
                 self.step(step)
+            self.result.outputs = render_all(self.job.spec.get("outputs"), self.contexts)
         except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
             self.result.failed = True
             self.lines.append(f"error: {error!r}")

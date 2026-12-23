@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- `ops-repo-ci`: `check_vendored_copies` compares each script with a `Vendored from` header with its source at the commit that the workflows pin (CI-034, CMN-VENDORPIN-001).
+- `scripts/check_local_coverage.py` fails when a local run neither ran nor named a job of the workflow (CI-008, CMN-SKIPLIST-001).
+- `common-client-contract` and `common-hermetic-tests`: the optional secret `container_token`, with `container_registry` and `container_username`, logs in to a registry for a private image. No new job permission (CMN-LEAKLOGIN-001).
+
+### Changed
+
+- **Every job that checks out `scripts_ref` refuses a branch name before the checkout.** A full commit SHA and a release tag pass (CI-034, CMN-REFGUARD-001).
+- `check_workflow_jobs` fails when a job checks out another repository at an input ref with no test of that ref before it (CI-034, CMN-REFGUARD-001).
+- `check_workflow_policy` fails on an artifact without `retention-days`, or kept longer than the CI profile allows. `common-secrets-sast` keeps its results for 1 day instead of 7 (CI-041, CMN-RETAINPOL-001).
+- `run-ops-local.sh` runs calls with `needs`, with the results and outputs of the jobs before them, and lists the jobs whose condition is false (CI-008, CMN-LOCALNEEDS-001).
+- `common-client-contract` runs `contract_lock.py` from this repository at its own commit, so `contract_token` needs no access to the scaffold (CMN-LEAKLOGIN-001).
+- Dependabot reads the composite actions below `.github/actions` (SC-DEP-001, CMN-DEPACTIONS-001).
+- Every containerdevops pin moves from 6.25.0 to 6.27.0 (CI-070).
+
 ## [6.32.0] - 2026-12-23
 
 Workflow release: no image is republished.

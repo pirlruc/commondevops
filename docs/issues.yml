@@ -2458,6 +2458,376 @@ milestones:
             verification:
               - The doc job passes
 
+      - id: CMN-RETAINPOL-001
+        status: done
+        title: Flag an artifact kept longer than the CI profile allows
+        decision: In the context of the shared workflow policy check, facing retention-days values
+          that drift above the CI profile in several reusable workflows, we decided the workflow-policy
+          job of ops-repo-ci compares each upload's retention with actions_artifact_retention_days,
+          to achieve one check that every ops repository and caller gets, accepting that a longer
+          retention needs a recorded deviation.
+        overview:
+          problem: CI-041 sets actions_artifact_retention_days to 1. Uploads with 7 and 14 days were
+            found in three ops repositories on 2026-12-22, and one of them had been set to 1 day before
+            and moved back. Nothing checks the value. common-secrets-sast also defaults results_retention_days
+            to 7, while common-supply-chain defaults to 1.
+          goal: A pull request fails when a workflow uploads with retention-days above the profile
+            value, or with a retention input whose default is above it, and the secrets-sast default
+            is 1.
+        acceptance_criteria:
+          - The workflow-policy job of ops-repo-ci reports a literal retention-days and a retention
+            input default above actions_artifact_retention_days
+          - A fixture with retention-days 7 fails and one with 1 passes
+          - common-secrets-sast results_retention_days defaults to 1
+        guardrail_refs:
+          - CI-041
+          - CI-035
+        tasks:
+          - id: CMN-RETAINPOL-001-T1
+            status: done
+            title: Add the retention rule to the policy check and change the default
+            instructions:
+              files:
+                - scripts/check_artifact_retention.py
+                - .github/workflows/ops-repo-ci.yml
+                - .github/workflows/common-secrets-sast.yml
+            verification:
+              - sh scripts/check-ci-local.sh
+      - id: CMN-VENDORPIN-001
+        status: done
+        title: Check that each vendored script equals its named source at the current pin
+        decision: In the context of ops repositories that keep vendored copies of shared scripts with
+          a "Vendored from <repo>@<tag> (<sha>)" header, facing copies that stay many releases behind
+          the pinned source while CI runs the pinned script, so a local run judges with older rules
+          than CI, we decided to add a check_vendored_copies input to ops-repo-ci that compares each
+          headed file with that blob and the tag with the caller's pin of the same repository, to
+          achieve local and CI verdicts that agree, accepting a re-vendor step with every pin move.
+        overview:
+          problem: On 2026-12-22 three callers pinned commondevops v6.30.0 or v6.31.0 while their
+            vendored suppression checker (check_suppressions.py and six suppression_*.py modules)
+            still named v6.20.1. One caller kept a lint-doc-links.py from methodologies 1.7.0 and
+            ran it in local CI while the workflow pinned 1.19.0. The pinned CI job judges with the
+            current rules, so the local verifier and CI disagree, and nothing flags the drift. The
+            headers already name the source, so the check needs no new metadata.
+          goal: ops-repo-ci fails when a file with a Vendored-from header differs from that revision
+            (apart from the header) or names a tag other than the caller's current pin of that repository.
+        acceptance_criteria:
+          - check_vendored_copies (default false) reads every "# Vendored from pirlruc/<repo>@<tag>
+            (<sha>)" header under scripts/
+          - A copy that differs from the named blob, or whose tag is not the caller's uses pin of
+            that repository, fails with the file and both revisions
+          - Harness pass and fail cases exist, and a repository with no headed file passes with a
+            logged count of 0
+        guardrail_refs:
+          - CI-034
+          - CI-035
+          - CI-008
+        tasks:
+          - id: CMN-VENDORPIN-001-T1
+            status: done
+            title: Add check_vendored_copies to ops-repo-ci with harness cases
+            instructions:
+              files:
+                - .github/workflows/ops-repo-ci.yml
+                - scripts/check_vendored_copies.py
+                - fixtures/harness/cases.yml
+            verification:
+              - A copy one release behind its pin fails, and the re-vendored copy passes
+      - id: CMN-LOCALNEEDS-001
+        status: done
+        title: Run reusable calls with needs in the local runner
+        decision: In the context of the local CI runner that callers use before a push, facing reusable
+          calls with needs that it leaves out, so a fixture call that only depends on another job
+          runs first on GitHub, we decided to run such a call after the jobs it needs when those ran
+          locally, to achieve fixture smoke calls before the push, accepting a longer local run.
+        overview:
+          problem: ops_local_plan.py lists a reusable call with needs or a matrix as "needs another
+            job or a matrix" and does not run it. A smoke call of a reusable on a fixture usually
+            needs a change filter, so a quality gate change that fails the fixture passes the local
+            run and fails on GitHub.
+          goal: A reusable call whose needs all ran locally runs after them; one whose needs were
+            left out stays listed with the reason.
+        acceptance_criteria:
+          - A call with needs runs when every needed job ran locally, after them
+          - Outputs of the needed jobs that the call reads are available, or the call is listed as
+            not run with that reason
+          - A test covers a call with satisfied needs and one with a left-out need
+        guardrail_refs:
+          - CI-008
+        tasks:
+          - id: CMN-LOCALNEEDS-001-T1
+            status: done
+            title: Order and run calls with satisfied needs
+            instructions:
+              files:
+                - scripts/ops_local_plan.py
+                - scripts/test_ops_local_plan.py
+            verification:
+              - The new tests pass and a caller's fixture smoke call runs locally
+      - id: CMN-SBOMIN-001
+        status: open
+        title: Let common-supply-chain scan an SBOM that the caller's build produced
+        decision: In the context of callers whose dependency graph is only known to their build tool
+          (Gradle, Cargo, vcpkg), facing a common-supply-chain that only runs Syft on a directory
+          and so cannot see resolved build dependencies, which leads such callers to keep their own
+          OSV, Grype and license scripts, we decided to add an optional sbom_artifact input that scans
+          a CycloneDX file uploaded by an earlier job with the same OSV, Grype and license gates,
+          to achieve one vulnerability and license verdict for every ecosystem, accepting that the
+          caller is responsible for the completeness of the SBOM it hands over.
+        overview:
+          problem: common-supply-chain builds its SBOM with Syft from a directory. For a Gradle or
+            Cargo project, a directory scan misses or misreads the resolved runtime classpath, so
+            an ops repository for that ecosystem converts the build tool's dependency report to CycloneDX
+            and then runs its own copies of the OSV, Grype and license checks. Those copies have their
+            own pins and thresholds, and they drift from the shared gate that every other caller uses.
+          goal: A caller that uploads a CycloneDX SBOM artifact gets the same OSV, Grype and license
+            gates as a directory scan, with the thresholds from the guardrails profile.
+        acceptance_criteria:
+          - An optional sbom_artifact input (artifact name) and sbom_path input select a caller SBOM
+            instead of the Syft directory scan
+          - The OSV, Grype and license steps run on that file with the same pins and thresholds as
+            the directory mode
+          - An SBOM with no components, a missing artifact, or a file that is not CycloneDX fails
+            closed (CI-035)
+          - Harness pass and fail cases exist for the new mode
+        guardrail_refs:
+          - SC-VULN-001
+          - SC-LIC-001
+          - CI-035
+          - CI-034
+        tasks:
+          - id: CMN-SBOMIN-001-T1
+            status: open
+            title: Add the sbom_artifact mode to common-supply-chain with harness cases
+            instructions:
+              files:
+                - .github/workflows/common-supply-chain.yml
+                - fixtures/harness/cases.yml
+            verification:
+              - A CycloneDX fixture with a known vulnerable component fails, a clean one passes, and
+                an empty one fails
+      - id: CMN-DRPARITY-001
+        status: open
+        title: Check that a backup and its restore name the same stores
+        decision: In the context of services that ship a Compose stack with databases and volumes,
+          facing backup and restore scripts that each repository writes by hand and that drift when
+          a store is added, we decided to add a reusable check that compares the stores both scripts
+          name and restores a fresh backup into a scratch stack, to achieve INFRA-DR-008 with one
+          implementation, accepting that callers declare their stores in a small manifest.
+        overview:
+          problem: INFRA-DR-008 asks that every store a backup names has a restore path, checked automatically,
+            and that the restore waits for the database. Each service repository writes its own backup
+            and restore scripts and proves them, if at all, with a hand-written dump and restore step
+            in its local gate.
+          goal: A caller passes its backup and restore commands and a list of stores. The workflow
+            fails when the two disagree, and when a backup of seeded data does not restore to the
+            same row counts.
+        acceptance_criteria:
+          - The check fails when a store is in the backup and not in the restore, or the reverse
+          - A seeded database is backed up, restored into a scratch stack, and its row counts compared
+          - Credentials reach the tools through files or the environment, never as arguments (INFRA-DR-009)
+          - Harness pass and fail cases exist
+        guardrail_refs:
+          - INFRA-DR-005
+          - INFRA-DR-008
+          - INFRA-DR-009
+          - CI-035
+        tasks:
+          - id: CMN-DRPARITY-001-T1
+            status: open
+            title: Add the backup and restore parity workflow with harness cases
+            instructions:
+              files:
+                - .github/workflows/
+                - docs/workflows.md
+                - fixtures/harness/cases.yml
+            verification:
+              - The harness fail case with a missing store fails
+              - The pass case restores the same row counts
+      - id: CMN-SKIPLIST-001
+        status: done
+        title: Name every CI job that a local parity run did not run
+        decision: In the context of local parity scripts that list the CI jobs they mirror, facing
+          CI-008, which says that a gate that cannot run locally is named in the output and is not
+          skipped in silence, we decided to offer a small script that compares the jobs a caller's
+          workflows define with the ones its local run reported, to achieve a parity gap that is always
+          visible, accepting one line per job in the local output.
+        overview:
+          problem: A local parity script states which CI jobs it covers in a header comment, but nothing
+            checks the claim. Jobs that cannot run locally, such as code scanning, Scorecard, or publishing,
+            disappear without a word, and a header that names a job the script never runs looks like
+            coverage.
+          goal: A caller ends its local run with a list of every workflow job, marked ran or skipped
+            with a reason, and the script fails when a job is in neither list.
+        acceptance_criteria:
+          - The script reads the job ids of the caller's workflows, including reusable calls
+          - A job that the local run neither ran nor named as skipped fails the script
+          - The run-ops-local.sh summary of jobs it could not run is accepted as the skip list for
+            those jobs
+          - Harness pass and fail cases exist
+        guardrail_refs:
+          - CI-008
+          - CI-035
+        tasks:
+          - id: CMN-SKIPLIST-001-T1
+            status: done
+            title: Add the local job coverage script with tests
+            instructions:
+              files:
+                - scripts/
+                - docs/workflows.md
+            verification:
+              - A local run that leaves a job out without a reason fails
+      - id: CMN-TENANTIDS-001
+        status: open
+        title: Let each identity of the tenant outsider check bring its own path identifiers
+        decision: In the context of the tenant outsider workflow, which walks every route as an outsider
+          with identifiers from one seed file, facing cases where the outsider's own path and a victim's
+          nested identifier must be combined, or where two members of the same tenant hold different
+          roles, we decided to let the seed give path identifiers per identity and to accept more
+          than two identities, to achieve APP-TENANT-002 cases that callers now test only in their
+          own test suites, accepting a seed file format with a version.
+        overview:
+          problem: 'common-tenant-outsider applies one set of path parameters to both the member and
+            the outsider. Two cross-tenant cases cannot be written that way: a route under the outsider''s
+            own tenant that carries another tenant''s nested identifier, and a lower role of the same
+            tenant calling a route that only a higher role may call. Callers cover them in their own
+            tests, so the shared check proves less than the guardrail asks.'
+          goal: A seed file can give each identity its own path parameters and roles, and the workflow
+            reports each route for each identity pair it names.
+        acceptance_criteria:
+          - The seed format has a version, and the current two-identity format still works
+          - An identity can override path parameters, and a nested identifier of another identity
+            can be referenced
+          - More than two identities, such as a lower role in the same tenant, can be listed
+          - Harness pass and fail cases cover the nested-identifier case and the role case
+        guardrail_refs:
+          - APP-TENANT-002
+          - CI-035
+        tasks:
+          - id: CMN-TENANTIDS-001-T1
+            status: open
+            title: Add per-identity path parameters and roles to the seed format
+            instructions:
+              files:
+                - .github/workflows/common-tenant-outsider.yml
+                - docs/workflows.md
+                - fixtures/harness/cases.yml
+            verification:
+              - The nested-identifier fail case fails and the pass case passes
+              - A seed file in the old format still passes
+      - id: CMN-EOLWATCH-001
+        status: open
+        title: Watch the end-of-life dates of supported runtimes in one reusable
+        decision: In the context of ops repositories that name supported runtime and base image versions,
+          facing one Python-only end-of-life watch kept inline in one repository and none in the others,
+          we decided to offer a scheduled reusable that reads a versions file and endoflife.date for
+          a named product and opens one tracking issue per version, to achieve the same early warning
+          for every runtime, accepting one network call per product in the weekly run.
+        overview:
+          problem: pydevops opens an issue when a Python version it supports is past or within 90
+            days of its end of life, from inline github-script in its weekly workflow. nodedevops
+            (node_version), the C++ and Android images (Debian, Alpine, Ubuntu bases) and the Rust
+            toolchain have no such watch, so an end of life is found only when something breaks.
+          goal: A caller passes a product slug and a versions file, and the weekly run opens or skips
+            the tracking issues; a fetch or parse failure fails the job.
+        acceptance_criteria:
+          - common-eol-watch.yml takes product, versions_file and warn_days inputs, and needs only
+            contents read and issues write
+          - An unknown version, a failed fetch or an empty versions file fails the job (CI-035)
+          - One issue per version and state; a second run creates no duplicate
+          - The harness has a pass case and a fail case
+        guardrail_refs:
+          - CI-025
+          - CI-029
+          - CI-035
+        tasks:
+          - id: CMN-EOLWATCH-001-T1
+            status: open
+            title: Add common-eol-watch.yml with harness cases
+            instructions:
+              files:
+                - .github/workflows/common-eol-watch.yml
+                - fixtures/harness/
+            verification:
+              - The harness pass case opens no issue for a supported version
+              - The harness fail case fails on an unknown version
+      - id: CMN-REFGUARD-001
+        status: done
+        title: Refuse a branch name as scripts_ref in every reusable
+        decision: In the context of reusables that check out scripts at an input ref, facing jobs
+          that ran the tip of a branch when a caller passed its name, we decided to test the ref in
+          a step before each checkout and to hold every ops repository to that with check_workflow_jobs,
+          to achieve scripts that cannot change under a pinned caller, accepting that a caller which
+          passes a branch name now fails.
+        overview:
+          problem: 22 jobs in 16 reusables checked out scripts at scripts_ref without a test of its
+            form, and most of them hold a token. common-doc-verify tested for an empty ref only after
+            the checkout. check_workflow_jobs looked at jobs with a write scope only.
+          goal: A full commit SHA or a release tag passes, and any other value stops the job before
+            the checkout.
+        acceptance_criteria:
+          - Each job that checks out scripts_ref tests it first
+          - A caller from another repository without scripts_ref fails before the checkout
+          - check_workflow_jobs reports a reusable that checks out another repository at an untested
+            input ref
+        guardrail_refs:
+          - CI-034
+          - CI-035
+        tasks:
+          - id: CMN-REFGUARD-001-T1
+            status: done
+            title: Add the guard step and extend check_workflow_jobs
+            instructions:
+              files:
+                - .github/workflows/
+                - scripts/check_workflow_jobs.py
+                - scripts/test_scripts_ref_guard.py
+            verification:
+              - The step refuses main, a short SHA and a tag that is not a release, and accepts a
+                full SHA and a release tag
+              - check_workflow_jobs fails on a workflow with the step removed
+      - id: CMN-DEPACTIONS-001
+        status: open
+        title: Let Dependabot update composite actions and the image locks
+        decision: In the context of dependency updates by Dependabot, facing a configuration that
+          reads the workflows but not the composite actions, and pip security updates that fail on
+          the image locks, we decided to list the action folders and to move the locks to projects
+          that Dependabot can resolve, to achieve one update path for every pin, accepting a lock
+          file format change in two image folders.
+        overview:
+          problem: The github-actions entry has the directory "/", which covers .github/workflows
+            only, so the action pins below .github/actions get no update. The pip security updates
+            of docker/ci-lint and docker/ci-iac fail because the job cannot read a private submodule.
+          goal: Every action pin and every image lock gets an update proposal.
+        acceptance_criteria:
+          - The github-actions entry covers .github/actions
+          - Every containerdevops pin is the newest release (CI-070)
+          - A security update of the image locks does not fail on the submodule
+        guardrail_refs:
+          - SC-DEP-001
+          - CI-070
+        tasks:
+          - id: CMN-DEPACTIONS-001-T1
+            status: done
+            title: Add the composite action folders and move the containerdevops pins to 6.27.0
+            instructions:
+              files:
+                - .github/dependabot.yml
+                - .github/workflows/
+            verification:
+              - The Dependabot run of github-actions lists the files below .github/actions
+          - id: CMN-DEPACTIONS-001-T2
+            status: open
+            title: Move the ci-lint and ci-iac pip locks to uv projects
+            instructions:
+              files:
+                - docker/ci-lint/
+                - docker/ci-iac/
+                - .github/dependabot.yml
+            verification:
+              - The image builds install the same versions with hashes
+              - A Dependabot run for both folders does not fail
   - name: Documentation follow-up
     epics:
       - id: CMN-LINT-003
@@ -5577,7 +5947,7 @@ milestones:
         verification:
         - A workflow-only release does not republish the images
     - id: CMN-LEAKLOGIN-001
-      status: open
+      status: done
       title: Let a caller stack of common-secret-leak pull private images, and drop the scaffold read of the client contract
       decision: >-
         In the context of callers whose end-to-end stack uses a private image,
@@ -5627,7 +5997,7 @@ milestones:
         - A call without container_token logs that only public images can be pulled
         - A call with container_login true, or with container_token, pulls a private image and the log has no token
       - id: CMN-LEAKLOGIN-001-T2
-        status: open
+        status: done
         title: Run the contract checker from this repository, not from the scaffold
         instructions:
           files:
@@ -5637,9 +6007,9 @@ milestones:
         verification:
         - A contract_token without access to the scaffold repository passes the contract check
         - The checker is read at the pinned commit of this workflow (CI-034)
-        - Proposal. Ship contract_lock.py from this repository like the other scripts, and keep it in step with the scaffold copy. The alternative is to make the scaffold checkout optional and fail closed when the checker is missing (CI-035). Not implemented in this epic's first change.
+        - check-ci-local.sh fails when the copy differs from the scaffold
       - id: CMN-LEAKLOGIN-001-T3
-        status: open
+        status: done
         title: Log in to the registry in common-client-contract and common-hermetic-tests
         instructions:
           files:
@@ -5647,5 +6017,5 @@ milestones:
           - .github/workflows/common-hermetic-tests.yml
           - docs/workflows.md
         verification:
-        - A private generator_image or image is pulled with container_login or container_token
-        - Not implemented in this epic's first change. Both pull a caller image with no login today.
+        - A private generator_image or image is pulled with container_token
+        - Neither job requests a new permission, so only container_token can pull a private image (CI-031)

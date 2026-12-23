@@ -15,6 +15,7 @@ actions_expr
 actions_render
 actions_tokens
 caller_harness
+check_artifact_retention
 check_code_scanning_alerts
 check_concurrency_groups
 check_count_floor
@@ -24,6 +25,7 @@ check_fleet_liveness
 check_hash_locks
 check_ignore_horizon
 ignore_entries
+check_local_coverage
 check_nested_pins
 check_rescan_parity
 check_release_digests
@@ -32,10 +34,12 @@ check_secret_leak
 check_suppressions
 check_tenant_outsider
 check_threshold_drift
+check_vendored_copies
 check_workflow_jobs
 check_workflow_permissions
 concurrency_texts
 config_lint
+contract_lock
 cron_schedule
 deviation_reminder
 doc_links_fences
@@ -51,6 +55,7 @@ ops_local_job
 ops_local_plan
 ops_local_rules
 ops_local_tree
+ops_local_wait
 release_files
 release_verify
 run_ops_local

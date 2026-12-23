@@ -38,6 +38,16 @@ on:
         required: false
         type: number
         default: 30
+      container_registry:
+        description: Registry for the optional login
+        required: false
+        type: string
+        default: ghcr.io
+      container_username:
+        description: User for the registry login. Empty uses github.actor.
+        required: false
+        type: string
+        default: ""
       concurrency_suffix:
         description: Distinguishes parallel calls of this workflow in one run
         required: false
@@ -51,6 +61,10 @@ on:
         required: false
         type: string
         default: '"ubuntu-24.04"'
+    secrets:
+      container_token:
+        description: Token with read:packages for a private image. A job token cannot pull it here.
+        required: false
   workflow_dispatch:
     inputs:
       image:
@@ -81,6 +95,14 @@ on:
         description: Time limit of the job
         type: number
         default: 30
+      container_registry:
+        description: Registry for the optional login
+        type: string
+        default: ghcr.io
+      container_username:
+        description: User for the registry login. Empty uses github.actor.
+        type: string
+        default: ""
       concurrency_suffix:
         description: Distinguishes parallel calls of this workflow in one run
         type: string
@@ -138,6 +160,21 @@ jobs:
             scripts/run-hermetic.sh
           sparse-checkout-cone-mode: false
 
+      # The job token has no packages scope here, so only a token of the caller can pull
+      # a private image. A new scope would stop callers that do not grant it (CI-031).
+      - name: Registry login for a private image
+        env:
+          TOKEN: ${{ secrets.container_token }}
+          REGISTRY: ${{ inputs.container_registry }}
+          REGISTRY_USER: ${{ inputs.container_username != '' && inputs.container_username || github.actor }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${TOKEN}" ]]; then
+            echo "no container_token; only a public image can be pulled"
+            exit 0
+          fi
+          printf '%s' "${TOKEN}" | docker login "${REGISTRY}" --username "${REGISTRY_USER}" --password-stdin
+
       - name: Test without a network, then with a moved clock
         env:
           IMAGE: ${{ inputs.image }}
@@ -146,3 +183,12 @@ jobs:
           CLOCK_PROBE: ${{ inputs.clock_probe }}
           SHIFT_DAYS: ${{ inputs.shift_days }}
         run: bash _commondevops/scripts/run-hermetic.sh
+
+      # A self-hosted runner keeps its Docker settings after the job.
+      - name: Registry logout
+        if: always()
+        env:
+          TOKEN: ${{ secrets.container_token }}
+          REGISTRY: ${{ inputs.container_registry }}
+        run: |
+          if [[ -n "${TOKEN}" ]]; then docker logout "${REGISTRY}"; fi
