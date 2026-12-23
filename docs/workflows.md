@@ -940,6 +940,18 @@ before the search.
 | `container_logs` | `true` | Also search the logs of every container on this runner. No container fails. |
 | `timeout_minutes` | `30` | Time limit of the job |
 | `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
+| `container_registry` | `ghcr.io` | Registry for the optional login |
+| `container_username` | `""` | User for the registry login. Empty uses `github.actor`. |
+
+Secret `container_token` is optional. A stack with a private image passes it, and
+the job runs `docker login --password-stdin` before `test_command` and
+`docker logout` at the end, also after a failure. Without it the log says
+`no container_token; the stack can pull public images only`, and nothing else
+changes. The job requests `contents: read` only, so a caller that does not use the
+login grants nothing new (CI-031). The token is a read-only package token: the
+caller's `secrets.GITHUB_TOKEN` with `packages: read` granted on the calling job
+(the package has to grant the caller repository Actions read access), or a
+token with `read:packages`. It is not written on a command line or in the log.
 
 ## `common-migration.yml`
 
