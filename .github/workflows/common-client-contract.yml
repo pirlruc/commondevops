@@ -37,6 +37,16 @@ on:
         required: false
         type: boolean
         default: true
+      container_registry:
+        description: Registry for the optional login
+        required: false
+        type: string
+        default: ghcr.io
+      container_username:
+        description: User for the registry login. Empty uses github.actor.
+        required: false
+        type: string
+        default: ""
       concurrency_suffix:
         description: Distinguishes parallel calls of this workflow in one run
         required: false
@@ -52,7 +62,10 @@ on:
         default: '"ubuntu-24.04"'
     secrets:
       contract_token:
-        description: Reads the release of the service and the script in pirlruc/github-scaffold. Needed with lock.
+        description: Reads the release of the service. Needed with lock.
+        required: false
+      container_token:
+        description: Token with read:packages for a private image. A job token cannot pull it here.
         required: false
   workflow_dispatch:
     inputs:
@@ -80,6 +93,14 @@ on:
         description: Delete the tracked files of client_path before the generation, so a generator that writes nothing fails. Set false when hand-written files are in the folder.
         type: boolean
         default: true
+      container_registry:
+        description: Registry for the optional login
+        type: string
+        default: ghcr.io
+      container_username:
+        description: User for the registry login. Empty uses github.actor.
+        type: string
+        default: ""
       concurrency_suffix:
         description: Distinguishes parallel calls of this workflow in one run
         type: string
@@ -126,23 +147,38 @@ jobs:
           fail() { echo "::error::$1"; exit 1; }
           [[ -n "${LOCK}${GENERATOR}" ]] || fail "pass lock or generator_command. Without them nothing is checked (CI-035)"
           if [[ -n "${LOCK}" && "${HAS_TOKEN}" != "true" ]]; then
-            fail "the secret contract_token is empty. It reads the service release and pirlruc/github-scaffold"
+            fail "the secret contract_token is empty. It reads the service release"
           fi
           if [[ -n "${GENERATOR}" ]]; then
             [[ -n "$(git ls-files -- "${CLIENT_PATH:-.none}" | head -n 1)" ]] || fail "client_path '${CLIENT_PATH}' has no tracked file"
             [[ -z "${IMAGE}" || "${IMAGE}" == *@sha256:* ]] || fail "generator_image needs a digest (CI-018)"
           fi
 
-      - name: Checkout the lock script
+      # github.workflow_sha is the caller. The job context has the commit of this file.
+      - name: Read the commit of this workflow (CI-034)
+        if: inputs.lock != ''
+        id: self
+        env:
+          JOB: ${{ toJSON(job) }}
+        run: |
+          set -euo pipefail
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not name the commit of this workflow"
+            exit 1
+          fi
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout the lock script of this workflow
         if: inputs.lock != ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: pirlruc/github-scaffold
-          ref: 6147210a9d803e4d94833f325843cd50dc27fa9b
-          token: ${{ secrets.contract_token }}
+          repository: pirlruc/commondevops
+          ref: ${{ steps.self.outputs.pin }}
           persist-credentials: false
-          path: _scaffold
-          sparse-checkout: scripts/contract_lock.py
+          path: _commondevops
+          sparse-checkout: |
+            scripts/contract_lock.py
           sparse-checkout-cone-mode: false
 
       - name: Contract files match the locked release
@@ -150,7 +186,7 @@ jobs:
         env:
           LOCK: ${{ inputs.lock }}
           GH_TOKEN: ${{ secrets.contract_token }}
-        run: python3 _scaffold/scripts/contract_lock.py --lock "${LOCK}" check --release
+        run: python3 _commondevops/scripts/contract_lock.py --lock "${LOCK}" check --release
 
       - name: The lock is the newest release
         if: inputs.lock != ''
@@ -171,6 +207,22 @@ jobs:
           [[ "${FAIL}" == "true" ]] && level=error
           echo "::${level}::the lock has ${repository} ${locked}, and the newest release is ${newest}"
           [[ "${FAIL}" != "true" ]]
+
+      # The job token has no packages scope here, so only a token of the caller can pull
+      # a private image. A new scope would stop callers that do not grant it (CI-031).
+      - name: Registry login for a private image
+        if: inputs.generator_image != ''
+        env:
+          TOKEN: ${{ secrets.container_token }}
+          REGISTRY: ${{ inputs.container_registry }}
+          REGISTRY_USER: ${{ inputs.container_username != '' && inputs.container_username || github.actor }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${TOKEN}" ]]; then
+            echo "no container_token; only a public image can be pulled"
+            exit 0
+          fi
+          printf '%s' "${TOKEN}" | docker login "${REGISTRY}" --username "${REGISTRY_USER}" --password-stdin
 
       - name: Generate the client again
         if: inputs.generator_command != ''
@@ -204,3 +256,12 @@ jobs:
             exit 1
           fi
           echo "${CLIENT_PATH} matches"
+
+      # A self-hosted runner keeps its Docker settings after the job.
+      - name: Registry logout
+        if: always()
+        env:
+          TOKEN: ${{ secrets.container_token }}
+          REGISTRY: ${{ inputs.container_registry }}
+        run: |
+          if [[ -n "${TOKEN}" ]]; then docker logout "${REGISTRY}"; fi
