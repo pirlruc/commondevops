@@ -75,17 +75,22 @@ on:
         type: boolean
         default: false
       check_workflow_policy:
-        description: Fail on reusable concurrency-group or top-level permissions policy violations (CI-025, CI-058)
+        description: Fail on reusable concurrency-group or top-level permissions policy violations, and on an artifact kept longer than the CI profile allows (CI-025, CI-041, CI-058)
         required: false
         type: boolean
         default: false
       check_workflow_jobs:
-        description: Fail on a job skipped through its needs, a privileged job that takes a branch as its ref input, a result name that parallel calls share, or a job 'required' that leaves a job out (CI-034, CI-044, CI-058, CI-071)
+        description: Fail on a job skipped through its needs, a job that takes a branch as its ref input while it has a write scope or runs scripts of another repository, a result name that parallel calls share, or a job 'required' that leaves a job out (CI-034, CI-044, CI-058, CI-071)
         required: false
         type: boolean
         default: false
       check_rescan_parity:
         description: Fail when a rescan entry of an image built in this repository uses other dockle exemptions or another Trivy ignore file than its build (CI-047), or when no entry was compared (CI-035)
+        required: false
+        type: boolean
+        default: false
+      check_vendored_copies:
+        description: Fail when a script with a "Vendored from" header differs from its source, or names another revision than the caller's pin of that repository (CI-034)
         required: false
         type: boolean
         default: false
@@ -226,6 +231,33 @@ jobs:
         with:
           persist-credentials: false
           path: caller
+      - name: Require an immutable scripts_ref (CI-034)
+        env:
+          SCRIPTS_REF: ${{ inputs.scripts_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          ref="${SCRIPTS_REF}"
+          if [ -z "${ref}" ]; then
+            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+              echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
+              exit 1
+            fi
+            exit 0
+          fi
+          # A branch can move under a job that holds a token, so its name is refused.
+          ok=no
+          case "${ref}" in
+            *[!0-9a-f]*) ;;
+            *) if [ "${#ref}" -eq 40 ]; then ok=yes; fi ;;
+          esac
+          case "${ref}" in
+            v[0-9]*.[0-9]*.[0-9]*)
+              case "${ref#v}" in *[!0-9.]*) ;; *) ok=yes ;; esac ;;
+          esac
+          if [ "${ok}" != yes ]; then
+            echo "CI-034: scripts_ref must be a full commit SHA or a release tag such as v6.32.0, not '${ref}'" >&2
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pirlruc/commondevops
@@ -251,6 +283,33 @@ jobs:
         with:
           persist-credentials: false
           path: caller
+      - name: Require an immutable scripts_ref (CI-034)
+        env:
+          SCRIPTS_REF: ${{ inputs.scripts_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          ref="${SCRIPTS_REF}"
+          if [ -z "${ref}" ]; then
+            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+              echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
+              exit 1
+            fi
+            exit 0
+          fi
+          # A branch can move under a job that holds a token, so its name is refused.
+          ok=no
+          case "${ref}" in
+            *[!0-9a-f]*) ;;
+            *) if [ "${#ref}" -eq 40 ]; then ok=yes; fi ;;
+          esac
+          case "${ref}" in
+            v[0-9]*.[0-9]*.[0-9]*)
+              case "${ref#v}" in *[!0-9.]*) ;; *) ok=yes ;; esac ;;
+          esac
+          if [ "${ok}" != yes ]; then
+            echo "CI-034: scripts_ref must be a full commit SHA or a release tag such as v6.32.0, not '${ref}'" >&2
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pirlruc/commondevops
@@ -277,6 +336,33 @@ jobs:
         with:
           persist-credentials: false
           path: caller
+      - name: Require an immutable scripts_ref (CI-034)
+        env:
+          SCRIPTS_REF: ${{ inputs.scripts_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          ref="${SCRIPTS_REF}"
+          if [ -z "${ref}" ]; then
+            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+              echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
+              exit 1
+            fi
+            exit 0
+          fi
+          # A branch can move under a job that holds a token, so its name is refused.
+          ok=no
+          case "${ref}" in
+            *[!0-9a-f]*) ;;
+            *) if [ "${#ref}" -eq 40 ]; then ok=yes; fi ;;
+          esac
+          case "${ref}" in
+            v[0-9]*.[0-9]*.[0-9]*)
+              case "${ref#v}" in *[!0-9.]*) ;; *) ok=yes ;; esac ;;
+          esac
+          if [ "${ok}" != yes ]; then
+            echo "CI-034: scripts_ref must be a full commit SHA or a release tag such as v6.32.0, not '${ref}'" >&2
+            exit 1
+          fi
       # Compound form lets CodeQL trace scripts_ref through callers instead of its *ref* input name heuristic.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -308,6 +394,33 @@ jobs:
         with:
           persist-credentials: false
           path: caller
+      - name: Require an immutable scripts_ref (CI-034)
+        env:
+          SCRIPTS_REF: ${{ inputs.scripts_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          ref="${SCRIPTS_REF}"
+          if [ -z "${ref}" ]; then
+            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+              echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
+              exit 1
+            fi
+            exit 0
+          fi
+          # A branch can move under a job that holds a token, so its name is refused.
+          ok=no
+          case "${ref}" in
+            *[!0-9a-f]*) ;;
+            *) if [ "${#ref}" -eq 40 ]; then ok=yes; fi ;;
+          esac
+          case "${ref}" in
+            v[0-9]*.[0-9]*.[0-9]*)
+              case "${ref#v}" in *[!0-9.]*) ;; *) ok=yes ;; esac ;;
+          esac
+          if [ "${ok}" != yes ]; then
+            echo "CI-034: scripts_ref must be a full commit SHA or a release tag such as v6.32.0, not '${ref}'" >&2
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pirlruc/commondevops
@@ -329,7 +442,7 @@ jobs:
           .ci-venv/bin/python tool/scripts/check_schedule_liveness.py caller --repo "${GITHUB_REPOSITORY}"
 
   workflow-policy:
-    if: inputs.check_workflow_policy || inputs.check_workflow_jobs || inputs.check_rescan_parity
+    if: inputs.check_workflow_policy || inputs.check_workflow_jobs || inputs.check_rescan_parity || inputs.check_vendored_copies
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -339,6 +452,33 @@ jobs:
         with:
           persist-credentials: false
           path: caller
+      - name: Require an immutable scripts_ref (CI-034)
+        env:
+          SCRIPTS_REF: ${{ inputs.scripts_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          ref="${SCRIPTS_REF}"
+          if [ -z "${ref}" ]; then
+            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+              echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
+              exit 1
+            fi
+            exit 0
+          fi
+          # A branch can move under a job that holds a token, so its name is refused.
+          ok=no
+          case "${ref}" in
+            *[!0-9a-f]*) ;;
+            *) if [ "${#ref}" -eq 40 ]; then ok=yes; fi ;;
+          esac
+          case "${ref}" in
+            v[0-9]*.[0-9]*.[0-9]*)
+              case "${ref#v}" in *[!0-9.]*) ;; *) ok=yes ;; esac ;;
+          esac
+          if [ "${ok}" != yes ]; then
+            echo "CI-034: scripts_ref must be a full commit SHA or a release tag such as v6.32.0, not '${ref}'" >&2
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pirlruc/commondevops
@@ -346,8 +486,12 @@ jobs:
           path: tool
           persist-credentials: false
           sparse-checkout: |
+            scripts/check_artifact_retention.py
             scripts/check_concurrency_groups.py
+            scripts/check_nested_pins.py
+            scripts/check_vendored_copies.py
             scripts/check_workflow_jobs.py
+            scripts/ci.profile.thresholds.yml
             scripts/check_workflow_permissions.py
             scripts/check_rescan_parity.py
             scripts/scaffold-requirements.txt
@@ -355,11 +499,13 @@ jobs:
             scripts/workflow_result_names.py
             scripts/workflow_skip_needs.py
           sparse-checkout-cone-mode: false
-      - name: Check workflow concurrency groups, permissions, jobs, and rescan parity
+      - name: Check workflow policy, jobs, rescan parity, and vendored copies
         env:
+          GH_TOKEN: ${{ github.token }}
           POLICY: ${{ inputs.check_workflow_policy }}
           JOBS: ${{ inputs.check_workflow_jobs }}
           PARITY: ${{ inputs.check_rescan_parity }}
+          VENDORED: ${{ inputs.check_vendored_copies }}
         run: |
           set -euo pipefail
           python3 -m venv .ci-venv
@@ -368,12 +514,16 @@ jobs:
           if [ "${POLICY}" = "true" ]; then
             python3 tool/scripts/check_concurrency_groups.py caller/.github/workflows || status=$?
             .ci-venv/bin/python tool/scripts/check_workflow_permissions.py caller/.github/workflows || status=$?
+            .ci-venv/bin/python tool/scripts/check_artifact_retention.py caller || status=$?
           fi
           if [ "${JOBS}" = "true" ]; then
             .ci-venv/bin/python tool/scripts/check_workflow_jobs.py caller/.github/workflows || status=$?
           fi
           if [ "${PARITY}" = "true" ]; then
             .ci-venv/bin/python tool/scripts/check_rescan_parity.py caller/.github/workflows || status=$?
+          fi
+          if [ "${VENDORED}" = "true" ]; then
+            .ci-venv/bin/python tool/scripts/check_vendored_copies.py caller || status=$?
           fi
           exit "${status}"
 
@@ -388,6 +538,33 @@ jobs:
         with:
           persist-credentials: false
           path: caller
+      - name: Require an immutable scripts_ref (CI-034)
+        env:
+          SCRIPTS_REF: ${{ inputs.scripts_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          ref="${SCRIPTS_REF}"
+          if [ -z "${ref}" ]; then
+            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+              echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
+              exit 1
+            fi
+            exit 0
+          fi
+          # A branch can move under a job that holds a token, so its name is refused.
+          ok=no
+          case "${ref}" in
+            *[!0-9a-f]*) ;;
+            *) if [ "${#ref}" -eq 40 ]; then ok=yes; fi ;;
+          esac
+          case "${ref}" in
+            v[0-9]*.[0-9]*.[0-9]*)
+              case "${ref#v}" in *[!0-9.]*) ;; *) ok=yes ;; esac ;;
+          esac
+          if [ "${ok}" != yes ]; then
+            echo "CI-034: scripts_ref must be a full commit SHA or a release tag such as v6.32.0, not '${ref}'" >&2
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pirlruc/commondevops
