@@ -89,7 +89,7 @@ def evaluate(
     today: dt.date | None = None,
     exempt: set[str] | None = None,
 ) -> tuple[list[str], list[str]]:
-    """Return ``(problems, advisories)`` for ``base...HEAD``."""
+    """Return ``(problems, advisories)`` for the change since ``base``."""
     diff = git_diff(base, root)
     added, removed = added_and_removed(diff)
     deviations_text = _read(root, "docs/guardrail-deviations.yml")

@@ -142,29 +142,97 @@ def git_show(ref: str, path: str, root: Path) -> str:
     return result.stdout if result.returncode == 0 else ""
 
 
+def _git(root: Path, *args: str) -> str:
+    """Return the output of a git command in ``root``.
+
+    Raises:
+        RuntimeError: When git exits non-zero.
+    """
+    result = subprocess.run(
+        ["git", *args],
+        cwd=root,
+        check=False,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or f"git {args[0]} failed")
+    return result.stdout
+
+
+def _new_file_diff(root: Path, path: str) -> str:
+    """Return the diff of a file that git does not track yet.
+
+    A path that ends with ``/`` is a checkout of another repository, such as the
+    tools that CI puts below the workspace. That and a binary file give no lines.
+    """
+    if not path or path.endswith("/") or not (root / path).is_file():
+        return ""
+    data = (root / path).read_bytes()
+    if b"\0" in data:
+        return ""
+    lines = data.decode("utf-8", errors="replace").splitlines()
+    return "\n".join(["--- /dev/null", f"+++ b/{path}", *(f"+{x}" for x in lines), ""])
+
+
+def _git(root: Path, *args: str) -> str:
+    """Return the output of a git command in ``root``.
+
+    Raises:
+        RuntimeError: When git exits non-zero.
+    """
+    result = subprocess.run(
+        ["git", "-c", "core.quotePath=false", *args],
+        cwd=root,
+        check=False,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or f"git {args[0]} failed")
+    return result.stdout
+
+
+def _new_file_diff(root: Path, path: str) -> str:
+    """Return the diff of a file that git does not track yet.
+
+    A path that ends with ``/`` is a checkout of another repository, such as the
+    tools that CI puts below the workspace. That, a symbolic link, and a binary
+    file give no lines. The ``diff --git`` line ends the hunk of the file before.
+    """
+    file = root / path
+    if not path or path.endswith("/") or file.is_symlink() or not file.is_file():
+        return ""
+    data = file.read_bytes()
+    if b"\0" in data:
+        return ""
+    lines = data.decode("utf-8", errors="replace").removesuffix("\n").split("\n")
+    header = [f"diff --git a/{path} b/{path}", "--- /dev/null", f"+++ b/{path}"]
+    return "\n".join([*header, f"@@ -0,0 +1,{len(lines)} @@", *(f"+{line}" for line in lines), ""])
+
+
 def git_diff(base: str, root: Path) -> str:
-    """Return three-dot unified diff from ``base`` to HEAD.
+    """Return the unified diff from the merge base with ``base`` to the working tree.
+
+    In CI the tree is clean, so this is ``base...HEAD``. In a local run it also has
+    the staged, unstaged and untracked changes, which the next commit can hold.
 
     Args:
         base: Base git ref or commit SHA.
         root: Repository root directory.
 
     Returns:
-        Unified diff stdout text.
+        Unified diff text.
 
     Raises:
-        RuntimeError: When ``git diff`` exits non-zero.
+        RuntimeError: When git exits non-zero.
     """
-    result = subprocess.run(
-        ["git", "-c", "core.quotePath=false", "diff", "--unified=0", f"{base}...HEAD"],
-        cwd=root,
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        raise RuntimeError(result.stderr.strip() or "git diff failed")
-    return result.stdout
+    start = _git(root, "merge-base", base, "HEAD").strip()
+    diff = _git(root, "diff", "--unified=0", "--src-prefix=a/", "--dst-prefix=b/", start)
+    new = _git(root, "ls-files", "--others", "--exclude-standard", "-z")
+    return diff + "".join(_new_file_diff(root, path) for path in new.split("\0"))
 
 
 def _read(root: Path, path: str) -> str:
