@@ -42,6 +42,7 @@ config_lint
 contract_lock
 cron_schedule
 deviation_reminder
+upload_scans
 backup_stores
 restore_check
 check_caller_sbom
