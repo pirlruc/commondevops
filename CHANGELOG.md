@@ -5,9 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.34.0] - 2026-12-30
+
+Workflow release: no image is republished.
+
 ### Added
 
 - `common-scan-upload`: sends the scan reports of a push, schedule, or manual run on the default branch to a findings server such as DefectDojo, with the identity token of the job and no stored key. An address that does not answer warns; a refused report fails. A manual run can send the reports of an earlier run with `run_id` (CI-071, REL-PUB-007, CMN-SCANUPLOAD-001).
+
+### Changed
+
+- `docs/issues.yml` owns the 19 open Epics that other waves had filed without it, so a plain sync leaves no orphan.
 
 ## [6.33.0] - 2026-12-23
 
