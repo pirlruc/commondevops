@@ -2828,6 +2828,509 @@ milestones:
             verification:
               - The image builds install the same versions with hashes
               - A Dependabot run for both folders does not fail
+      # Adopted 2026-12-30 (docs_repos_wave_8, D1): open issues that other waves
+      # filed from their own plan folders, outside this manifest.
+      - id: CMN-DEPLICENSE-001
+        status: open
+        title: Tell an or-later licence from an only licence in the dependency review
+        decision: In the context of callers that deny licences which cannot join their own, facing a match that treats
+          or-later as only, we decided to compare the two forms apart in the shared workflow, to achieve a deny list that
+          means what it says, accepting a small check beside the action until the action does it.
+        overview:
+          problem: A caller that denies GPL-2.0-only also gets a failure for a package under GPL-2.0-or-later, because
+            the review action matches an or-later expression against the older version. A GPL-3.0-only project can use
+            the second and not the first. The caller must hold the update or drop the licence from its list.
+          goal: A denied only-licence does not fail a package whose licence is the or-later form, and the difference is
+            tested.
+        acceptance_criteria:
+        - GPL-2.0-only in the deny list fails a GPL-2.0-only package and passes a GPL-2.0-or-later one
+        - A caller can still deny the or-later form by name
+        - No input lets a caller exempt a package without a recorded reason
+        guardrail_refs:
+        - SC-LIC-001
+        - SC-LIC-005
+        tasks:
+        - id: CMN-DEPLICENSE-001-T1
+          status: open
+          title: Add the comparison and its fixtures
+          instructions:
+            files:
+            - .github/workflows/common-dependency-review.yml
+          verification:
+          - Fixtures cover both forms, a dual licence, and a package without a licence
+      - id: CMN-LOCALCACHE-001
+        status: open
+        title: Keep one copy of each scanner database in the local runner
+        decision: In the context of running the reusable workflows on a workstation, facing a separate copy of every scanner
+          database for each job, we decided to share the download caches between the jobs and to remove the home of a
+          job when it ends, to achieve a cache of a known size, accepting that jobs that run at the same time must not
+          write the same cache at once.
+        overview:
+          problem: The local runner gives each job its own home folder below `~/.cache/commondevops-local/home` and never
+            removes it. A job that scans downloads the Trivy and Grype databases into that home. After the self-test,
+            ten homes hold 4 to 6 GB of the same databases each, and at least fourteen hold their own Semgrep. On one
+            machine the folder reached 70 GB and the disk was full.
+          goal: A full self-test leaves one copy of each database and tool, and a caller can see and clear what the runner
+            keeps.
+        acceptance_criteria:
+        - After a full self-test, `home` holds no second copy of a Trivy, Grype, or Semgrep download
+        - Jobs that run in parallel do not damage the shared cache
+        - The runner names the size of its cache, or removes what no run used for 14 days
+        guardrail_refs:
+        - CI-022
+        tasks:
+        - id: CMN-LOCALCACHE-001-T1
+          status: open
+          title: Share the download caches and remove the homes of finished jobs
+          instructions:
+            files:
+            - scripts/run_ops_local.py
+            - scripts/caller_harness.py
+            - docs/ai-agent-handoff.md
+          verification:
+          - The size of `~/.cache/commondevops-local` before and after a full self-test is in the pull request
+          - A test runs two jobs that need the same database at the same time
+      - id: CMN-MOLPAR-001
+        status: open
+        title: Run a bounded number of Molecule scenarios at a time in common-ansible-verify
+        decision: In the context of roles with many scenarios, facing long pull request checks and billed minutes, we
+          decided to run a bounded number of scenarios in parallel inside one job, to achieve a shorter check without
+          extra set-up time, accepting that a runner with little memory needs a lower number.
+        overview:
+          problem: The job runs its scenarios one after another. A caller with 13 scenarios waits more than 20 minutes,
+            and one slow scenario moves it closer to the 45-minute limit. One scenario that hung used up the whole job,
+            and the result did not name it. The same scenarios finish in under 6 minutes on a workstation with three at
+            a time.
+          goal: An input sets how many scenarios run at once, in one job. A matrix would be faster for the reader but
+            would bill the set-up of each job.
+        acceptance_criteria:
+        - An input sets the number at a time, and the default keeps today's order
+        - Each scenario has its own log group, and the summary names each result and its time
+        - One failed scenario does not hide the results of the others
+        - Each scenario has its own time limit, and the summary names the one that passed it
+        guardrail_refs:
+        - CI-035
+        - ANSIBLE-TEST-001
+        tasks:
+        - id: CMN-MOLPAR-001-T1
+          status: open
+          title: Add the input and the summary
+          instructions:
+            files:
+            - .github/workflows/common-ansible-verify.yml
+          verification:
+          - A fixture with one failing and two passing scenarios reports all three
+          - The same scenarios finish sooner with 3 than with 1
+      - id: CMN-ANSDRIFT-001
+        status: open
+        title: Report when a live host differs from its playbook
+        decision: In the context of hosts that a playbook manages, facing a repository that says one thing and a host
+          that does another, we decided to run check mode on a schedule and report the differences, to achieve a known
+          age of each difference, accepting a self-hosted runner that can reach the hosts.
+        overview:
+          problem: A host can run old unit files for weeks after a role changed, because nobody applied the playbook.
+            CI is green all that time. In one fleet, five of eight hosts still ran a weekly timer that the role had made
+            nightly.
+          goal: A scheduled workflow on a self-hosted runner runs the playbook in check mode and opens an issue that lists
+            the tasks that would change on each host.
+        acceptance_criteria:
+        - The report lists host and task names, and never the diff, because a diff can hold a secret
+        - The issue closes when a run finds no difference
+        - A host that does not answer is reported and is not counted as equal
+        guardrail_refs:
+        - ANSIBLE-TEST-003
+        - ANSIBLE-SEC-002
+        tasks:
+        - id: CMN-ANSDRIFT-001-T1
+          status: open
+          title: Add the workflow and its tests
+          instructions:
+            files:
+            - .github/workflows/
+          verification:
+          - A fixture with one changed task opens an issue with that task name
+          - No line of a diff is in the log or in the issue
+      - id: CMN-UNITPOLICY-001
+        status: open
+        title: Check systemd units against INFRA-SYS-001
+        decision: In the context of host jobs that run from timers, facing jobs that fail without a message, we decided
+          to check the rendered units in CI, to achieve a failure path for each unit, accepting that the caller renders
+          its templates first.
+        overview:
+          problem: A timer without a failure path, or without `Persistent=true`, passes every check that exists today.
+            A job that never ran looks the same as a job that ran well.
+          goal: A reusable check reads rendered unit files and fails on a unit that cannot report a failure.
+        acceptance_criteria:
+        - A service that a timer starts names `OnFailure`
+        - A calendar timer sets `Persistent=true` or records why a missed run is fine
+        - A long-running service sets `Restart` and `OnFailure`
+        - '`systemd-analyze verify` passes'
+        guardrail_refs:
+        - INFRA-SYS-001
+        - INFRA-OBS-006
+        tasks:
+        - id: CMN-UNITPOLICY-001-T1
+          status: open
+          title: Add the check with fixtures
+          instructions:
+            files:
+            - .github/workflows/
+            - scripts/
+          verification:
+          - A fixture for each rule fails, and a correct unit passes
+      - id: CMN-TOFULOCAL-001
+        status: open
+        title: Let run-ops-local run common-tofu-verify without a registry login
+        decision: In the context of local runs before a push, facing a login step that a public image does not need, we
+          decided to skip that step when no token is given, to achieve the same OpenTofu checks on a workstation, accepting
+          that a private image is still left out.
+        overview:
+          problem: The local runner leaves the job out, because its login step to the registry counts as a change of the
+            system. The image is public. So the OpenTofu job is the one job of an infrastructure repository that is first
+            tested on GitHub.
+          goal: The local run uses the public image without a login.
+        acceptance_criteria:
+        - The login step runs only when the caller passes a token
+        - The local run starts the job and does not touch the credential store of the user
+        guardrail_refs:
+        - CI-039
+        tasks:
+        - id: CMN-TOFULOCAL-001-T1
+          status: open
+          title: Make the login conditional and run the job locally
+          instructions:
+            files:
+            - .github/workflows/common-tofu-verify.yml
+            - scripts/
+          verification:
+          - A local run of a fixture repository runs the job
+          - The Docker configuration of the user is the same before and after
+      - id: CMN-RESTOREREPO-001
+        status: open
+        title: Let common-restore-check test a backup that is kept in a repository
+        decision: In the context of backups in a repository format, facing a check that reads only dump files, we decided
+          to accept commands of the caller, to achieve one restore check for each kind of backup, accepting that the caller
+          names what to compare.
+        overview:
+          problem: The workflow expects a dump file. A backup tool that keeps snapshots in its own repository, such as
+            restic or Borg, cannot use it, so each caller writes its own round trip.
+          goal: 'The workflow takes three commands from the caller: back up, delete everything, and restore. It compares
+            the data before and after.'
+        acceptance_criteria:
+        - The restore runs on an empty host, where the volumes do not exist
+        - The comparison covers row counts of a database and checksums of files
+        - A restore that exits 0 and brings nothing back fails the check
+        guardrail_refs:
+        - INFRA-DR-003
+        - INFRA-DR-008
+        tasks:
+        - id: CMN-RESTOREREPO-001-T1
+          status: open
+          title: Add the command inputs and a fixture
+          instructions:
+            files:
+            - .github/workflows/common-restore-check.yml
+          verification:
+          - A fixture whose restore does nothing fails
+          - A fixture with a real round trip passes
+      - id: CMN-CALLPERM-001
+        status: open
+        title: Compare the permissions of a caller with the workflow it calls
+        decision: In the context of repositories that call pinned workflows, facing a startup failure that no pull request
+          shows, we decided to compare the two permission blocks at the pinned revision, to achieve an error before the
+          merge, accepting that the check reads the called file over the network or from a cache.
+        overview:
+          problem: A job that calls a reusable workflow and grants less than that workflow asks for makes the whole run
+            fail at startup. No job starts, so the pull request shows no failed check. A security workflow can stay off
+            for several merges without a visible sign.
+          goal: The policy check fails when a caller grants too little, and names the missing permission.
+        acceptance_criteria:
+        - A fixture caller without a needed permission fails and names it
+        - Nested calls are followed
+        - A called file that cannot be read fails the check
+        guardrail_refs:
+        - CI-072
+        tasks:
+        - id: CMN-CALLPERM-001-T1
+          status: open
+          title: Compare the permissions of a caller with the workflow it calls
+          instructions:
+            files:
+            - .github/workflows/common-policy.yml
+            - scripts/
+          verification:
+          - A fixture caller without a needed permission fails and names it
+          - Nested calls are followed
+          - A called file that cannot be read fails the check
+          guardrail_refs:
+          - CI-072
+      - id: CMN-BLOCKDEF-001
+        status: open
+        title: State or change the non-blocking default of the shared checks
+        decision: In the context of shared gates, facing a default that hides findings, we decided to make them blocking
+          in the next major release and to warn until then, to achieve a safe default, accepting work for callers that
+          rely on it.
+        overview:
+          problem: '`common-doc-verify`, `common-secrets-sast` and `common-supply-chain` set `blocking: false` by default.
+            A caller that leaves the input out gets a green check over real findings. The image defaults of the last two
+            point at private images, so a new caller also fails to pull them without a token.'
+          goal: A caller cannot get a non-blocking gate or an image it cannot pull without choosing it.
+        acceptance_criteria:
+        - A call without the input prints a warning in the current major release
+        - The next major release blocks by default
+        - The documentation says which image each workflow needs and how to pull it
+        guardrail_refs:
+        - CI-067
+        tasks:
+        - id: CMN-BLOCKDEF-001-T1
+          status: open
+          title: State or change the non-blocking default of the shared checks
+          instructions:
+            files:
+            - .github/workflows/common-doc-verify.yml
+            - .github/workflows/common-secrets-sast.yml
+            - .github/workflows/common-supply-chain.yml
+            - docs/
+          verification:
+          - A call without the input prints a warning in the current major release
+          - The next major release blocks by default
+          - The documentation says which image each workflow needs and how to pull it
+          guardrail_refs:
+          - CI-067
+      - id: CMN-CONTRACTBUMP-001
+        status: open
+        title: Propose the contract update in a client when its API releases
+        decision: In the context of a client that pins a signed contract, facing silent drift, we decided on a scheduled
+          workflow that verifies the signature and opens one pull request, to achieve small updates, accepting a token
+          that may open pull requests.
+        overview:
+          problem: A client pins the OpenAPI document of its API by version and digest. Nothing tells the client that
+            a newer contract exists, so it falls behind until somebody looks.
+          goal: A scheduled reusable workflow opens one pull request that moves the contract pin and regenerates the types.
+        acceptance_criteria:
+        - The signature is verified before the file is used
+        - One open pull request is updated, not repeated
+        - A breaking change is named in the text
+        guardrail_refs:
+        - APP-HTTP-005
+        - SC-DEP-001
+        tasks:
+        - id: CMN-CONTRACTBUMP-001-T1
+          status: open
+          title: Propose the contract update in a client when its API releases
+          instructions:
+            files:
+            - .github/workflows/
+            - docs/
+          verification:
+          - The signature is verified before the file is used
+          - One open pull request is updated, not repeated
+          - A breaking change is named in the text
+          guardrail_refs:
+          - APP-HTTP-005
+          - SC-DEP-001
+      - id: CMN-OASMAJOR-001
+        status: open
+        title: Accept a breaking OpenAPI change when the major version rises
+        decision: In the context of the shared OpenAPI breaking-change check, facing an intended breaking release that
+          fails a required check, we decided that the check reads info.version of both documents and reports breaking
+          changes without failing when the major version rises, to achieve one rule for every caller, accepting that a
+          wrong version number hides a break.
+        overview:
+          problem: APP-HTTP-004 allows a breaking change in a new major version. scripts/openapi-diff.sh always fails
+            on one. A caller that sets blocking to false still gets a failed check, because the job has continue-on-error
+            and the check of the job stays red. The caller then builds its own exception around the shared workflow.
+          goal: A document whose major version rose passes with the list of breaking changes in the job summary. Every
+            other breaking change fails as today.
+        acceptance_criteria:
+        - A higher major version in the revised document passes and prints the breaking changes
+        - The same or a lower major version, a missing version, or an unreadable version fails on a breaking change
+        - With blocking set to false the check of the job is green and the summary holds the findings
+        - Tests cover the four cases with small documents
+        guardrail_refs:
+        - APP-HTTP-004
+        tasks:
+        - id: CMN-OASMAJOR-001-T1
+          status: open
+          title: Compare the major versions in the OpenAPI diff script and workflow
+          instructions:
+            files:
+            - scripts/openapi-diff.sh
+            - .github/workflows/common-openapi-diff.yml
+          verification:
+          - The four cases pass in the script tests
+      - id: CMN-DEPLOYCHECK-001
+        status: open
+        title: Add a reusable check of a deployed address
+        decision: In the context of services that run behind a tunnel or a proxy, facing settings outside the repository
+          that change the TLS version, the headers, or the redirect of the public address, we decided on a scheduled workflow
+          that asks the public address and compares it with a committed list, to achieve an alert when the deployment
+          drifts from the release, accepting that a private address needs a self-hosted runner.
+        overview:
+          problem: The Compose smoke workflow checks status codes and headers on a stack that the job starts. It cannot
+            see the deployed address, where a proxy or a hosting service can add, drop, or double a header, answer over
+            plain HTTP, or still serve an older release.
+          goal: A caller names its addresses in a committed file, and a scheduled run reports a difference in one issue
+            that it keeps up to date.
+        acceptance_criteria:
+        - The check covers the redirect to HTTPS, the lowest TLS version, the days left on the certificate, and the listed
+          headers
+        - A header that arrives twice fails
+        - A path that needs a login answers 401 without one
+        - The running release or digest is compared with the latest release, when the service publishes it
+        - An address that does not answer is reported as unreachable and not as compliant
+        - The workflow sends no credential and changes nothing on the address
+        guardrail_refs:
+        - WEB-SEC-002
+        tasks:
+        - id: CMN-DEPLOYCHECK-001-T1
+          status: open
+          title: Write the script, the reusable workflow, and tests against a local server
+          instructions:
+            files:
+            - scripts/deploy_check.py
+            - .github/workflows/common-deploy-check.yml
+            - docs/workflows.md
+          verification:
+          - Tests with a local server cover a pass, a missing header, a double header, and no answer
+      - id: CMN-OWNPKG-001
+        status: open
+        title: Let the license gate leave out the caller's own package by exact name
+        decision: In the context of copyleft repositories that use the deny list, facing a gate that rejects the project's
+          own licence, we decided to propose an input with the exact name of the own package, to achieve the full deny
+          list for third parties, accepting one more input.
+        overview:
+          problem: SC-LIC-005 says that a repository under a copyleft licence matches its own package by name. The licence
+            gate has no input for that. When the deny list holds the licence of the repository itself, for example AGPL-3.0-only,
+            the SBOM entry of the project fails the gate. The caller must then keep its own package out of the SBOM or
+            drop an entry of the org list, and SC-LIC-005 forbids the second.
+          goal: The gate accepts the exact name of the caller's own package and reports it as left out. Every other package
+            is still compared with the whole list.
+        architecture:
+          target: ''
+          modules:
+          - '`common-supply-chain.yml`'
+          - '`scripts/license_gate.py`'
+        acceptance_criteria:
+        - The input takes one exact name. A pattern is refused
+        - A third-party package with the same licence still fails
+        - The job summary names the package that was left out
+        - A name that is not in the SBOM fails, so a rename cannot leave a dead exemption
+        - An empty input behaves as today
+        guardrail_refs:
+        - SC-LIC-004
+        - SC-LIC-005
+      - id: CMN-BOTCHECKS-001
+        status: open
+        title: Run the parts of a check that need no token on Dependabot pull requests
+        overview:
+          problem: Most shared workflows skip the whole job for a Dependabot pull request, because it cannot read the
+            Actions secrets. Many of these checks need no secret at all in a public repository or for a single step. An
+            update is then merged with fewer checks than a change by a person, and a caller cannot change it.
+          goal: A job runs for Dependabot unless it really needs a secret that is missing.
+        decision: In the context of update pull requests without access to secrets, facing whole jobs that are skipped,
+          we decided to skip only the steps that need a missing secret, to achieve updates that are checked like other
+          changes, accepting a longer list of conditions inside the workflows.
+        acceptance_criteria:
+        - Each skip names the secret that it needs
+        - Lint, policy, secret scan and pin checks run on a Dependabot pull request
+        - The summary lists what was left out
+        - The harness runs one case with the actor of Dependabot and no secrets
+        guardrail_refs:
+        - CI-044
+        - CI-067
+        tasks:
+        - id: CMN-BOTCHECKS-001-T1
+          status: open
+          title: Move the condition from the job to the steps
+          instructions:
+            files:
+            - .github/workflows/
+          verification:
+          - A Dependabot pull request in a test repository shows the checks as run
+      - id: CMN-COLLSOURCE-001
+        status: open
+        title: Install Ansible collections from a second source during an outage
+        overview:
+          problem: '`common-ansible-verify` installs collections only with one requirements file, and by default from
+            the public index. When the index does not answer, every caller fails. A caller can choose another file only
+            in a job of its own before the call.'
+          goal: The workflow takes a second requirements file and uses it when the index gives a server error.
+        decision: In the context of Ansible checks that download collections, facing an index that was away for days,
+          we decided on a second file input that is used after a server error or no connection, to achieve checks that
+          go on, accepting that both files are kept equal.
+        acceptance_criteria:
+        - Any other error of the index still fails the job
+        - The run says in a warning which source it used
+        - A check compares the names and versions of both files
+        - The harness covers an index that answers 503
+        guardrail_refs:
+        - SC-DEP-001
+        tasks:
+        - id: CMN-COLLSOURCE-001-T1
+          status: open
+          title: Add the input, the choice and the comparison
+          instructions:
+            files:
+            - .github/workflows/common-ansible-verify.yml
+            - scripts/
+          verification:
+          - The harness passes with an unreachable index
+      - id: CMN-REQNAME-001
+        status: open
+        title: Find the aggregate job by the workflow that it calls
+        overview:
+          problem: '`check_workflow_jobs.py` checks that the aggregate job needs all other jobs. It looks for a job with
+            the name `required`. A caller that gives the job another name passes the check, although a new job can be
+            missing from the list.'
+          goal: The check covers the aggregate job under any name.
+        decision: In the context of one required check that stands for all jobs, facing callers that name it differently,
+          we decided to find it by its call of `common-required-jobs`, to achieve the same rule for every caller, accepting
+          that some callers fail until they complete the list.
+        acceptance_criteria:
+        - A job with any name that calls the shared aggregate is checked
+        - A workflow with two aggregates is an error
+        - A fixture with the name `ci` and a missing job fails
+        guardrail_refs:
+        - CI-044
+        tasks:
+        - id: CMN-REQNAME-001-T1
+          status: open
+          title: Change the lookup and add the fixture
+          instructions:
+            files:
+            - scripts/check_workflow_jobs.py
+            - tests/
+          verification:
+          - The fixture fails before the list is complete
+      - id: CMN-LOCALVARS-001
+        status: open
+        title: Let run-ops-local read repository variables
+        overview:
+          problem: '`run_ops_local.py` stops with `context vars is not available` when a caller uses a repository variable
+            in an input or in `runs-on`. A caller needs that to choose the runner without a commit, for example when the
+            included minutes are used. It then has to rewrite the workflow before the local run.'
+          goal: The local run knows the `vars` context.
+        decision: In the context of local parity for caller workflows, facing an expression context that is missing, we
+          decided on an empty `vars` context with an option to set values, to achieve local runs of workflows with repository
+          variables, accepting that the default of the expression is what runs locally.
+        acceptance_criteria:
+        - An unset variable is null, so the default after `||` is used
+        - An option sets a value for one run
+        - The values of the repository are never fetched
+        guardrail_refs:
+        - CI-008
+        - CI-043
+        tasks:
+        - id: CMN-LOCALVARS-001-T1
+          status: open
+          title: Add the context, the option and tests
+          instructions:
+            files:
+            - scripts/run_ops_local.py
+            - scripts/ops_local_plan.py
+          verification:
+          - A fixture with a variable in `with` and in `runs-on` runs with its default and with a given value
   - name: Documentation follow-up
     epics:
       - id: CMN-LINT-003
@@ -6019,3 +6522,33 @@ milestones:
         verification:
         - A private generator_image or image is pulled with container_token
         - Neither job requests a new permission, so only container_token can pull a private image (CI-031)
+    # Adopted 2026-12-30 (docs_repos_wave_8, D1): open issues that other waves
+    # filed from their own plan folders, outside this manifest.
+    - id: CMN-SYNCRACE-001
+      title: Tell a missing issue sync from one that is still to come
+      decision: In the context of the check that compares the manifest with the issues on the default branch, facing
+        a red run when the manifest is merged minutes before the sync, we decided on a grace period that checks again
+        before it fails, to achieve a red run that always means a forgotten sync, accepting that a real miss is told
+        a few minutes later.
+      overview:
+        problem: The manifest check runs on the push to the default branch. When somebody merges first and syncs afterwards,
+          it fails although nothing is wrong a minute later, and a person has to run it again.
+        goal: The check fails only when the difference is still there after a short, stated wait.
+      acceptance_criteria:
+      - A difference that goes away within the wait passes, and the log says that it waited
+      - A difference that stays fails with the ids that differ
+      - The wait is an input with a small default, and 0 keeps the behaviour of today
+      - A pull request is never delayed
+      guardrail_refs:
+      - CI-067
+      tasks:
+      - id: CMN-SYNCRACE-001-T1
+        title: Add the wait to the manifest check, with a test of both cases
+        instructions:
+          files:
+          - .github/workflows/
+          - scripts/
+        verification:
+        - A test with a stub answer passes after the second look and fails after the last one
+        status: open
+      status: open
