@@ -845,11 +845,13 @@ report over 20 MiB, and a run without a report fail.
 |-------|---------|-------|
 | `url` | required | https base address, no path, query or trailing slash |
 | `pattern` | `common-*-results*` | One glob for `actions/download-artifact`. The default takes the results of `common-secrets-sast` and `common-supply-chain` |
+| `run_id` | `""` | Empty means this run. A manual run names an earlier run of the default branch to send its reports again |
 | `product` | `""` | Empty means `owner/repository` |
 | `product_type` | `Research and Development` | Type of a product that the upload creates |
 
 Secrets `cf_access_client_id` and `cf_access_client_secret` are optional, and go
-together. The script reads every header from its environment and hands it to curl
+together. A manual run (`workflow_dispatch`) reads them from the repository
+secrets `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. The script reads every header from its environment and hands it to curl
 on standard input, so no token is in an argument or in the log.
 
 ## `common-eol-watch.yml`

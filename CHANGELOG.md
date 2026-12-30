@@ -7,7 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
-- `common-scan-upload`: sends the scan reports of a push, schedule, or manual run on the default branch to a findings server such as DefectDojo, with the identity token of the job and no stored key. An address that does not answer warns; a refused report fails (CI-071, REL-PUB-007, CMN-SCANUPLOAD-001).
+- `common-scan-upload`: sends the scan reports of a push, schedule, or manual run on the default branch to a findings server such as DefectDojo, with the identity token of the job and no stored key. An address that does not answer warns; a refused report fails. A manual run can send the reports of an earlier run with `run_id` (CI-071, REL-PUB-007, CMN-SCANUPLOAD-001).
 
 ## [6.33.0] - 2026-12-23
 
