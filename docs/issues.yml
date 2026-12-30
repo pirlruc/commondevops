@@ -3363,6 +3363,124 @@ milestones:
             - scripts/ops_local_plan.py
           verification:
           - A fixture with a variable in `with` and in `runs-on` runs with its default and with a given value
+      # docs_repos_wave_8 (2026-12-30): proposals from the guardrails, methodologies
+      # and github-scaffold wave. Issues only; not implemented in that wave.
+      - id: CMN-REPORT-001
+        status: open
+        title: Report the guardrail deviations of a release with one reusable workflow
+        overview:
+          problem: About twenty repositories copy the same `guardrails-report.yml`, and each copy pins the Forseti
+            report action, its tag glob and its Cloudflare Access inputs by hand. The action moved to
+            `NjordLabs/forseti-report-action` v1.1.0, and the copies in github-scaffold, methodologies and others
+            still name the old owner and the `*` tag glob.
+          goal: A repository calls one reusable workflow, and a new action release changes one file.
+        decision: In the context of release reports to Forseti (REL-PUB-007), facing copies of one workflow that
+          drift in owner, pin and tag glob, we decided on a reusable `common-guardrails-report` that wraps the action
+          at a pinned SHA, to achieve one place to update, accepting that callers move to it at their next ops bump.
+        acceptance_criteria:
+        - 'The workflow takes `forseti_url`, `runs_on` and the Cloudflare Access secrets, and requests only
+          `contents: read` and `id-token: write`'
+        - It runs for a semver tag only, so a branch or a `v*` tag sends nothing
+        - An address that does not answer warns, and a refused report fails the job
+        - The caller harness has a pass and a fail case
+        guardrail_refs:
+        - REL-PUB-007
+        - REL-VER-004
+        tasks:
+        - id: CMN-REPORT-001-T1
+          status: open
+          title: Add the reusable workflow around the pinned report action
+          instructions:
+            files:
+            - .github/workflows/
+            - fixtures/harness/cases.yml
+            - docs/workflows.md
+          verification:
+          - A semver tag in a test repository is reported, and the run of a branch push sends nothing
+      - id: CMN-LINKCONV-001
+        status: open
+        title: Resolve relative links like the canonical link linter
+        overview:
+          problem: Three link linters behave differently. methodologies has the canonical copy, github-scaffold has
+            `scripts/doc_links`, and commondevops keeps a 1.2.1 fork behind `pinned_link_lint`. A link that one of
+            them accepts can fail in another, and the fork also falls back to the repository root for a markdown
+            file, which DOC-LINT-001 does not allow.
+          goal: The fork gives the same result as the canonical linter for the same tree.
+        decision: In the context of one link rule checked by three copies, facing results that differ, we decided
+          to run the canonical fixture set against the fork and change the fork until it passes, to achieve one
+          behaviour, accepting a fixture copy until the methodologies decision on one owner (MTH-LINKOWNER-001).
+        acceptance_criteria:
+        - A relative link resolves from the folder of its file; only an `.mdc` rule falls back to the repository
+          root
+        - Links inside code fences and inline code are not checked
+        - The fork passes the fixture set of the canonical linter, copied with its version
+        guardrail_refs:
+        - DOC-LINT-001
+        tasks:
+        - id: CMN-LINKCONV-001-T1
+          status: open
+          title: Run the canonical fixtures against doc_links_* and fix the differences
+          instructions:
+            files:
+            - scripts/
+          verification:
+          - A link in a subfolder that only resolves from the root fails, and an `.mdc` rule still passes
+      - id: CMN-ORPHAN-001
+        status: open
+        title: Fail scaffold verification on an open issue that the manifest does not own
+        overview:
+          problem: '`common-scaffold-verify` runs `issues-sync.py --validate-only`, which only warns about an open
+            issue that `docs/issues.yml` does not own. Other waves filed 312 issues into github-scaffold, guardrails
+            and methodologies, and 19 into this repository, from their own plan folders, and every check stayed green.'
+          goal: An orphan fails the check, so it is adopted in the manifest of its repository.
+        decision: In the context of manifests that own every issue, facing issues filed past them, we decided that
+          scaffold verification fails on an orphan once the scaffold offers `--fail-on-orphans`, to achieve a
+          visible failure, accepting a warning-only input for one major release for callers that still adopt.
+        acceptance_criteria:
+        - With a scaffold that knows `--fail-on-orphans`, an orphan fails the job and is named in the log
+        - An input `orphans` takes `fail` or `warn`. The default is `warn` in 6.x and `fail` in the next major
+          release
+        - A scaffold without the flag gives a notice and the old warning
+        - The caller harness has a case for each value
+        tasks:
+        - id: CMN-ORPHAN-001-T1
+          status: open
+          title: Pass the orphan flag from the input to issues-sync
+          instructions:
+            files:
+            - .github/workflows/common-scaffold-verify.yml
+            - fixtures/harness/cases.yml
+            - docs/workflows.md
+          verification:
+          - 'A caller with one orphan fails with `orphans: fail` and passes with a warning with `orphans: warn`'
+      - id: CMN-TAGGLOB-001
+        status: open
+        title: Check the release tag glob in common-policy
+        overview:
+          problem: The scaffold's `check-tag-format.sh` runs only in github-scaffold. It rejected the `[0-9]*` glob of
+            guardrails and methodologies as a regular expression, and nobody saw it, because those repositories do
+            not run it.
+          goal: Every caller of `common-policy` checks that its release glob, its version source and its tags share
+            one shape.
+        decision: In the context of release workflows that start on a tag glob (REL-VER-004), facing a check that
+          ran in one repository only, we decided to move the check into `common-policy`, to achieve the same check
+          in every caller, accepting a copy of the scaffold logic that a test keeps equal.
+        acceptance_criteria:
+        - '`[0-9]*.[0-9]*.[0-9]*` and `v[0-9]*` pass, and a regular expression such as `^v\d+` fails'
+        - The newest tag is found by version sort, not by date
+        - A glob that does not match the newest tag fails and names both
+        guardrail_refs:
+        - REL-VER-004
+        tasks:
+        - id: CMN-TAGGLOB-001-T1
+          status: open
+          title: Add the tag glob check to common-policy
+          instructions:
+            files:
+            - .github/workflows/common-policy.yml
+            - scripts/
+          verification:
+          - The guardrails and methodologies release workflows pass, and a `^v\d+` fixture fails
   - name: Documentation follow-up
     epics:
       - id: CMN-LINT-003
