@@ -825,9 +825,15 @@ event, such as a pull request, ends with a notice, so a pull request cannot clos
 findings. An address that does not answer warns and passes; a refused report, a
 report over 20 MiB, and a run without a report fail.
 
+The caller's `if:` names the result of each job it needs (CI-071): a scan job that
+fails still sends its reports, and one that was skipped has none to send.
+
 ```yaml
   upload-scans:
-    if: ${{ !cancelled() && github.event_name == 'push' && vars.DEFECTDOJO_URL != '' }}
+    if: >-
+      ${{ !cancelled() && needs.secrets-sast.result != 'skipped'
+      && needs.supply-chain.result != 'skipped'
+      && github.event_name == 'push' && vars.DEFECTDOJO_URL != '' }}
     needs: [secrets-sast, supply-chain]
     permissions:
       contents: read
