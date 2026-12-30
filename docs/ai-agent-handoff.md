@@ -6,7 +6,7 @@
 |-------|-------|
 | **Folder** | `ops/commondevops/` |
 | **Remote** | <https://github.com/pirlruc/commondevops> (public). Image publishes are finished. The owner can set the repo private. Do not change visibility from an agent session. |
-| **Branch** | `main`. Release **v6.33.0**. Guardrails **1.23.0** (`dbf920f7bdf22f763221895a05be995aa1bb6bc5`). Scaffold **1.23.0** (`6147210a9d803e4d94833f325843cd50dc27fa9b`), infra archetype. |
+| **Branch** | `main`. Release **v6.34.0**. Guardrails **1.23.0** (`dbf920f7bdf22f763221895a05be995aa1bb6bc5`). Scaffold **1.23.0** (`6147210a9d803e4d94833f325843cd50dc27fa9b`), infra archetype. |
 | **Role** | Reusable GitHub Actions for infra lint, secrets/SAST, supply-chain, Scorecard, OpenTofu, SOPS, release + `ci-lint` / `ci-supply-chain` / `ci-iac` images |
 | **Type** | CI infrastructure |
 
@@ -89,7 +89,7 @@ public, so `checkout_token` is optional.
 | `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.22.0` index `sha256:6b451aebd6111ee1481f8deb1d5ee115e807befa4365a05ba40b18400f1ab118`. Actions amd64 `sha256:464d8a20de5ec25e493d845eaca52a0fd25b98aedf349689a4e2ef36742a8e8d`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.22.0-debian` index `sha256:c73961a206f7125d6e8f36b194f0a7b05cd75be85b4e861cf8bfd7749525b0ff`. Actions amd64 `sha256:9fd6f9e490cd81c60a4e8f71d31467f461ae3b075bda9c19f5eb05212e72fe47`. |
 | `ghcr.io/pirlruc/ci-iac` | `6.22.0` index `sha256:42a96fe97bb38792bf26b89597743c89333440ff65d821a6f2e43e3c614cb231`. Actions amd64 `sha256:3c5a74fbd056eaad2c3df1302a1a61e31e55ad9c18eceaaaedaa9ad538ea001b`. |
-| Release (reusables) | **v6.33.0**. Read the commit with `git rev-list -n1 v6.33.0`. |
+| Release (reusables) | **v6.34.0**. Read the commit with `git rev-list -n1 v6.34.0`. |
 | Release (images) | ci-lint, ci-supply-chain, and ci-iac **6.22.0**. All signed with cosign 3. |
 
 ## Local image sizes / posture (2026-08-12, `du -sxm /`)
@@ -247,6 +247,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Recent history
 
+- 2026-12-30: **v6.34.0** (docs_repos_wave_8) adds `common-scan-upload`, which sends the report artifacts of a default-branch run to DefectDojo with the job's identity token (CMN-SCANUPLOAD-001). It adopts 19 orphan Epics that other waves had filed into this repository without the manifest. No image was republished.
 - 2026-12-23: **v6.33.0** (ops wave 21) refuses a branch name as `scripts_ref` in every reusable, adds `common-eol-watch` and `common-restore-check`, an SBOM input, tenant identities, `check_vendored_copies`, an artifact retention rule, and local runs of calls with `needs`. Pins containerdevops 6.27.0. No image was republished.
 - 2026-12-23: **v6.32.0** gives `common-secret-leak` an optional registry login (`container_login` with the job token, or `container_token`), and the job requests `packages: read` (CMN-LEAKLOGIN-001-T1). A token passed from a caller keeps only the reusable job's permissions.
 - 2026-12-22: **v6.31.0** (ops wave 16) adds `check_rescan_parity` to `ops-repo-ci`, accepts `modes` in the harness case file, lists stale `ci-run-*` versions with the containerdevops registry sweep, and moves every containerdevops pin to 6.25.0. No image was republished.
@@ -373,4 +374,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-23 — v6.33.0 (ref guard in every reusable, two new reusables, SBOM input, tenant identities). One deviation is open (CI-034, review 2027-03-31). Next: the image refresh from 2026-12-25 (v6.34.0), with CMN-DEPACTIONS-001-T2.*
+*Last updated: 2026-12-30 — v6.34.0 (`common-scan-upload`; the manifest owns every open issue). One deviation is open (CI-034, review 2027-03-31). Next: the image refresh of ops wave 21 (the next free tag, v6.35.0 or later), with CMN-DEPACTIONS-001-T2.*
