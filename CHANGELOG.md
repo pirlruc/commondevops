@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The `common-scan-upload` caller example in `docs/workflows.md` names the result of each job it needs, so `common-policy` accepts it (CI-071).
+
 ## [6.34.0] - 2026-12-30
 
 Workflow release: no image is republished.
