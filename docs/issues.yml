@@ -136,6 +136,38 @@ milestones:
 
   - name: Continuous improvement
     epics:
+      - id: CMN-SCANUPLOAD-001
+        status: done
+        title: Send the scan reports of the default branch to a findings server
+        overview:
+          problem: '`common-supply-chain`, `common-secrets-sast` and `common-tofu-verify` upload their reports as artifacts.
+            A repository that wants them in a findings server writes its own job and its own script, and copies of that
+            script drift apart.'
+          goal: One reusable workflow sends the reports with the identity token of the job.
+        decision: In the context of repositories that collect findings in one place, facing a copied upload script in
+          each of them, we decided on a reusable workflow that takes the artifact names and the address, to achieve
+          one tested client, accepting a server that understands the identity token or a gateway in front of it.
+        acceptance_criteria:
+        - It runs only for a push to the default branch, so a pull request cannot close findings
+        - No stored API token is needed
+        - An address that does not answer gives a warning, and a refused report fails the job
+        - Headers and tokens are not in the arguments of a program or in the log
+        guardrail_refs:
+        - CI-071
+        - REL-PUB-007
+        tasks:
+        - id: CMN-SCANUPLOAD-001-T1
+          status: done
+          title: Add the workflow, the script and tests against a local server
+          instructions:
+            files:
+            - .github/workflows/
+            - scripts/
+          verification:
+          - scripts/test_upload_scans_https.py runs curl against a local HTTPS server that accepts, refuses or does
+            not answer
+          - The caller harness covers the call and refuses an http address; it runs off the default branch, so it
+            never uploads
       - id: CMN-005
         status: done
         title: Self-CI and scheduled security trigger policy
