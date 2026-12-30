@@ -49,6 +49,7 @@ or the reusable job fails at startup with no useful callee message.
 | `common-policy.yml` | `contents: read`, `actions: read` |
 | `common-deviation-reminder.yml` | `contents: read`, `issues: write` |
 | `common-eol-watch.yml` | `contents: read`, `issues: write` |
+| `common-scan-upload.yml` | `contents: read`, `actions: read`, `id-token: write` |
 | `common-fleet-liveness.yml` | `contents: read` |
 | `common-image-guard.yml` | `pull-requests: read` |
 | `common-version-preflight.yml` | `contents: read` |
@@ -809,6 +810,49 @@ it from a schedule.
 |-------|---------|-------|
 | `days` | `8` | A weekly schedule needs at least 8, so no date falls between two runs |
 | `dry_run` | `false` | Print the changes and write no issue |
+
+## `common-scan-upload.yml`
+
+Sends the scan reports of the run to a findings server such as DefectDojo
+(`POST /api/v2/reimport-scan/`). The job asks GitHub for its identity token for the
+audience `<url>/api/v2/reimport-scan/`, and a gateway in front of the server checks it,
+so the caller stores no API key. Each report becomes one test, named by its path below
+the artifact, in the engagement `ci` of the product. The server closes the findings
+that a new report no longer has.
+
+Only a push, a schedule, or a manual run on the default branch uploads. Any other
+event, such as a pull request, ends with a notice, so a pull request cannot close
+findings. An address that does not answer warns and passes; a refused report, a
+report over 20 MiB, and a run without a report fail.
+
+```yaml
+  upload-scans:
+    if: ${{ !cancelled() && github.event_name == 'push' && vars.DEFECTDOJO_URL != '' }}
+    needs: [secrets-sast, supply-chain]
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: pirlruc/commondevops/.github/workflows/common-scan-upload.yml@<sha> # <tag>
+    with:
+      url: ${{ vars.DEFECTDOJO_URL }}
+    secrets:
+      cf_access_client_id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+      cf_access_client_secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+```
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `url` | required | https base address, no path, query or trailing slash |
+| `pattern` | `common-*-results*` | One glob for `actions/download-artifact`. The default takes the results of `common-secrets-sast` and `common-supply-chain` |
+| `run_id` | `""` | Empty means this run. A manual run names an earlier run of the default branch to send its reports again |
+| `product` | `""` | Empty means `owner/repository` |
+| `product_type` | `Research and Development` | Type of a product that the upload creates |
+
+Secrets `cf_access_client_id` and `cf_access_client_secret` are optional, and go
+together. A manual run (`workflow_dispatch`) reads them from the repository
+secrets `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. The script reads every header from its environment and hands it to curl
+on standard input, so no token is in an argument or in the log.
 
 ## `common-eol-watch.yml`
 

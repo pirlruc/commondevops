@@ -42,6 +42,7 @@ private `ghcr.io/pirlruc` image with `container.credentials`.
 | [`common-threshold-drift.yml`](.github/workflows/common-threshold-drift.yml) | Vendored threshold keys against the guardrails pin |
 | [`common-policy.yml`](.github/workflows/common-policy.yml) | Dates of scanner ignores, workflow policy, and silent schedules in one job |
 | [`common-deviation-reminder.yml`](.github/workflows/common-deviation-reminder.yml) | One issue for each deviation that is close to its review date |
+| [`common-scan-upload.yml`](.github/workflows/common-scan-upload.yml) | Send the scan reports of the default branch to a findings server with the job's identity token |
 | [`common-eol-watch.yml`](.github/workflows/common-eol-watch.yml) | One issue for each version in use that is close to its end of life |
 | [`common-version-preflight.yml`](.github/workflows/common-version-preflight.yml) | Version sources against each other and against the release tag |
 | [`common-release-rehearsal.yml`](.github/workflows/common-release-rehearsal.yml) | The build side of a release on a pull request. Publishes nothing |

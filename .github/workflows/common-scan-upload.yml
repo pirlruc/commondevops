@@ -1,0 +1,206 @@
+name: Common Scan Upload (reusable)
+
+# Sends the scan reports of this run to a findings server such as DefectDojo
+# (CMN-SCANUPLOAD-001, CI-071, REL-PUB-007). The job proves itself with its
+# GitHub identity token for the audience <url>/api/v2/reimport-scan/, so the
+# caller stores no API key. A gateway in front of the server checks the token.
+#
+# Only a push, a schedule, or a manual run on the default branch uploads, so a
+# pull request cannot close findings. Any other event ends with a notice after
+# the inputs are checked. An address that does not answer gives a warning; a
+# refused report fails the job.
+#
+# Callers run it after the scan jobs and grant contents: read, actions: read and
+# id-token: write. Pass the Cloudflare Access service token when the server sits
+# behind Cloudflare Access.
+
+on:
+  workflow_call:
+    inputs:
+      url:
+        description: https base address of the findings server, without a path, query or trailing slash
+        required: true
+        type: string
+      pattern:
+        description: Artifacts to send, as one glob for actions/download-artifact
+        required: false
+        type: string
+        default: common-*-results*
+      run_id:
+        description: Run whose artifacts are sent. Empty means this run; a manual run names an earlier one
+        required: false
+        type: string
+        default: ""
+      product:
+        description: Product name on the server. Empty means owner/repository
+        required: false
+        type: string
+        default: ""
+      product_type:
+        description: Product type that a new product is created under
+        required: false
+        type: string
+        default: Research and Development
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+    secrets:
+      cf_access_client_id:
+        description: Cloudflare Access service token id. Pass it together with the secret, or neither
+        required: false
+      cf_access_client_secret:
+        description: Cloudflare Access service token secret
+        required: false
+
+  # A manual run reads CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET from the
+  # repository secrets, because secret names are not case sensitive.
+  workflow_dispatch:
+    inputs:
+      url:
+        description: https base address of the findings server, without a path, query or trailing slash
+        required: true
+        type: string
+      pattern:
+        description: Artifacts to send, as one glob for actions/download-artifact
+        required: false
+        type: string
+        default: common-*-results*
+      run_id:
+        description: Run whose artifacts are sent. Empty means this run; a manual run names an earlier one
+        required: false
+        type: string
+        default: ""
+      product:
+        description: Product name on the server. Empty means owner/repository
+        required: false
+        type: string
+        default: ""
+      product_type:
+        description: Product type that a new product is created under
+        required: false
+        type: string
+        default: Research and Development
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+# Never cancelled: a cancelled upload leaves the server between two states (CI-002).
+concurrency:
+  group: call-scan-upload-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      id-token: write # The server checks this token instead of a stored key.
+    steps:
+      - name: Check the inputs
+        env:
+          URL: ${{ inputs.url }}
+          PATTERN: ${{ inputs.pattern }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${URL}" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
+            echo "::error::url must be an https base address without a path, a query or a trailing slash"
+            exit 1
+          fi
+          if [[ -z "${PATTERN}" || "${PATTERN}" == *$'\n'* ]]; then
+            echo "::error::pattern must be one glob"
+            exit 1
+          fi
+          if [[ -n "${RUN_ID}" && ! "${RUN_ID}" =~ ^[0-9]+$ ]]; then
+            echo "::error::run_id must be the number of a run"
+            exit 1
+          fi
+
+      # A schedule has no repository object in its event, so the API names the branch.
+      - name: Decide whether this run uploads
+        id: when
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch="$(gh api "repos/${GITHUB_REPOSITORY}" --jq .default_branch)"
+          if [[ -z "${branch}" ]]; then
+            echo "::error::the API named no default branch"
+            exit 1
+          fi
+          case "${GITHUB_EVENT_NAME}" in
+            push | schedule | workflow_dispatch) ;;
+            *)
+              echo "::notice::a ${GITHUB_EVENT_NAME} run uploads nothing, so a pull request cannot close findings"
+              echo "upload=false" >> "${GITHUB_OUTPUT}"
+              exit 0
+              ;;
+          esac
+          if [[ "${GITHUB_REF}" != "refs/heads/${branch}" ]]; then
+            echo "::notice::${GITHUB_REF} is not the default branch ${branch}, so nothing is uploaded"
+            echo "upload=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          echo "upload=true" >> "${GITHUB_OUTPUT}"
+
+      # github.workflow_sha is the caller. The job context has the commit of this file.
+      - name: Read the commit of this workflow (CI-034)
+        id: self
+        if: steps.when.outputs.upload == 'true'
+        env:
+          JOB: ${{ toJSON(job) }}
+        run: |
+          set -euo pipefail
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not name the commit of this workflow"
+            exit 1
+          fi
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout the script of this workflow
+        if: steps.when.outputs.upload == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ steps.self.outputs.pin }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: scripts/upload_scans.py
+          sparse-checkout-cone-mode: false
+
+      - name: Download the reports
+        if: steps.when.outputs.upload == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ${{ inputs.pattern }}
+          run-id: ${{ inputs.run_id || github.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/scan-reports
+
+      - name: Send the reports
+        if: steps.when.outputs.upload == 'true'
+        env:
+          URL: ${{ inputs.url }}
+          PRODUCT: ${{ inputs.product || github.repository }}
+          PRODUCT_TYPE: ${{ inputs.product_type }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.cf_access_client_id }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.cf_access_client_secret }}
+        run: |
+          set -euo pipefail
+          python3 _commondevops/scripts/upload_scans.py "${RUNNER_TEMP}/scan-reports" \
+            --url "${URL}" --product "${PRODUCT}" --product-type "${PRODUCT_TYPE}"
