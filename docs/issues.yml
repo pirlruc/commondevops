@@ -3467,6 +3467,10 @@ milestones:
           in every caller, accepting a copy of the scaffold logic that a test keeps equal.
         acceptance_criteria:
         - '`[0-9]*.[0-9]*.[0-9]*` and `v[0-9]*` pass, and a regular expression such as `^v\d+` fails'
+        - The glob is read with GitHub's filter syntax, as github-scaffold 1.24.0 `scripts/tag_glob.py` reads it,
+          not as a shell glob or a regular expression. `+` matches one or more of the preceding character and `?`
+          zero or one of it, so `v[0-9]+.[0-9]+.[0-9]+` passes
+        - The workflow is read as YAML, so a trailing comment or an inline list `["a", "b"]` does not break the check
         - The newest tag is found by version sort, not by date
         - A glob that does not match the newest tag fails and names both
         guardrail_refs:
@@ -3481,6 +3485,73 @@ milestones:
             - scripts/
           verification:
           - The guardrails and methodologies release workflows pass, and a `^v\d+` fixture fails
+          - The cases of the scaffold `tests/test_tag_glob.py` pass, `+` and `?` included
+      - id: CMN-CHANGELOGREL-001
+        status: open
+        title: Create a release from the changelog section of its tag
+        overview:
+          problem: guardrails, methodologies and github-scaffold each create their release with their own steps that
+            cut the `## [x.y.z]` section out of `CHANGELOG.md` and pass it to `gh release create --verify-tag
+            --notes-file`. The three copies differ in how they find the end of the section and in what they do when
+            it is empty.
+          goal: One reusable creates the release of a pushed tag with the notes of its changelog section, and fails
+            when the section is missing or empty.
+        decision: In the context of tag-driven releases (REL-PUB-001), facing three copies of the same notes step,
+          we decided to add a reusable that creates the release from the changelog section, to achieve one tested
+          behaviour in every repository, accepting one more reusable to pin.
+        acceptance_criteria:
+        - The reusable takes the changelog path and the tag, and creates the release with `--verify-tag`
+        - A missing or empty section fails before the release is created
+        - A release that already exists is left as it is and the job says so
+        - 'It needs `contents: write` only in the job that creates the release'
+        guardrail_refs:
+        - REL-PUB-001
+        - REL-VER-004
+        - CI-025
+        tasks:
+        - id: CMN-CHANGELOGREL-001-T1
+          status: open
+          title: Add the reusable and its caller test
+          instructions:
+            files:
+            - .github/workflows/
+            - scripts/
+            - docs/workflows.md
+          verification:
+          - A caller test creates a release from a fixture changelog, and one with an empty section fails
+      - id: CMN-PRIVSUB-001
+        status: open
+        title: Let common-doc-verify read a private scaffold submodule
+        overview:
+          problem: '`common-doc-verify` checks out the caller with `github.token`, which cannot read a private
+            `.github/scaffold` submodule. A repository whose link linter and YAML check live only in that submodule,
+            as methodologies 1.21.0 does, therefore runs them in an inline job that checks the scaffold out with the
+            `checkout-guardrails` action and a second token.'
+          goal: A caller passes a token that reads the scaffold, and the reusable runs the scaffold's checks from
+            the pinned submodule.
+        decision: In the context of repositories that take their checks from a private scaffold submodule, facing
+          a reusable that cannot read it, we decided to add an optional `scaffold_token` secret to
+          `common-doc-verify`, to achieve the shared job in place of inline copies, accepting one more secret that
+          Dependabot pull requests do not get (CI-024).
+        acceptance_criteria:
+        - With `scaffold_token`, the reusable checks out `.github/scaffold` at the caller's gitlink
+        - Without it, a caller that needs the scaffold fails with a message, and on a Dependabot pull request only
+          the steps that need the scaffold are skipped
+        - A caller that passes neither the secret nor a scaffold input sees no change
+        guardrail_refs:
+        - CI-024
+        - CI-028
+        - SC-DEP-004
+        tasks:
+        - id: CMN-PRIVSUB-001-T1
+          status: open
+          title: Add the optional secret and the scaffold checkout
+          instructions:
+            files:
+            - .github/workflows/common-doc-verify.yml
+            - docs/workflows.md
+          verification:
+          - A caller test with a private submodule passes with the secret and is skipped as above without it
       - id: CMN-DEPBOTSKIP-001
         status: open
         title: Skip only the steps that need a secret on a Dependabot pull request
@@ -6576,6 +6647,8 @@ milestones:
           - docs/guardrail-deviations.yml
         verification:
         - The pinned CI-034 names the job context as a source
+        - The entry is removed in the same commit that pins guardrails 1.24.0, because its `key` without
+          `org_default` and `repo_value` fails the 1.24.0 deviation schema
     - id: CMN-CONCNAME-001
       status: done
       title: Reject one group text in two reusable workflows
