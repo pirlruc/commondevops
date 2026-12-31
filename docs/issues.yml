@@ -3481,6 +3481,102 @@ milestones:
             - scripts/
           verification:
           - The guardrails and methodologies release workflows pass, and a `^v\d+` fixture fails
+      - id: CMN-DEPBOTSKIP-001
+        status: open
+        title: Skip only the steps that need a secret on a Dependabot pull request
+        overview:
+          problem: '`common-secrets-sast` and `common-infra-lint` skip the whole job when Dependabot opens the pull
+            request (`if: github.event.pull_request.user.login != ''dependabot[bot]''`). The reason is the
+            `container_token` and `checkout_token` secrets, which Dependabot does not get. Both fall back to
+            `github.token`, so a caller that passes neither could run the job, but the skip also drops gitleaks,
+            semgrep and the infra lint. A dependency update then merges unscanned.'
+          goal: On a Dependabot pull request the token-free scans run, and only a step that needs a secret the run
+            does not have is skipped.
+        decision: In the context of Dependabot pull requests that get no Actions secrets (CI-024), facing jobs that
+          skip every scan to avoid one login, we decided to move the condition from the job to the steps that need
+          a caller secret, to achieve scanned dependency updates, accepting a job that ends without the private
+          image or repository when the caller passes a secret.
+        acceptance_criteria:
+        - On a Dependabot pull request of a caller that passes no secret, gitleaks, semgrep and the infra lint run
+        - On a Dependabot pull request of a caller that passes a secret, only the steps that use it are skipped,
+          and the job says so in its summary
+        - No workflow of this repository names a Dependabot secret
+        guardrail_refs:
+        - CI-024
+        - CI-044
+        tasks:
+        - id: CMN-DEPBOTSKIP-001-T1
+          status: open
+          title: Move the Dependabot condition to the steps that need a secret
+          instructions:
+            files:
+            - .github/workflows/common-secrets-sast.yml
+            - .github/workflows/common-infra-lint.yml
+            - fixtures/harness/
+          verification:
+          - A harness case with the Dependabot actor runs the scans without a secret and skips only the login with one
+      - id: CMN-ARGTYPES-001
+        status: open
+        title: Give the suppression check typed arguments
+        overview:
+          problem: github-scaffold and methodologies vendor `scripts/check_suppressions.py` byte for byte (CI-080).
+            Its `main` reads `args.root`, `args.base` and `args.exempt` from the `argparse` namespace, and each has
+            the type `Any`. A consumer whose quality job measures the share of `Any` counts five such expressions in
+            a file it may not edit. github-scaffold 1.24.0 typed its own vendored scripts (GS-ARGTYPES-001), and this
+            file is the one left.
+          goal: The parser returns a typed object, and no namespace attribute is read outside it.
+        decision: In the context of a script that other repositories vendor, facing strict type gates in those
+          repositories, we decided to parse into a frozen dataclass, to achieve a file that passes everywhere,
+          accepting a few more lines.
+        acceptance_criteria:
+        - No attribute of an `argparse` namespace is used outside the parser function
+        - '`mypy --strict --any-exprs-report` reports no `Any` expression in `check_suppressions.py` outside the
+          parser'
+        guardrail_refs:
+        - PY-QUAL-005
+        - CI-080
+        tasks:
+        - id: CMN-ARGTYPES-001-T1
+          status: open
+          title: Parse the suppression check arguments into a dataclass
+          instructions:
+            files:
+            - scripts/check_suppressions.py
+            - scripts/test_check_suppressions.py
+          verification:
+          - A test that fails on the old parser passes, and the vendoring repositories take the file at the next pin
+      - id: CMN-DEPREGVERIFY-001
+        status: open
+        title: Run the scaffold Dependabot checks in common-scaffold-verify
+        overview:
+          problem: github-scaffold 1.24.0 checks a consumer's `.github/dependabot.yml` with
+            `check-dependabot-registries.sh` and `check-dependabot-from.py`. An entry without the git registry in a
+            repository with a private submodule fails to clone it ("Cloning of submodule failed"), and a container
+            host outside the update service defaults is blocked. The checks reach a consumer only when its own local
+            CI calls them, so most consumers never run them.
+          goal: Every caller of `common-scaffold-verify` that has a `.github/dependabot.yml` runs both checks from
+            its `.github/scaffold` checkout.
+        decision: In the context of Dependabot configurations in repositories with private submodules (SC-DEP-006),
+          facing checks that exist in the scaffold but run only where a repository calls them, we decided to run
+          them in `common-scaffold-verify`, to achieve the same check in every consumer, accepting a failure in a
+          consumer whose configuration is wrong today.
+        acceptance_criteria:
+        - A consumer with `.github/dependabot.yml` and a `.github/scaffold` that has the checks runs both
+        - A consumer without the file, or with an older scaffold that lacks the checks, passes and says why
+        - The result is a collected gate of the scaffold job
+        guardrail_refs:
+        - SC-DEP-006
+        - CI-008
+        tasks:
+        - id: CMN-DEPREGVERIFY-001-T1
+          status: open
+          title: Add the Dependabot checks to common-scaffold-verify
+          instructions:
+            files:
+            - .github/workflows/common-scaffold-verify.yml
+            - fixtures/harness/
+          verification:
+          - A harness fixture with a pip entry without the git registry fails, and one with the registry passes
   - name: Documentation follow-up
     epics:
       - id: CMN-LINT-003
@@ -6700,5 +6796,59 @@ milestones:
           - scripts/
         verification:
         - A test with a stub answer passes after the second look and fails after the last one
+        status: open
+      status: open
+    # Adopted 2026-12-31 from the GitHub bodies of #658 to #661, which were filed with no manifest entry (D1).
+    - id: CMN-LEAKSCOPE-001
+      title: Read only the containers of the job in the leak check
+      decision: In the context of a machine that runs several jobs, facing logs of other jobs, we decided to compare
+        with the containers that existed before the start command, to achieve a result that depends only on the job,
+        accepting one more step.
+      overview:
+        problem: '`common-secret-leak.yml` reads the logs of every container that `docker ps -a` lists. With
+          `run-ops-local` or on a self-hosted runner it also reads containers of other jobs. A container that another
+          job removes between the list and the read fails the check without a leak.'
+        goal: The check reads the logs of the stack that the job started, and nothing else.
+      acceptance_criteria:
+      - Containers that existed before the start command are not read
+      - A container that is gone by the time of the read does not fail the check, unless the job started it
+      - A hosted runner gives the same result as before
+      guardrail_refs:
+      - CI-034
+      tasks:
+      - id: CMN-LEAKSCOPE-001-T1
+        title: List the containers before the start command and read only the new ones
+        instructions:
+          files:
+          - .github/workflows/common-secret-leak.yml
+        verification:
+        - A run with a foreign container whose log has a marked value passes
+        - A run with a marked value in a container of the job fails
+        status: open
+      status: open
+    - id: CMN-PKGTOKEN-001
+      title: Audit the token that reads packages
+      decision: In the context of callers with private packages, facing a token without an input, we decided to add
+        an optional secret for it, to achieve a report that names the token to renew, accepting one more input.
+      overview:
+        problem: '`common-token-audit.yml` knows the Scorecard, guardrails, containerdevops, and checkout tokens. A
+          caller with private images also has a token that only reads packages. It fits no input, so a caller passes
+          it as another one, and the report shows the wrong name.'
+        goal: Each token of a caller has an input and its own name in the report.
+      acceptance_criteria:
+      - The workflow takes an optional secret for a token that reads packages
+      - The report names it and its end date
+      - A caller that does not pass it sees no change
+      guardrail_refs:
+      - CI-038
+      tasks:
+      - id: CMN-PKGTOKEN-001-T1
+        title: Add the optional secret and its line in the report
+        instructions:
+          files:
+          - .github/workflows/common-token-audit.yml
+        verification:
+        - The test of the audit script covers the new token
+        - A call without the secret passes
         status: open
       status: open
