@@ -7085,3 +7085,54 @@ milestones:
         - A call without the secret passes
         status: open
       status: open
+    - id: CMN-SCANUPLOAD-002
+      title: Send the zizmor, pip-audit and bandit reports to the findings server
+      decision: In the context of repositories whose findings server receives only gitleaks and semgrep, facing
+        zizmor, pip-audit and bandit reports that stay in the job log, we decided that `common-infra-lint` saves
+        the zizmor SARIF as a `common-*-results` artifact and `upload_scans.py` knows the zizmor, pip-audit and
+        bandit file names, to achieve one history per tool in DefectDojo, accepting one more artifact per run and
+        callers that name the new files themselves.
+      overview:
+        problem: 'guardrails, github-scaffold and methodologies upload only `gitleaks.json` and `semgrep.json` on a
+          `main` push. `common-infra-lint` runs zizmor and saves no report, and `upload_scans.py` sends only grype,
+          Trivy SARIF, CycloneDX, gitleaks, semgrep and KICS files, so a caller with pip-audit or bandit JSON has no
+          way to send it.'
+        goal: 'zizmor, pip-audit and bandit reports of a default-branch push reach DefectDojo as "SARIF",
+          "pip-audit Scan" and "Bandit Scan", the way gitleaks and semgrep do.'
+      acceptance_criteria:
+      - '`common-infra-lint` uploads `zizmor.sarif` in a `common-infra-lint-results` artifact, also when zizmor
+        finds something'
+      - '`upload_scans.py` maps `zizmor.sarif`, `pip-audit.json` and `bandit.json` to their DefectDojo scan types'
+      - A caller that saves none of the new files sees no change
+      guardrail_refs:
+      - CI-088
+      - CI-071
+      - PY-SEC-002
+      - PY-SEC-004
+      tasks:
+      - id: CMN-SCANUPLOAD-002-T1
+        title: Save the zizmor SARIF in common-infra-lint
+        instructions:
+          files:
+          - .github/workflows/common-infra-lint.yml
+        verification:
+        - A caller harness run of infra-lint has a `common-infra-lint-results` artifact with `zizmor.sarif`
+        - The zizmor step still fails the job on a finding
+        guardrail_refs:
+        - CI-088
+        status: open
+      - id: CMN-SCANUPLOAD-002-T2
+        title: Map the zizmor, pip-audit and bandit files in upload_scans.py
+        instructions:
+          files:
+          - scripts/upload_scans.py
+          - scripts/test_upload_scans.py
+        verification:
+        - scripts/test_upload_scans.py covers each new file name and its scan type
+        - A file of another name is still not sent
+        guardrail_refs:
+        - CI-088
+        - PY-SEC-002
+        - PY-SEC-004
+        status: open
+      status: open
