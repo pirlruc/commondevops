@@ -23,7 +23,7 @@
 # service (DOCKER-RUN-002 / DOCKER-RUN-006).
 
 # grant v0.8.0 (4ee1dddc). The replace is the GHSA-8r27 fix.
-FROM dhi.io/golang:1.27-debian13-dev@sha256:96d806c2db501bfef331362e2e63e046978fe86702beae0024cf0b243eb03bbd AS grant-build
+FROM dhi.io/golang:1.27-debian13-dev@sha256:0086fc9b82bbd5bc909684fbda23dbdbd7240afbd31ad81a64f6ed8d325968ed AS grant-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/anchore/grant.git \
@@ -38,7 +38,7 @@ RUN git init \
  && test -z "$(git status --porcelain)"
 
 # syft v1.57.2 (1a72047f). The replace is the GHSA-8r27 fix.
-FROM dhi.io/golang:1.27-debian13-dev@sha256:96d806c2db501bfef331362e2e63e046978fe86702beae0024cf0b243eb03bbd AS syft-build
+FROM dhi.io/golang:1.27-debian13-dev@sha256:0086fc9b82bbd5bc909684fbda23dbdbd7240afbd31ad81a64f6ed8d325968ed AS syft-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/anchore/syft.git \
@@ -53,7 +53,7 @@ RUN git init \
  && test -z "$(git status --porcelain)"
 
 # grype v0.122.1 (8f3ddedd). The replace is the GHSA-8r27 fix.
-FROM dhi.io/golang:1.27-debian13-dev@sha256:96d806c2db501bfef331362e2e63e046978fe86702beae0024cf0b243eb03bbd AS grype-build
+FROM dhi.io/golang:1.27-debian13-dev@sha256:0086fc9b82bbd5bc909684fbda23dbdbd7240afbd31ad81a64f6ed8d325968ed AS grype-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/anchore/grype.git \
@@ -68,7 +68,7 @@ RUN git init \
  && test -z "$(git status --porcelain)"
 
 # trivy v0.77.0 (4443afac). -modfile keeps the tag stamp.
-FROM dhi.io/golang:1.27-debian13-dev@sha256:96d806c2db501bfef331362e2e63e046978fe86702beae0024cf0b243eb03bbd AS trivy-build
+FROM dhi.io/golang:1.27-debian13-dev@sha256:0086fc9b82bbd5bc909684fbda23dbdbd7240afbd31ad81a64f6ed8d325968ed AS trivy-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/aquasecurity/trivy.git \
@@ -81,7 +81,7 @@ RUN git init \
  && test -z "$(git status --porcelain)"
 
 # dhi.io/python:3.13-debian13-dev — digest pinned (DOCKER-BUILD-003 / CI-026)
-FROM dhi.io/python:3.13-debian13-dev@sha256:18f6171c15cd8c20ee977114a210b65d699485d62f5b63961a96b8f8f44bd647
+FROM dhi.io/python:3.13-debian13-dev@sha256:136f82cafe8f7a3897bde8d4bafe661d53d5d959582f6c4185d9867974c27e93
 
 LABEL org.opencontainers.image.title="ci-supply-chain" \
       org.opencontainers.image.description="Short-lived CI toolchain image for SBOM generation and vulnerability/license gates: syft, grype, trivy, grant. Non-root 1000:1000, linux/amd64." \

@@ -16,7 +16,7 @@
 # service (DOCKER-RUN-002 / DOCKER-RUN-006).
 
 # actionlint v1.7.12 rebuilt with Go 1.27.5. Stdlib fixes only (CMN-CVE-001).
-FROM dhi.io/golang:1.27-alpine3.24-dev@sha256:c3c20eb8f70bc906394deb642b3295566cd842be0808485f2a800c70dafce129 AS actionlint-build
+FROM dhi.io/golang:1.27-alpine3.24-dev@sha256:741100674f5a06bb0fc7fa71e67d5b39e88862b41649ecd23140a50f3258f32b AS actionlint-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/rhysd/actionlint.git \
@@ -27,7 +27,7 @@ RUN git init \
 
 # gitleaks v8.30.1 rebuilt with Go 1.27.5 and brotli 1.2.8
 # (GO-2026-6888). Static binary, so it runs on musl.
-FROM dhi.io/golang:1.27-alpine3.24-dev@sha256:c3c20eb8f70bc906394deb642b3295566cd842be0808485f2a800c70dafce129 AS gitleaks-build
+FROM dhi.io/golang:1.27-alpine3.24-dev@sha256:741100674f5a06bb0fc7fa71e67d5b39e88862b41649ecd23140a50f3258f32b AS gitleaks-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/gitleaks/gitleaks.git \
@@ -42,7 +42,7 @@ RUN git init \
 # ---------------------------------------------------------------------------
 # pybuild — install Python CLIs; uv stays out of the final image (~53 MB).
 # ---------------------------------------------------------------------------
-FROM dhi.io/python:3.13-alpine3.24-dev@sha256:b590f6bc243f3b839d0856a68d4c21496f0661010e1bc9108605a98380058816 AS pybuild
+FROM dhi.io/python:3.13-alpine3.24-dev@sha256:5dff98941ff369fa7f1be594f3a2f3fbfe6a3799c5bd3f305f32f4a8e71c83d7 AS pybuild
 COPY --from=ghcr.io/astral-sh/uv:0.12.0@sha256:606e70c71c852d03f611b1e56a195d08648507018a7057fab82c4974c4eae105 \
   /uv /usr/local/bin/uv
 ENV UV_SYSTEM_PYTHON=1 \
@@ -57,7 +57,7 @@ RUN uv pip install --system --no-cache --require-hashes -r /tmp/requirements.txt
 # ---------------------------------------------------------------------------
 # Final image
 # ---------------------------------------------------------------------------
-FROM dhi.io/python:3.13-alpine3.24-dev@sha256:b590f6bc243f3b839d0856a68d4c21496f0661010e1bc9108605a98380058816
+FROM dhi.io/python:3.13-alpine3.24-dev@sha256:5dff98941ff369fa7f1be594f3a2f3fbfe6a3799c5bd3f305f32f4a8e71c83d7
 
 LABEL org.opencontainers.image.title="ci-lint" \
       org.opencontainers.image.description="Short-lived CI toolchain image for lint and secrets/SAST: actionlint, hadolint, shellcheck, zizmor, yamllint, gitleaks. Alpine 3.24 variant. semgrep is Debian-only. Non-root 1000:1000, linux/amd64." \

@@ -13,7 +13,7 @@
 # service (DOCKER-RUN-002 / DOCKER-RUN-006).
 
 # grant v0.8.0 (4ee1dddc). The replace is the GHSA-8r27 fix.
-FROM dhi.io/golang:1.27-alpine3.24-dev@sha256:c3c20eb8f70bc906394deb642b3295566cd842be0808485f2a800c70dafce129 AS grant-build
+FROM dhi.io/golang:1.27-alpine3.24-dev@sha256:741100674f5a06bb0fc7fa71e67d5b39e88862b41649ecd23140a50f3258f32b AS grant-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/anchore/grant.git \
@@ -27,7 +27,7 @@ RUN git init \
  && GONOSUMDB=github.com/blakesmith/ar CGO_ENABLED=0 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/grant ./cmd/grant \
  && test -z "$(git status --porcelain)"
 
-FROM dhi.io/golang:1.27-alpine3.24-dev@sha256:c3c20eb8f70bc906394deb642b3295566cd842be0808485f2a800c70dafce129 AS syft-build
+FROM dhi.io/golang:1.27-alpine3.24-dev@sha256:741100674f5a06bb0fc7fa71e67d5b39e88862b41649ecd23140a50f3258f32b AS syft-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/anchore/syft.git \
@@ -41,7 +41,7 @@ RUN git init \
  && GONOSUMDB=github.com/blakesmith/ar CGO_ENABLED=0 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/syft ./cmd/syft \
  && test -z "$(git status --porcelain)"
 
-FROM dhi.io/golang:1.27-alpine3.24-dev@sha256:c3c20eb8f70bc906394deb642b3295566cd842be0808485f2a800c70dafce129 AS grype-build
+FROM dhi.io/golang:1.27-alpine3.24-dev@sha256:741100674f5a06bb0fc7fa71e67d5b39e88862b41649ecd23140a50f3258f32b AS grype-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/anchore/grype.git \
@@ -55,7 +55,7 @@ RUN git init \
  && GONOSUMDB=github.com/blakesmith/ar CGO_ENABLED=0 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/grype ./cmd/grype \
  && test -z "$(git status --porcelain)"
 
-FROM dhi.io/golang:1.27-alpine3.24-dev@sha256:c3c20eb8f70bc906394deb642b3295566cd842be0808485f2a800c70dafce129 AS trivy-build
+FROM dhi.io/golang:1.27-alpine3.24-dev@sha256:741100674f5a06bb0fc7fa71e67d5b39e88862b41649ecd23140a50f3258f32b AS trivy-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/aquasecurity/trivy.git \
@@ -68,7 +68,7 @@ RUN git init \
  && test -z "$(git status --porcelain)"
 
 # dhi.io/python:3.13-alpine3.24-dev — digest pinned (DOCKER-BUILD-003 / CI-026)
-FROM dhi.io/python:3.13-alpine3.24-dev@sha256:b590f6bc243f3b839d0856a68d4c21496f0661010e1bc9108605a98380058816
+FROM dhi.io/python:3.13-alpine3.24-dev@sha256:5dff98941ff369fa7f1be594f3a2f3fbfe6a3799c5bd3f305f32f4a8e71c83d7
 
 LABEL org.opencontainers.image.title="ci-supply-chain" \
       org.opencontainers.image.description="Short-lived CI toolchain image for SBOM generation and vulnerability/license gates: syft, grype, trivy, grant. Alpine 3.24 variant. Non-root 1000:1000, linux/amd64." \
