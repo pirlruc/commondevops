@@ -3380,7 +3380,8 @@ milestones:
         acceptance_criteria:
         - 'The workflow takes `forseti_url`, `runs_on` and the Cloudflare Access secrets, and requests only
           `contents: read` and `id-token: write`'
-        - It runs for a semver tag only, so a branch or a `v*` tag sends nothing
+        - The tag glob of the report workflow equals the release tag glob of the caller, so every release tag is
+          reported and a branch sends nothing
         - An address that does not answer warns, and a refused report fails the job
         - The caller harness has a pass and a fail case
         guardrail_refs:
@@ -3396,7 +3397,7 @@ milestones:
             - fixtures/harness/cases.yml
             - docs/workflows.md
           verification:
-          - A semver tag in a test repository is reported, and the run of a branch push sends nothing
+          - A release tag in a test repository is reported, and the run of a branch push sends nothing
       - id: CMN-LINKCONV-001
         status: open
         title: Resolve relative links like the canonical link linter
@@ -3441,6 +3442,10 @@ milestones:
         - An input `orphans` takes `fail` or `warn`. The default is `warn` in 6.x and `fail` in the next major
           release
         - A scaffold without the flag gives a notice and the old warning
+        - 'An issue of a scheduled job is not an orphan: `scripts/deviation_reminder.py` ("Review the deviation
+          <id> (<key>) by <date>") and `scripts/check_eol.py` open them. They carry no label, so the check
+          knows them by the first body line (`<!-- deviation-review:` or `<!-- eol-watch:`) and the author
+          `github-actions[bot]`'
         - The caller harness has a case for each value
         tasks:
         - id: CMN-ORPHAN-001-T1
@@ -3453,6 +3458,7 @@ milestones:
             - docs/workflows.md
           verification:
           - 'A caller with one orphan fails with `orphans: fail` and passes with a warning with `orphans: warn`'
+          - An open reminder of each scheduled job does not fail the check, and the same text from another author does
       - id: CMN-TAGGLOB-001
         status: open
         title: Check the release tag glob in common-policy
@@ -3588,7 +3594,7 @@ milestones:
           verification:
           - A fixture manifest with a Task `description` validates, and a changed vendored module fails the check
       - id: CMN-DEPBOTSKIP-001
-        status: open
+        status: done
         title: Skip only the steps that need a secret on a Dependabot pull request
         overview:
           problem: '`common-secrets-sast` and `common-infra-lint` skip the whole job when Dependabot opens the pull
@@ -3604,23 +3610,24 @@ milestones:
           image or repository when the caller passes a secret.
         acceptance_criteria:
         - On a Dependabot pull request of a caller that passes no secret, gitleaks, semgrep and the infra lint run
-        - On a Dependabot pull request of a caller that passes a secret, only the steps that use it are skipped,
-          and the job says so in its summary
+        - On a Dependabot pull request the job token stands in for a secret of the caller, and the job says so in
+          its summary. A caller whose image needs `container_token` keeps its own `if:`
         - No workflow of this repository names a Dependabot secret
         guardrail_refs:
         - CI-024
         - CI-044
         tasks:
         - id: CMN-DEPBOTSKIP-001-T1
-          status: open
+          status: done
           title: Move the Dependabot condition to the steps that need a secret
           instructions:
             files:
             - .github/workflows/common-secrets-sast.yml
             - .github/workflows/common-infra-lint.yml
-            - fixtures/harness/
+            - scripts/test_dependabot_scans.py
           verification:
-          - A harness case with the Dependabot actor runs the scans without a secret and skips only the login with one
+          - With a Dependabot author the job keeps every scan step and says in its summary which token it uses. The
+            harness runs on a push and cannot set the author, so a test evaluates the conditions
       - id: CMN-ARGTYPES-001
         status: open
         title: Give the suppression check typed arguments
@@ -3669,6 +3676,9 @@ milestones:
         acceptance_criteria:
         - A consumer with `.github/dependabot.yml` and a `.github/scaffold` that has the checks runs both
         - A consumer without the file, or with an older scaffold that lacks the checks, passes and says why
+        - The over-grant rule of the scaffold `dependabot_policy.py` runs too. The key `insecure-external-code-execution`
+          with the value `allow` is accepted only on a pip, bundler, or mix entry whose registries are the git registry alone,
+          never `"*"`, and with a comment
         - The result is a collected gate of the scaffold job
         guardrail_refs:
         - SC-DEP-006
@@ -3683,6 +3693,121 @@ milestones:
             - fixtures/harness/
           verification:
           - A harness fixture with a pip entry without the git registry fails, and one with the registry passes
+          - A fixture with `allow` on another ecosystem, with `registries` set to `"*"`, or without a comment fails
+      # docs_repos_wave_10 findings.
+      - id: CMN-MAINHEALTH-001
+        status: open
+        title: Report a failed run of the default branch and hold a release until it is green
+        decision: >-
+          In the context of releases of the documentation repositories, facing a failed run on the default branch that
+          nobody sees, we decided on a reusable that opens or updates one issue and on a require_green_main input of
+          common-version-preflight, to achieve a failure that is reported and a release that waits for it, accepting
+          that a release waits for a fix of any workflow.
+        overview:
+          problem: A run that fails on the default branch, such as a scheduled one, opens no issue and does not stop a
+            release. The release workflow of guardrails, the tag check of methodologies, and the release workflow of
+            github-scaffold each carry their own inline step.
+          goal: Each caller uses one reusable for the issue and one input for the release check.
+        acceptance_criteria:
+        - A reusable opens one issue when a run on the default branch fails, and updates it on the next failure (CI-084)
+        - With `require_green_main`, `common-version-preflight` fails when the latest default-branch run of any
+          workflow failed, and names the run (REL-PUB-001)
+        - The input is off by default, and an answer that cannot be read fails (CI-022)
+        - The new reusable and the input have harness cases or tests, each with a pass and a fail
+        guardrail_refs:
+        - CI-084
+        - REL-PUB-001
+        - CI-022
+        tasks:
+        - id: CMN-MAINHEALTH-001-T1
+          status: open
+          title: Add the failure reporter and the require_green_main input
+          instructions:
+            files:
+            - .github/workflows/
+            - .github/workflows/common-version-preflight.yml
+            - scripts/tracking_issues.py
+            - fixtures/harness/cases.yml
+            - docs/workflows.md
+          verification:
+          - Two failed runs give one issue
+          - A failed latest run of one workflow fails the preflight, and a later green run of it passes
+          guardrail_refs:
+          - CI-084
+          - REL-PUB-001
+      - id: CMN-LOCKVERIFY-001
+        status: open
+        title: Let repositories outside ops check their hash-locked files
+        decision: >-
+          In the context of repositories that keep uv locks and take Dependabot updates, facing a regenerated lock that
+          drops a marked pin, we decided to offer the CMN-LOCKCHK-001 check as a reusable with two more rules, to
+          achieve a broken lock found on its pull request, accepting one more job in each caller.
+        overview:
+          problem: '`scripts/check_hash_locks.py` runs only inside `ops-repo-ci`. In guardrails pull request 1071 and
+            github-scaffold pull request 590, Dependabot regenerated a `uv pip compile --universal --python-version
+            3.12` lock and dropped `pyyaml-ft==8.0.0 ; python_full_version == ''3.13.*''`.'
+          goal: A repository outside ops calls one reusable, and it fails a lock that cannot install on CI.
+        acceptance_criteria:
+        - A reusable runs the lock check of CMN-LOCKCHK-001 on the files that the caller names
+        - It fails when the Python in the header of a lock is not the runtime that CI installs it on
+        - It fails when a lock that Dependabot maintains uses `-c` on another lock (guardrails GR-DEPLOCK-001,
+          guardrails 1.25.0)
+        - A lock that cannot be read fails (CI-022)
+        guardrail_refs:
+        - CI-022
+        - CI-039
+        tasks:
+        - id: CMN-LOCKVERIFY-001-T1
+          status: open
+          title: Add the reusable around check_hash_locks with the header and constraint rules
+          instructions:
+            files:
+            - .github/workflows/
+            - scripts/check_hash_locks.py
+            - fixtures/harness/cases.yml
+            - docs/workflows.md
+          verification:
+          - A lock whose header names another Python than the caller installs on fails
+          - A lock that Dependabot maintains with `-c` on another lock fails
+          - A lock without a transitive pin fails, and a full lock passes
+          guardrail_refs:
+          - CI-022
+          - CI-039
+      - id: CMN-VENDORVERIFY-001
+        status: open
+        title: Check vendored copies of repositories outside ops
+        decision: >-
+          In the context of scripts that repositories copy from another repository, facing one hand-written check per
+          repository, we decided on a reusable that reads one header format, to achieve the same CI-080 check for every
+          copy, accepting that each copy moves to that header.
+        overview:
+          problem: '`scripts/check-vendored.sh` of guardrails and of github-scaffold are two versions of one check,
+            each with its own header format and file list. `check_vendored_copies` covers the ops repositories only.'
+          goal: A repository outside ops calls one reusable, and a copy that differs from its source fails.
+        acceptance_criteria:
+        - One header format names the source repository, the path, the tag, and `Source sha256:` when the source is
+          private
+        - A copy that differs from its source at the named tag fails (CI-080)
+        - A private source that the token cannot read is compared with the recorded hash, and the log says so
+        - A run that compares no file fails (CI-035)
+        guardrail_refs:
+        - CI-080
+        - CI-035
+        tasks:
+        - id: CMN-VENDORVERIFY-001-T1
+          status: open
+          title: Add the reusable and the header format
+          instructions:
+            files:
+            - .github/workflows/
+            - scripts/check_vendored_copies.py
+            - fixtures/harness/cases.yml
+            - docs/workflows.md
+          verification:
+          - A changed copy fails and an equal one passes, for a public and a private source
+          - A repository without a header that names a source fails
+          guardrail_refs:
+          - CI-080
   - name: Documentation follow-up
     epics:
       - id: CMN-LINT-003
