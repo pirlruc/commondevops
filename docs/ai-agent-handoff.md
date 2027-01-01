@@ -71,6 +71,7 @@ public, so `checkout_token` is optional.
 | CMN-LISTALL-001, CMN-HARNESS-003, CMN-LOCKCHK-001, CMN-FLEETLIVE-001, CMN-IMGGUARD-001, CMN-VISIBILITY-001 | Done (`6.30.0`). CMN-DIGESTPOLL-001 rejected: the wait sits inside a bounded write and read-back loop |
 | CMN-RESCANPR-001, CMN-HARNESSMODE-001, CMN-SWEEP-001 | Done (`6.31.0`). The sweep lists only; a deletion needs `delete: true` and the maintainer's decision |
 | CMN-LEAKLOGIN-001, CMN-REFGUARD-001, CMN-RETAINPOL-001, CMN-VENDORPIN-001, CMN-LOCALNEEDS-001, CMN-SKIPLIST-001, CMN-SBOMIN-001, CMN-TENANTIDS-001, CMN-EOLWATCH-001, CMN-DRPARITY-001 | Done (`6.33.0`) |
+| CMN-DEPBOTSKIP-001 | Done (`6.35.0`). `common-secrets-sast` and `common-infra-lint` scan Dependabot pull requests with the job token |
 | CMN-DEPACTIONS-001 | Open. T1 (Dependabot reads the composite actions) is done. T2 moves the ci-lint and ci-iac pip locks to uv projects with the next image release |
 | CMN-JOBSHA-001 | Open. CI-034 deviation until 2027-03-31, waits for guardrails GR-JOBSHA-001 |
 | CMN-IMGVERIFY-001 | Done in containerdevops 6.22.0 as `verify_prefixes` of `container-compose-rescan.yml` |
@@ -124,6 +125,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Known pitfalls
 
+- **Dependabot and a job image:** `secrets-sast` and infra lint log in with the job token on a Dependabot run. An image that only `container_token` can pull would fail there, so the job's own `if:` still skips a Dependabot run whose `container_image` starts with `ghcr.io/pirlruc/` (the default included); a public image gets the scans. A fallback to the runner (`image: ''`) was not taken: it edits the `image:` line, and the suppression check then asks for a cited deviation for its `zizmor` comment. The harness runs on a push, so `scripts/test_dependabot_scans.py` covers the author. No real Dependabot run of 6.35.0 is observed yet.
 - **Missing event field:** a GitHub expression turns null and false into 0, so `github.event.repository.private == false` is true when the field is missing. Read the visibility from the API (`gh api repos/<repo> --jq .visibility`) and treat an error as not public.
 - **Hash-lock resolution:** pip ignores `--python-version` for environment markers. `check_hash_locks.py` makes an empty uv venv of the target Python and runs `uv pip install --dry-run --require-hashes` against it. A lock compiled with `--override` and installed with `--no-deps` does not resolve this way, so `scripts/requirements.txt` is not listed.
 - **Commit of a called workflow:** `github.workflow_sha` is the caller. `job.workflow_sha` is the called file. actionlint 1.7.12 does not know that key, so the workflows read it from `toJSON(job)` into the step output `pin`. With `sha`, `head`, `commit`, or `ref` in the name, also in a `fromJSON` path, CodeQL reports an untrusted checkout. To see its findings before a push, unpack the `codeql-bundle-linux64` release of github/codeql-action into a cache folder, then run `codeql database create` with `--language=actions` and analyze with `actions-security-extended.qls` (about 15 seconds).
@@ -247,6 +249,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Recent history
 
+- 2027-01-01: **6.35.0** prepared on `feature-depbotskip` (docs_repos_wave_10): Dependabot pull requests run `secrets-sast` and infra lint (CMN-DEPBOTSKIP-001), and three new Epics and three amendments are in `docs/issues.yml`. Not tagged yet, and the issues are not synced.
 - 2026-12-30: **v6.34.0** (docs_repos_wave_8) adds `common-scan-upload`, which sends the report artifacts of a default-branch run to DefectDojo with the job's identity token (CMN-SCANUPLOAD-001). It adopts 19 orphan Epics that other waves had filed into this repository without the manifest. No image was republished.
 - 2026-12-23: **v6.33.0** (ops wave 21) refuses a branch name as `scripts_ref` in every reusable, adds `common-eol-watch` and `common-restore-check`, an SBOM input, tenant identities, `check_vendored_copies`, an artifact retention rule, and local runs of calls with `needs`. Pins containerdevops 6.27.0. No image was republished.
 - 2026-12-23: **v6.32.0** gives `common-secret-leak` an optional registry login (`container_login` with the job token, or `container_token`), and the job requests `packages: read` (CMN-LEAKLOGIN-001-T1). A token passed from a caller keeps only the reusable job's permissions.
@@ -374,4 +377,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2026-12-30 — v6.34.0 (`common-scan-upload`; the manifest owns every open issue). One deviation is open (CI-034, review 2027-03-31). Next: the image refresh of ops wave 21 (the next free tag, v6.35.0 or later), with CMN-DEPACTIONS-001-T2.*
+*Last updated: 2027-01-01 — 6.35.0 prepared (Dependabot runs are scanned); after the merge, sync the issues and tag. One deviation is open (CI-034, review 2027-03-31).*

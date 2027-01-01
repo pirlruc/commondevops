@@ -5,9 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-### Fixed
+## [6.35.0] - 2027-01-01
 
-- The `common-scan-upload` caller example in `docs/workflows.md` names the result of each job it needs, so `common-policy` accepts it (CI-071).
+Workflow release: no image is republished.
+
+### Changed
+
+- `common-secrets-sast` and `common-infra-lint` run on a Dependabot pull request (CI-024, CMN-DEPBOTSKIP-001). The registry login and the scripts checkout use the job token, and the job summary says so. `ops-repo-ci` and `devops-security-orchestrator` no longer skip `secrets-sast` for Dependabot.
+- The job still skips a Dependabot run when its `container_image` is a private `ghcr.io/pirlruc/` package, the default included, because only `container_token` can pull it; a caller that passes a public image gets the scans and needs no `if:` of its own. `actions_expr` evaluates `startsWith` for the tests.
 
 ## [6.34.0] - 2026-12-30
 

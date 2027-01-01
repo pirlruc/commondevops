@@ -1,8 +1,9 @@
 # Reusable workflows
 
 All workflows support `workflow_call` and `workflow_dispatch`. Top-level
-`permissions: {}` (CI-025); jobs grant least privilege. Secret-using jobs skip
-when `github.event.pull_request.user.login == 'dependabot[bot]'` (CI-024). Do not
+`permissions: {}` (CI-025); jobs grant least privilege. A job that needs an
+Actions secret skips or degrades when
+`github.event.pull_request.user.login == 'dependabot[bot]'` (CI-024). Do not
 use `github.actor`. `push` workflows stay on `main`, not `dependabot/**`.
 Nested script checkout uses
 `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1) with
@@ -17,6 +18,26 @@ Shared inputs:
 | `scripts_ref` | string | `""` | Must match caller `uses:` SHA; falls back to `github.sha` |
 | `runs_on` | string | `"ubuntu-24.04"` | JSON value for `runs-on`. A JSON array selects a self-hosted runner. The hosted default stays a versioned label (CI-043). |
 | `checkout_token` (secret) | string | — | PAT with `contents:read` on `pirlruc/commondevops` for private cross-repo callers |
+
+## Dependabot pull requests (secrets-sast and infra lint)
+
+`common-secrets-sast` and `common-infra-lint` also run on a Dependabot pull
+request (CMN-DEPBOTSKIP-001), so most callers need no `if:` for the author.
+Dependabot gets no Actions secrets, so on such a run:
+
+- The registry login uses the job token instead of `container_token`. That
+  pulls a public image, and a GHCR package that grants the caller repository
+  read access.
+- The scripts checkout uses the job token instead of `checkout_token`. That
+  works while this repository is public.
+- The job summary says so.
+
+The job still skips a Dependabot run when `container_image` starts with
+`ghcr.io/pirlruc/`, the default included: that private package can be pulled
+only with `container_token`, so the run would fail before its first step. A
+caller that wants its Dependabot pull requests scanned passes a public image,
+as guardrails, methodologies and github-scaffold do, and needs no `if:` of its
+own.
 
 ## Caller permission matrix
 

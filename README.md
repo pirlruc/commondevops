@@ -71,7 +71,7 @@ to print the UI steps for a package.
 ```yaml
 jobs:
   infra:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    # Runs on a Dependabot pull request too, with the job token (CI-024).
     uses: pirlruc/commondevops/.github/workflows/common-infra-lint.yml@<sha>
     with:
       blocking: true

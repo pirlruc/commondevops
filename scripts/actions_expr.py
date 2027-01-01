@@ -39,6 +39,8 @@ FUNCTIONS: dict[str, Callable[..., Any]] = {
     "format": _format,
     "toJSON": lambda value: json.dumps(value, indent=2),
     "fromJSON": json.loads,
+    # GitHub compares case-insensitively.
+    "startsWith": lambda text, prefix: text_of(text).lower().startswith(text_of(prefix).lower()),
 }
 
 
