@@ -137,8 +137,12 @@ env:
 
 jobs:
   lint:
-    # CI-024: the job also runs for Dependabot, which gets no Actions secrets. The
-    # registry login and the scripts checkout then use the job token.
+    # CI-024: a Dependabot run gets no Actions secrets. The registry login and the scripts
+    # checkout then use the job token, so the job runs, unless its image is a private
+    # package of this owner, which only container_token can pull (CMN-DEPBOTSKIP-001).
+    if: >-
+      github.event.pull_request.user.login != 'dependabot[bot]'
+      || !startsWith(inputs.container_image, 'ghcr.io/pirlruc/')
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     # Private package. Debian owns unsuffixed ci-lint 5.3.3 (semgrep has no musl wheel).
     # Callers grant packages: read (CI-028). --user root so the runner can write.

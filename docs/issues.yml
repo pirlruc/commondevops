@@ -3611,7 +3611,7 @@ milestones:
         acceptance_criteria:
         - On a Dependabot pull request of a caller that passes no secret, gitleaks, semgrep and the infra lint run
         - On a Dependabot pull request the job token stands in for a secret of the caller, and the job says so in
-          its summary. A caller whose image needs `container_token` keeps its own `if:`
+          its summary. Only a private `ghcr.io/pirlruc/` image, which needs `container_token`, still skips the job
         - No workflow of this repository names a Dependabot secret
         guardrail_refs:
         - CI-024

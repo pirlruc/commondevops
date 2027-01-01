@@ -28,9 +28,16 @@ def load(name: str) -> dict[Any, Any]:
     return dict(yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8")))
 
 
-def contexts(login: str) -> dict[str, Any]:
-    """Return the contexts of a pull request by ``login``."""
-    return {"github": {"event": {"pull_request": {"user": {"login": login}}}}}
+PRIVATE = "ghcr.io/pirlruc/ci-lint@sha256:" + "0" * 64
+PUBLIC = "ghcr.io/catthehacker/ubuntu:act-24.04@sha256:" + "0" * 64
+
+
+def contexts(login: str, image: str = PUBLIC) -> dict[str, Any]:
+    """Return the contexts of a pull request by ``login`` that passes ``image``."""
+    return {
+        "github": {"event": {"pull_request": {"user": {"login": login}}}},
+        "inputs": {"container_image": image},
+    }
 
 
 @pytest.mark.parametrize("name", SCANS)
@@ -43,11 +50,36 @@ def test_both_secrets_fall_back_to_the_job_token(name: str) -> None:
 
 
 @pytest.mark.parametrize("name", SCANS)
-def test_no_condition_drops_a_scan(name: str) -> None:
-    """The job has no condition, and no scan step looks at the author."""
+@pytest.mark.parametrize(
+    ("login", "image", "runs"),
+    [
+        ("dependabot[bot]", PUBLIC, True),
+        ("dependabot[bot]", PRIVATE, False),
+        ("dependabot[bot]", PRIVATE.upper(), False),
+        ("maintainer", PRIVATE, True),
+        ("maintainer", PUBLIC, True),
+    ],
+)
+def test_only_a_private_image_skips_dependabot(name: str, login: str, image: str, runs: bool) -> None:
+    """Only an image that needs container_token keeps a Dependabot run from starting."""
+    job = load(name)["jobs"][SCANS[name][0]]
+    assert bool(actions_expr.evaluate(job["if"], contexts(login, image))) is runs
+
+
+@pytest.mark.parametrize("name", SCANS)
+def test_the_default_image_is_the_private_one(name: str) -> None:
+    """A caller that passes no image keeps the old skip, so it cannot fail at container start."""
+    # PyYAML reads the key `on` as true.
+    default = load(name)[True]["workflow_call"]["inputs"]["container_image"]["default"]
+    job = load(name)["jobs"][SCANS[name][0]]
+    assert actions_expr.evaluate(job["if"], contexts("dependabot[bot]", default)) is False
+
+
+@pytest.mark.parametrize("name", SCANS)
+def test_no_step_condition_drops_a_scan(name: str) -> None:
+    """No scan step looks at the author."""
     job_name, scans = SCANS[name]
     job = load(name)["jobs"][job_name]
-    assert "if" not in job
     steps = {step.get("name"): step for step in job["steps"]}
     assert scans <= set(steps)
     for scan in scans:

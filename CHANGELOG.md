@@ -12,7 +12,7 @@ Workflow release: no image is republished.
 ### Changed
 
 - `common-secrets-sast` and `common-infra-lint` run on a Dependabot pull request (CI-024, CMN-DEPBOTSKIP-001). The registry login and the scripts checkout use the job token, and the job summary says so. `ops-repo-ci` and `devops-security-orchestrator` no longer skip `secrets-sast` for Dependabot.
-- A caller can remove its own `if:` on these two calls, unless its job image can be pulled only with `container_token`.
+- The job still skips a Dependabot run when its `container_image` is a private `ghcr.io/pirlruc/` package, the default included, because only `container_token` can pull it; a caller that passes a public image gets the scans and needs no `if:` of its own. `actions_expr` evaluates `startsWith` for the tests.
 
 ## [6.34.0] - 2026-12-30
 

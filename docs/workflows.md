@@ -32,9 +32,12 @@ Dependabot gets no Actions secrets, so on such a run:
   works while this repository is public.
 - The job summary says so.
 
-A caller whose `container_image` can be pulled only with `container_token`
-keeps `if: github.event.pull_request.user.login != 'dependabot[bot]'` on its
-call. Without it the run fails before the first step.
+The job still skips a Dependabot run when `container_image` starts with
+`ghcr.io/pirlruc/`, the default included: that private package can be pulled
+only with `container_token`, so the run would fail before its first step. A
+caller that wants its Dependabot pull requests scanned passes a public image,
+as guardrails, methodologies and github-scaffold do, and needs no `if:` of its
+own.
 
 ## Caller permission matrix
 
