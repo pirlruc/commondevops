@@ -3552,6 +3552,41 @@ milestones:
             - docs/workflows.md
           verification:
           - A caller test with a private submodule passes with the secret and is skipped as above without it
+      - id: CMN-ISSUESVENDOR-001
+        status: open
+        title: Re-vendor issues_sync from github-scaffold 1.24.0 so a Task description validates
+        overview:
+          problem: '`common-scaffold-verify` validates a caller manifest with the vendored `scripts/issues_sync`,
+            whose `shape.py` accepts only `files` under a Task''s `instructions`. github-scaffold 1.24.0 adds an
+            optional Task `description` (GS-TASKTEXT-001), and the scaffold''s own pull request failed here when a
+            Task used it. The scaffold''s local parity runs its own validator, not this copy, so it did not see the
+            failure before the push.'
+          goal: The vendored package equals github-scaffold 1.24.0, so every field the scaffold schema allows
+            validates in `common-scaffold-verify`, and a difference between the two copies fails a check.
+        decision: In the context of a manifest validated by two copies of issues_sync, facing a copy that refuses
+          a field the scaffold schema allows, we decided to re-vendor the package from github-scaffold 1.24.0 and
+          compare it with the pinned scaffold in CI, to achieve one schema for both copies, accepting a re-vendor
+          each time the scaffold schema changes.
+        acceptance_criteria:
+        - A manifest whose Task has `description` passes `issues-sync.py --validate-only` in
+          `common-scaffold-verify`
+        - A check fails when `scripts/issues_sync` differs from the github-scaffold release it names
+        - The scaffold parity script can run this copy, or the docs say which validator a caller's CI uses
+        guardrail_refs:
+        - CI-008
+        - CI-080
+        tasks:
+        - id: CMN-ISSUESVENDOR-001-T1
+          status: open
+          title: Re-vendor the package and add the comparison check
+          instructions:
+            files:
+            - scripts/issues_sync/
+            - scripts/issues-sync.py
+            - .github/workflows/common-scaffold-verify.yml
+            - docs/workflows.md
+          verification:
+          - A fixture manifest with a Task `description` validates, and a changed vendored module fails the check
       - id: CMN-DEPBOTSKIP-001
         status: open
         title: Skip only the steps that need a secret on a Dependabot pull request
