@@ -190,7 +190,7 @@ jobs:
       scripts_ref: ${{ inputs.scripts_ref }}
 
   secrets-sast:
-    if: inputs.run_secrets && github.event.pull_request.user.login != 'dependabot[bot]'
+    if: inputs.run_secrets
     permissions:
       contents: read
       packages: read

@@ -69,7 +69,6 @@ concurrency:
 
 jobs:
   secrets-sast:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
     permissions:
       contents: read
       packages: read

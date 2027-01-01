@@ -137,8 +137,8 @@ env:
 
 jobs:
   lint:
-    # CI-024: Dependabot PRs cannot use Actions secrets for private reusable workflows.
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    # CI-024: the job also runs for Dependabot, which gets no Actions secrets. The
+    # registry login and the scripts checkout then use the job token.
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     # Private package. Debian owns unsuffixed ci-lint 5.3.3 (semgrep has no musl wheel).
     # Callers grant packages: read (CI-028). --user root so the runner can write.
@@ -178,6 +178,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Say which token a Dependabot run uses
+        if: github.event.pull_request.user.login == 'dependabot[bot]'
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          echo "Dependabot pull request: no Actions secrets (CI-024). The job token replaced container_token and checkout_token." \
+            >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Require an immutable scripts_ref (CI-034)
         working-directory: ${{ github.workspace }}
