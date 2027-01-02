@@ -169,7 +169,7 @@ jobs:
         id: guardrails
         if: inputs.run_ignore_horizon
         continue-on-error: true
-        uses: pirlruc/commondevops/.github/actions/checkout-guardrails@bf852baecb93bb55c0f3c3dddf4125f2a8700333 # the commit that added it
+        uses: pirlruc/commondevops/.github/actions/checkout-guardrails@23a49d1abb1e097001c4b668bbe3e39a64c21e72 # v6.35.0
         with:
           token: ${{ secrets.guardrails_token }}
           sparse_checkout: docker/profile.thresholds.yml
