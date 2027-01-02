@@ -137,14 +137,20 @@ def _either(tokens: list[str], deny_l: list[str]) -> set[str]:
     return set().union(*sides) if all(sides) else set()
 
 
-def _denied(expression: str, deny_l: list[str]) -> set[str]:
-    """Return the deny entries that one license field cannot avoid."""
+def expression_hits(expression: str, deny_l: list[str]) -> set[str] | None:
+    """Return the deny entries that ``expression`` cannot avoid, or None when it is no SPDX expression."""
     tokens = _TOKEN.findall(expression)
     try:
         hits = _either(tokens, deny_l)
     except (IndexError, ValueError):
-        hits = None
-    if hits is None or tokens:
+        return None
+    return None if tokens else hits
+
+
+def denied(expression: str, deny_l: list[str]) -> set[str]:
+    """Return the lowercase deny entries that one license field cannot avoid."""
+    hits = expression_hits(expression, deny_l)
+    if hits is None:
         # No SPDX expression, so no choice can be read from it.
         return {entry for entry in deny_l if _matches(entry, expression.lower())}
     return hits
@@ -187,7 +193,7 @@ def _package_license_hit(pkg: object, deny_l: list[str]) -> str | None:
     if extracted is None:
         return None
     name, known = extracted
-    hits = set().union(*(_denied(value, deny_l) for value in known))
+    hits = set().union(*(denied(value, deny_l) for value in known))
     matched = [d for d in deny_l if d in hits]
     if not matched:
         return None

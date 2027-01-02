@@ -567,6 +567,12 @@ calls are named `<workflow>-<mode>-pass` and `<workflow>-<mode>-fail`, and a mod
 without both calls and without `why` stops the harness (CMN-HARNESSMODE-001).
 `needs` in a pair names a call that ends before its passing call starts.
 
+`actor` in a pair runs its calls as that actor, such as `dependabot[bot]`, who
+is also the author of the pull request. `open_issues` gives each call, `pass`
+and `fail`, the titles that a stand-in `gh` lists as open issues. `local` runs
+these calls in one runner per actor and list. `push` leaves them out, because
+GitHub cannot fake either.
+
 ## Local parity via `scripts_ref` (CMN-WF-004)
 
 Consumers should not copy `check-ci-docker.sh`. Pin this repo, sparse-checkout
@@ -715,7 +721,16 @@ succeeds. `concurrency_suffix` distinguishes parallel calls.
 
 Runs `actions/dependency-review-action` on a pull request. `fail_on_severity`
 defaults to `high`. `deny_licenses` and `allow_licenses` are optional SPDX
-lists. The job is skipped when the caller event is not a pull request.
+lists, and only one of them can be set. The job is skipped when the caller
+event is not a pull request.
+
+The action does not get `deny_licenses`, because it reads `X-or-later` as a
+match of a denied `X-only`. `scripts/dependency_licenses.py` reads the same
+comparison of the dependency graph and matches as `license_gate.py` does: each
+form is denied by its own name, and a bare `GPL-2.0` covers both. Of
+`A OR B` one side without a hit is enough, and `A AND B` needs both. A licence
+that is no SPDX expression fails. A package without a licence is named and
+passes. No input leaves a package out.
 
 ## `common-buf.yml`
 

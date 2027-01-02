@@ -35,11 +35,16 @@ _VERSIONS = (
 )
 
 
-def github_context(root: Path) -> dict[str, Any]:
-    """Return a pull-request event from the current branch to the default branch."""
+def github_context(root: Path, actor: str = "local") -> dict[str, Any]:
+    """Return a pull-request event from the current branch to the default branch.
+
+    Args:
+        root: Working tree of the caller.
+        actor: Who runs the workflow and opened the pull request.
+    """
     remote = git(root, "remote", "get-url", "origin").removesuffix(".git")
     token = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, check=False).stdout.strip()
-    pull_request = {"base": {"sha": git(root, "merge-base", "HEAD", "origin/main")}, "user": {"login": "local"}}
+    pull_request = {"base": {"sha": git(root, "merge-base", "HEAD", "origin/main")}, "user": {"login": actor}}
     repository = {"default_branch": "main", "private": False, "fork": False}
     return {
         "event_name": "pull_request",
@@ -48,7 +53,7 @@ def github_context(root: Path) -> dict[str, Any]:
         "ref": "refs/pull/0/merge",
         "base_ref": "main",
         "sha": git(root, "rev-parse", "HEAD"),
-        "actor": "local",
+        "actor": actor,
         "workflow": "local",
         "token": token,
     }
@@ -109,6 +114,7 @@ def _arguments(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--source", nargs=2, action="append", default=[], metavar=("NAME", "FOLDER"),
                         help="Another repository with reusable workflows, and its folder on this machine")
+    parser.add_argument("--actor", default="local", help="github.actor and author of the pull request")
     parser.add_argument("--only", nargs="*", default=[], help="Parts of job names to run")
     parser.add_argument("--skip", nargs="*", default=[], help="Parts of job names to leave out")
     parser.add_argument("--workers", type=int, default=6)
@@ -170,7 +176,7 @@ def main(argv: list[str]) -> int:
     root = options.root.resolve()
     print_versions()
     sources = {name: Path(folder).resolve() for name, folder in options.source}
-    planner = Planner(root, HERE, github_context(root), sources)
+    planner = Planner(root, HERE, github_context(root, options.actor), sources)
     jobs, left_out = select(list(planner.jobs(root / options.workflow, root, {})), options.only, options.skip)
     CACHE.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="run-", dir=CACHE))
