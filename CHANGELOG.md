@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.36.0] - 2027-01-02
+
 The licence changes from MIT to Apache-2.0, and the ci-lint, ci-iac and
 ci-supply-chain images are rebuilt.
 
