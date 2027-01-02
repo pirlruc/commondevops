@@ -122,6 +122,10 @@ commands inside `ghcr.io/pirlruc/ci-lint` for version lockstep.
 | `run_yamllint` | `false` | Run `yamllint` on `yamllint_paths` |
 | `yamllint_paths` | `"."` | Space-separated paths for `yamllint` |
 
+The zizmor report is kept for one day (CI-041) as `zizmor.sarif` in the artifact
+`common-infra-lint-results`, also when zizmor has a finding. `concurrency_suffix`
+is added to the name: pass it when one run calls this workflow twice.
+
 ---
 
 ## `common-doc-verify.yml`
