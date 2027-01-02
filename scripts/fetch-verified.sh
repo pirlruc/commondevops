@@ -19,7 +19,7 @@ verify_sha256() {
 # The CI images have Python and no curl.
 download() {
 	if command -v curl >/dev/null 2>&1; then
-		curl --retry 2 --retry-delay 2 --retry-all-errors --fail --silent --show-error --location --output "$2" "$1"
+		curl --proto '=https' --connect-timeout 15 --max-time 300 --retry 2 --retry-delay 2 --retry-all-errors --fail --silent --show-error --location --output "$2" "$1"
 	else
 		python3 -c 'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' "$1" "$2"
 	fi
