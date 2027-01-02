@@ -90,7 +90,6 @@ def test_scan_type_of_a_scanner_report(name: str, kind: str) -> None:
     [
         "x/mobsf.sarif",
         "x/osv.sarif",
-        "x/dockle.json",
         "x/pip_audit.stderr",
         "x/bandit.txt",
         "x/other.sarif",
@@ -114,3 +113,8 @@ def test_a_cyclonedx_sbom_is_sent(name: str) -> None:
 )
 def test_another_sbom_file_is_not_sent(name: str) -> None:
     assert upload_scans.scan_type(Path(name)) == ""
+
+
+def test_the_dockle_report_is_sent() -> None:
+    path = Path("published-ci-lint-alpine-dockle/dockle.json")
+    assert upload_scans.scan_type(path) == "Dockle Scan"

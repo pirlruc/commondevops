@@ -996,6 +996,7 @@ Only a file with one of these names is sent, and the name picks the parser:
 | `pip-audit.json`, `pip_audit.json` | pip-audit Scan |
 | `bandit.json` | Bandit Scan |
 | `mobsf.json` | Mobsfscan Scan |
+| `dockle.json` | Dockle Scan |
 | `results.json` in a folder with `kics` in its name | KICS Scan |
 
 The caller's `if:` names the result of each job it needs (CI-071): a scan job that
