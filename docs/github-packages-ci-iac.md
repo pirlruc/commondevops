@@ -39,3 +39,10 @@ docker run --rm -v "$PWD:/workspace" -w /workspace \
 
 Visibility is set in the GitHub UI. The steps are in
 <https://github.com/pirlruc/commondevops/blob/main/.github/workflows/ghcr-package-visibility.yml>.
+
+## License
+
+Apache License 2.0 for the files of this repository: see
+<https://github.com/pirlruc/commondevops/blob/main/LICENSE> and
+<https://github.com/pirlruc/commondevops/blob/main/NOTICE>. Each tool in the
+image keeps its own licence.

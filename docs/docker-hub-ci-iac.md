@@ -55,3 +55,10 @@ The Age private key does not belong in this image or in CI. `sops` here
 checks that a file is encrypted. It does not decrypt.
 
 Source: <https://github.com/pirlruc/commondevops>
+
+## License
+
+Apache License 2.0 for the files of this repository: see
+<https://github.com/pirlruc/commondevops/blob/main/LICENSE> and
+<https://github.com/pirlruc/commondevops/blob/main/NOTICE>. Each tool in the
+image keeps its own licence.

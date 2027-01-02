@@ -1,5 +1,7 @@
 # commondevops
 
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 Reusable GitHub Actions and CI images for lint, SAST, supply chain, and releases.
 
 The images are `ci-lint`, `ci-supply-chain`, and `ci-iac`. Workflows also cover
@@ -119,3 +121,7 @@ unsuffixed `ci-supply-chain` tags. `ci-iac` is Debian only.
 git submodule update --init --recursive
 bash .github/scaffold/scripts/sync-templates.sh
 ```
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

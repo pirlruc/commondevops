@@ -1,0 +1,16 @@
+commondevops
+Copyright 2027 Nuno Monteiro (NjordLabs)
+
+This product includes software developed at NjordLabs (https://njordlabs.dev).
+
+Some files are copies of files from pirlruc/guardrails, pirlruc/github-scaffold
+and pirlruc/methodologies: the agent rules and instructions that the scaffold
+synchronises (AGENTS.md, CLAUDE.md, SKILLS.md, .cursor/, .claude/, .agents/),
+and every file whose header says "Vendored from" or "Copied from" one of those
+repositories. Their copyright holder, Nuno Monteiro, grants these copies under
+the Apache License, Version 2.0. The source repositories themselves are not
+covered by this grant.
+
+The architect-critical role and the show-me-your-work skill adapt work by
+Lauren Tan under the MIT License. Each of those files keeps its copyright line
+and the link to the source.

@@ -87,7 +87,7 @@ LABEL org.opencontainers.image.title="ci-iac" \
       org.opencontainers.image.url="https://hub.docker.com/r/pirlruc/ci-iac" \
       org.opencontainers.image.documentation="https://hub.docker.com/r/pirlruc/ci-iac" \
       org.opencontainers.image.vendor="pirlruc" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="Apache-2.0"
 
 COPY --from=tofu-build /out/tofu /usr/local/bin/tofu
 COPY --from=tflint-build /out/tflint /usr/local/bin/tflint
