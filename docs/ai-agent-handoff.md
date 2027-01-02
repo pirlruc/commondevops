@@ -149,6 +149,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 - **A new job permission breaks callers:** GitHub checks every job at startup, also a skipped one. That is why the dismissed-alert check is in the orchestrator and not in `common-suppression-diff`.
 - **Scaffold sync** overwrites `scripts/check-submodule-pins.sh` with a version that does not check the scaffold pin. Restore this repository's version and edit the pins.
 - **Suppression checker:** callers vendor exactly seven modules. Do not add an eighth.
+- **Average maintainability index (PY-CPLX-002):** the margin over 60 is small (60.24 on wave 22). The gate measures test files with production files: tests average about 56 and the rest about 65. Radon gives much weight to the share of comment lines, so a shorter test changes its score little, and a three-line docstring changes it a lot. Share setup through `scripts/script_testing.py`.
 - **Vendored copies:** `check_vendored_copies` compares copies of repositories that the workflows pin. The scaffold is private, so CI compares its copies with the `scaffold_token` secret.
 - **`scripts_ref` guard:** the step "Require an immutable scripts_ref (CI-034)" is POSIX sh, because some job images have no bash. `scripts/test_scripts_ref_guard.py` keeps every copy equal. The caller harness sets `scripts_ref` itself, so it has no case with a branch name.
 
