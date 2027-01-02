@@ -3192,7 +3192,7 @@ milestones:
           - APP-HTTP-005
           - SC-DEP-001
       - id: CMN-OASMAJOR-001
-        status: open
+        status: done
         title: Accept a breaking OpenAPI change when the major version rises
         decision: In the context of the shared OpenAPI breaking-change check, facing an intended breaking release that
           fails a required check, we decided that the check reads info.version of both documents and reports breaking
@@ -3213,7 +3213,7 @@ milestones:
         - APP-HTTP-004
         tasks:
         - id: CMN-OASMAJOR-001-T1
-          status: open
+          status: done
           title: Compare the major versions in the OpenAPI diff script and workflow
           instructions:
             files:
@@ -3256,7 +3256,7 @@ milestones:
           verification:
           - Tests with a local server cover a pass, a missing header, a double header, and no answer
       - id: CMN-OWNPKG-001
-        status: open
+        status: done
         title: Let the license gate leave out the caller's own package by exact name
         decision: In the context of copyleft repositories that use the deny list, facing a gate that rejects the project's
           own licence, we decided to propose an input with the exact name of the own package, to achieve the full deny
@@ -3284,7 +3284,7 @@ milestones:
         - SC-LIC-005
         tasks:
         - id: CMN-OWNPKG-001-T1
-          status: open
+          status: done
           title: Add an input with the exact name of the caller's own package
           instructions:
             files:
@@ -3354,7 +3354,7 @@ milestones:
           verification:
           - The harness passes with an unreachable index
       - id: CMN-REQNAME-001
-        status: open
+        status: done
         title: Find the aggregate job by the workflow that it calls
         overview:
           problem: '`check_workflow_jobs.py` checks that the aggregate job needs all other jobs. It looks for a job with
@@ -3372,7 +3372,7 @@ milestones:
         - CI-044
         tasks:
         - id: CMN-REQNAME-001-T1
-          status: open
+          status: done
           title: Change the lookup and add the fixture
           instructions:
             files:
@@ -3444,7 +3444,7 @@ milestones:
           verification:
           - A release tag in a test repository is reported, and the run of a branch push sends nothing
       - id: CMN-LINKCONV-001
-        status: open
+        status: done
         title: Resolve relative links like the canonical link linter
         overview:
           problem: Three link linters behave differently. methodologies has the canonical copy, github-scaffold has
@@ -3458,13 +3458,13 @@ milestones:
         acceptance_criteria:
         - A relative link resolves from the folder of its file; only an `.mdc` rule falls back to the repository
           root
-        - Code fences and inline code are read as the canonical linter of the pinned github-scaffold reads them; the copy is byte for byte the same
+        - Code fences and inline code are read as the canonical linter of the pinned github-scaffold reads them; apart from its "Vendored from" line, the copy is byte for byte the same
         - The fork passes the fixture set of the canonical linter, copied with its version
         guardrail_refs:
         - DOC-LINT-001
         tasks:
         - id: CMN-LINKCONV-001-T1
-          status: open
+          status: done
           title: Run the canonical fixtures against doc_links_* and fix the differences
           instructions:
             files:
@@ -3571,7 +3571,7 @@ milestones:
           verification:
           - A caller test creates a release from a fixture changelog, and one with an empty section fails
       - id: CMN-PRIVSUB-001
-        status: open
+        status: done
         title: Let common-doc-verify read a private scaffold submodule
         overview:
           problem: '`common-doc-verify` checks out the caller with `github.token`, which cannot read a private
@@ -3595,7 +3595,7 @@ milestones:
         - SC-DEP-004
         tasks:
         - id: CMN-PRIVSUB-001-T1
-          status: open
+          status: done
           title: Add the optional secret and the scaffold checkout
           instructions:
             files:
@@ -3741,31 +3741,33 @@ milestones:
           - A fixture with `allow` on another ecosystem, with `registries` set to `"*"`, or without a comment fails
       # docs_repos_wave_10 findings.
       - id: CMN-MAINHEALTH-001
-        status: open
+        status: done
         title: Report a failed run of the default branch and hold a release until it is green
         decision: >-
           In the context of releases of the documentation repositories, facing a failed run on the default branch that
-          nobody sees, we decided on a reusable that opens or updates one issue and on a require_green_main input of
-          common-version-preflight, to achieve a failure that is reported and a release that waits for it, accepting
-          that a release waits for a fix of any workflow.
+          nobody sees, we decided on a reusable that opens or updates one issue and on a second reusable,
+          common-green-main, that a release calls before it tags, to achieve a failure that is reported and a release
+          that waits for it, accepting that a release waits for a fix of any workflow. (Changed 2027-01-02: an input of
+          common-version-preflight needs actions: read, and its callers that grant only contents: read would stop
+          starting.)
         overview:
           problem: A run that fails on the default branch, such as a scheduled one, opens no issue and does not stop a
             release. The release workflow of guardrails, the tag check of methodologies, and the release workflow of
             github-scaffold each carry their own inline step.
-          goal: Each caller uses one reusable for the issue and one input for the release check.
+          goal: Each caller uses one reusable for the issue and one for the release check.
         acceptance_criteria:
         - A reusable opens one issue when a run on the default branch fails, and updates it on the next failure (CI-084)
-        - With `require_green_main`, `common-version-preflight` fails when the latest default-branch run of any
-          workflow failed, and names the run (REL-PUB-001)
-        - The input is off by default, and an answer that cannot be read fails (CI-022)
-        - The new reusable and the input have harness cases or tests, each with a pass and a fail
+        - '`common-green-main` fails when the latest default-branch run of any workflow failed, and names the run
+          (REL-PUB-001)'
+        - '`common-version-preflight` is unchanged for its callers, and an answer that cannot be read fails (CI-022)'
+        - The two new reusables have harness cases or tests, each with a pass and a fail
         guardrail_refs:
         - CI-084
         - REL-PUB-001
         - CI-022
         tasks:
         - id: CMN-MAINHEALTH-001-T1
-          status: open
+          status: done
           title: Add the failure reporter and the green-main check
           description: >-
             The green-main check is its own reusable, common-green-main.yml, not an
@@ -7250,7 +7252,7 @@ milestones:
       - CI-073
       tasks:
       - id: CMN-AUDIT22-001-T1
-        status: open
+        status: done
         title: Read diff hunks and inline comments correctly in the suppression checker
         instructions:
           files:
@@ -7262,7 +7264,7 @@ milestones:
         guardrail_refs:
         - CI-067
       - id: CMN-AUDIT22-001-T2
-        status: open
+        status: done
         title: Fix the dates, the creator and the excluded folders of the reminders
         instructions:
           files:
@@ -7277,7 +7279,7 @@ milestones:
         - CI-067
         - CI-035
       - id: CMN-AUDIT22-001-T3
-        status: open
+        status: done
         title: Fail closed in the threshold readers
         instructions:
           files:
@@ -7290,7 +7292,7 @@ milestones:
         - CI-022
         - CI-035
       - id: CMN-AUDIT22-001-T4
-        status: open
+        status: done
         title: Page the release list and read each job of a nested pin
         instructions:
           files:
@@ -7303,7 +7305,7 @@ milestones:
         - CI-018
         - CI-029
       - id: CMN-AUDIT22-001-T5
-        status: open
+        status: done
         title: Match licence identifiers whole and evaluate OR
         instructions:
           files:
@@ -7313,7 +7315,7 @@ milestones:
         guardrail_refs:
         - SC-LIC-001
       - id: CMN-AUDIT22-001-T6
-        status: open
+        status: done
         title: Keep the base commit of the caller harness
         instructions:
           files:
@@ -7323,7 +7325,7 @@ milestones:
         guardrail_refs:
         - CI-063
       - id: CMN-AUDIT22-001-T7
-        status: open
+        status: done
         title: Refuse a SOPS file with a plaintext value and an aggregate with no job run
         instructions:
           files:
@@ -7337,7 +7339,7 @@ milestones:
         - CI-032
         - CI-073
       - id: CMN-AUDIT22-001-T8
-        status: open
+        status: done
         title: Give the scripts checkout a token and use or drop the unused ref
         instructions:
           files:
@@ -7345,11 +7347,11 @@ milestones:
           - .github/workflows/common-ansible-verify.yml
         verification:
         - The commondevops checkout of common-python-scripts-test takes checkout_token (CMN-BUG-12)
-        - common-ansible-verify checks out scripts_ref or has no such input (CMN-BUG-12)
+        - common-ansible-verify checks out scripts_ref, or ignores it with a warning until the next major removes it, because a caller that passes an input the workflow no longer declares fails (CMN-BUG-12)
         guardrail_refs:
         - CI-034
       - id: CMN-AUDIT22-001-T9
-        status: open
+        status: done
         title: Check the concurrency of caller workflows
         instructions:
           files:
@@ -7359,7 +7361,7 @@ milestones:
         guardrail_refs:
         - CI-002
       - id: CMN-AUDIT22-001-T10
-        status: open
+        status: done
         title: Bind the image signature check to the signing repository
         instructions:
           files:
@@ -7369,12 +7371,12 @@ milestones:
         guardrail_refs:
         - SC-SIGN-004
       - id: CMN-AUDIT22-001-T11
-        status: open
+        status: done
         title: Bound every download in time and read encoded secrets
         instructions:
           files:
           - scripts/fetch-verified.sh
-          - scripts/secret_leak.py
+          - scripts/check_secret_leak.py
         verification:
         - curl has --connect-timeout and --max-time, and the Python fallback a timeout and https only (CMN-SEC-01)
         - A percent-encoded secret in a log is found (CMN-SEC-01)
@@ -7382,12 +7384,12 @@ milestones:
         - CI-003
         - SC-DEP-008
       - id: CMN-AUDIT22-001-T12
-        status: open
+        status: done
         title: Compare vendored copies in sub-folders and stop the mock server cleanly
         instructions:
           files:
           - scripts/check_vendored_copies.py
-          - scripts/mock-api.sh
+          - .github/actions/mock-api/action.yml
         verification:
         - A changed copy in scripts/issues_sync/ fails (CMN-BUG-10)
         guardrail_refs:
@@ -7440,21 +7442,24 @@ milestones:
       tasks:
       - id: CMN-SCHEDLIVE-001-T1
         status: open
-        title: Check the schedules from the daily sweep, with fixtures
+        title: Check the schedules every day from their own workflow, with fixtures
         description: >-
           scripts/check_schedule_liveness.py already found every silent schedule,
           but the ops-repo-ci job runs it without --strict, so it only wrote
-          warnings and passed. The daily sweep still runs. It calls the check
-          with --strict and opens or updates one tracking issue, and closes it
-          when the schedules run again.
+          warnings and passed. A new daily workflow, schedule-liveness.yml, calls
+          the check with --strict and opens or updates one tracking issue, and
+          closes it when the schedules run again. It is not a job of the daily
+          sweep, because artifact-sweep.yml is also called from other
+          repositories, and an issues: write job would stop those callers from
+          starting.
         instructions:
           files:
-          - .github/workflows/artifact-sweep.yml
+          - .github/workflows/schedule-liveness.yml
           - scripts/check_schedule_liveness.py
           - scripts/tracking_issues.py
         verification:
         - A fixture with a weekly cron and a last run 9 days ago gives exit 1 with --strict
-        - The sweep opens one tracking issue for a silent schedule and does not open a second one
+        - The daily run opens one tracking issue for a silent schedule and does not open a second one
         - The daily run of this repository passes once the schedules start again
         guardrail_refs:
         - CI-072
