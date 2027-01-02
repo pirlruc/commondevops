@@ -7392,6 +7392,27 @@ milestones:
         - A changed copy in scripts/issues_sync/ fails (CMN-BUG-10)
         guardrail_refs:
         - CI-080
+      - id: CMN-AUDIT22-001-T13
+        status: open
+        title: Check the Dependabot policy of the caller in the doc lint
+        description: >-
+          github-scaffold 1.25.4 ships check-dependabot-from.py, and no
+          reusable workflow runs it, so ignores without a review date and
+          entries without their own cooldown went unseen in four ops
+          repositories. The new input is off by default in this minor
+          release, because a caller that fails the policy would turn red.
+        instructions:
+          files:
+          - .github/workflows/common-doc-verify.yml
+          - .github/workflows/devops-ci.yml
+        verification:
+        - With run_dependabot_policy true, an ignore without a Guardrail ID and a review date fails the job (SC-DEP-003)
+        - Without the script in scripts/ or .github/scaffold/scripts/, the step fails, or is left out when the scaffold was left out (CI-035, CI-024)
+        - commondevops's own caller turns it on and passes
+        guardrail_refs:
+        - SC-DEP-001
+        - SC-DEP-003
+        - SC-DEP-006
     - id: CMN-SCHEDLIVE-001
       status: open
       title: Notice a scheduled workflow that stops starting
