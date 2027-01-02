@@ -30,6 +30,7 @@ class Gh:
 
     def __call__(self, command: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
         self.calls.append(command)
+        # The license lookup asks for one field. Every other call is the comparison.
         if command[-1] == ".license.spdx_id":
             out = self.repository_license
             return subprocess.CompletedProcess(command, 0 if out else 1, stdout=out + "\n", stderr="")

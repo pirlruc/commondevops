@@ -137,6 +137,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 - **Local jobs and a private image:** each local job has its own home, and the credential helper of Docker Desktop does not work there. Mark such a harness call `github_only`.
 - **Harness actor and issues:** `actor` and `open_issues` in a case run only in `caller_harness.py local`. The harness caller has its own `docs/issues.yml` and a small `docs/guardrails` pack, and its deviation has a far review date, because validating the manifest fails on a past one.
 - **Dependabot and scaffold verify:** a Dependabot run of `common-scaffold-verify` does not check `docs/guardrails` out, and `issues-sync.py` then fails with "no guardrails.md" in a caller that has `docs/guardrail-deviations.yml` (seen in the code, not in a real run). It belongs to CMN-BOTCHECKS-001.
+- **Maintainability average:** `check-python-profile.sh` is at 60.03 against the floor 60 (2027-01-02). A new script or test module that scores low turns the gate red, also through a merge of two branches that each pass.
 - **Harness inputs:** give one call of each reusable a value with a slash. The 6.24.0 harness used plain words only and missed a wrong artifact name.
 - **New job in `devops-ci.yml`:** add it to `needs` of `required`, or `check_workflow_jobs` fails.
 - **Shared issue code:** `scripts/tracking_issues.py` opens, updates, and closes the issues of a scheduled job by a marker in the first line. `deviation_reminder.py` and `check_eol.py` use it.

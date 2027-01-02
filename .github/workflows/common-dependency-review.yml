@@ -17,7 +17,8 @@ on:
       deny_licenses:
         description: >-
           Comma-separated SPDX ids that fail the review. Each form of a license
-          is denied by its own name. Empty skips the license deny list.
+          is denied by its own name. An unknown id fails the step. Empty skips
+          the license deny list.
         required: false
         type: string
         default: ""
@@ -78,6 +79,7 @@ jobs:
           sparse-checkout: |
             scripts/dependency_licenses.py
             scripts/license_gate.py
+            scripts/spdx-license-ids.txt
           sparse-checkout-cone-mode: false
 
       - name: Dependency review

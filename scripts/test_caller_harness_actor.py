@@ -31,6 +31,7 @@ def jobs(group: ch.Group) -> dict[str, Any]:
     return {name: job for name, job in found.items() if name != "verdict"}
 
 
+# Every call of every group by job name, so a test can ask which runner a call gets.
 ALL = {name: (group, job) for group in ch.groups(SOURCE) for name, job in jobs(group).items()}
 
 

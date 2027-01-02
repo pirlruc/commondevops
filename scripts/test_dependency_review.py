@@ -32,6 +32,7 @@ def test_no_input_exempts_a_package() -> None:
         "fail_on_severity", "deny_licenses", "allow_licenses", "runs_on",
     }
     text = (WORKFLOWS / "common-dependency-review.yml").read_text(encoding="utf-8")
+    # The two ways the action itself can leave a package out of the license check.
     assert "allow-dependencies-licenses" not in text
     assert "config-file" not in text
 
@@ -41,6 +42,6 @@ def test_the_script_runs_as_it_is_checked_out() -> None:
     steps = review()["jobs"]["review"]["steps"]
     checkout = next(step for step in steps if step.get("with", {}).get("path") == "_commondevops")
     assert checkout["with"]["sparse-checkout"].split() == [
-        "scripts/dependency_licenses.py", "scripts/license_gate.py",
+        "scripts/dependency_licenses.py", "scripts/license_gate.py", "scripts/spdx-license-ids.txt",
     ]
     assert Path(dl.__file__).name == "dependency_licenses.py"
