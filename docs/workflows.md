@@ -488,8 +488,8 @@ reusables against this repository (`scripts_ref: ${{ github.sha }}`).
 Weekly secrets/SAST, supply-chain, Scorecard, token audit, and registry rescans
 of the published linux/amd64 images through
 [`devops-security-orchestrator.yml`](#devops-security-orchestratoryml) and
-containerdevops `container-published-rescan.yml` at 6.27.0
-(`ddad4e921bbc52089d9b18ca6f1886cf6a3065ef`). The rescan reads the
+containerdevops `container-published-rescan.yml` at 6.28.0
+(`46242787982d0d0ada255945672c7884c1480dfc`). The rescan reads the
 digests of the newest release that published each image (CI-029). The SARIF categories match the `image_name`-derived
 categories uploaded by `container-image-pipeline.yml` at that same commit.
 
@@ -598,8 +598,8 @@ The same SHA is the sparse-checkout ref for this runner.
 
 ## Published-image rescan caller (CMN-RESCAN-001)
 
-Copy-ready job. Pin containerdevops **6.27.0**
-(`ddad4e921bbc52089d9b18ca6f1886cf6a3065ef`) for both `uses:` and `scripts_ref`.
+Copy-ready job. Pin containerdevops **6.28.0**
+(`46242787982d0d0ada255945672c7884c1480dfc`) for both `uses:` and `scripts_ref`.
 Digest-pin the image (CI-026); do not float on `:latest`.
 
 ```yaml
@@ -610,10 +610,10 @@ Digest-pin the image (CI-026); do not float on `:latest`.
       actions: read
       security-events: write
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0
+    uses: pirlruc/containerdevops/.github/workflows/container-published-rescan.yml@46242787982d0d0ada255945672c7884c1480dfc # 6.28.0
     with:
       image: ghcr.io/pirlruc/<image>@sha256:<digest>
-      scripts_ref: ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0
+      scripts_ref: 46242787982d0d0ada255945672c7884c1480dfc # 6.28.0
       pkg_types: library
       ignorefile: docker/<image>/.trivyignore.yaml
       results_artifact: published-<image>-scan

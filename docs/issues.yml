@@ -7515,8 +7515,16 @@ milestones:
         guardrail_refs:
         - CI-018
       - id: CMN-NJORD-001-T3
-        status: open
+        status: done
         title: Push to Docker Hub only with its secrets and unless DOCKERHUB_PUBLISH is false
+        resolution: >-
+          The three image workflows have a settings job and pass an empty
+          dockerhub_image to the containerdevops 6.28.0 pipeline when Docker Hub
+          is left out, and hub-description.yml already did the same for the
+          Overview (scripts/test_dockerhub_guard.py, scripts/test_hub_description.py).
+          The base images come from dhi.io, which takes the Docker Hub secrets,
+          so DOCKERHUB_PUBLISH false stops only the push, and without the secrets
+          the image build still fails at that login.
         instructions:
           files:
           - .github/workflows/ci-lint-image.yml

@@ -19,7 +19,7 @@ matching `scripts_ref` + `checkout_token`. `common-doc-verify.yml` /
 `common-scaffold-verify.yml` ship in 4.1.0; older pins do not have them.
 
 Companion: [containerdevops](https://github.com/pirlruc/containerdevops)
-**6.27.0**, which the workflows here pin. Callers compose GHCR
+**6.28.0**, which the workflows here pin. Callers compose GHCR
 refs from `handoff_package` + `digest`.
 `common-doc-verify.yml` / `common-scaffold-verify.yml` shipped in **4.1.0**
 (`dcd9ca1c4eb8faedba170fef5dbecc61d7b284b3`) and remain. Callers must re-pin
@@ -85,7 +85,7 @@ public, so `checkout_token` is optional.
 | guardrails submodule | tag **1.25.3** → `766ecdc1ba800c2e387363c84f0e68f74ece227e` |
 | github-scaffold submodule | tag **1.25.4** → `dc4d338a0062671ee3e21fb945ca6c7edddd2408` |
 | methodologies (links only; not a submodule) | tag **1.19.0** |
-| containerdevops (all `uses:` and `scripts_ref`) | tag **6.27.0** → `ddad4e921bbc52089d9b18ca6f1886cf6a3065ef` |
+| containerdevops (all `uses:` and `scripts_ref`) | tag **6.28.0** → `46242787982d0d0ada255945672c7884c1480dfc` |
 | actions/checkout | `3d3c42e…` (v7.0.1) |
 | `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.36.0` index `sha256:43af004199ff9bb9f6bb80a525855b7896aaf14bdc9ec683c3888accfb9cbb6d`. Actions amd64 `sha256:d6d41226bf672c4aedc7409378375d4e48d2de0f7d67daccd8a94b295753e7f4`. |
 | `ghcr.io/pirlruc/ci-lint` (alpine) | `6.36.0-alpine` index `sha256:1d73943bdde2b29e76f5151a8864bf1548e05cfdeb3997aadb3670aa629fe6ad`. Actions amd64 `sha256:5c3cfa43e546d8b810bb6b0da7796c982cb4773ffbc9c7b7c548cc61990c3283`. |
