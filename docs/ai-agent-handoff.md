@@ -92,7 +92,7 @@ public, so `checkout_token` is optional.
 | `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.22.0` index `sha256:6b451aebd6111ee1481f8deb1d5ee115e807befa4365a05ba40b18400f1ab118`. Actions amd64 `sha256:464d8a20de5ec25e493d845eaca52a0fd25b98aedf349689a4e2ef36742a8e8d`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.22.0-debian` index `sha256:c73961a206f7125d6e8f36b194f0a7b05cd75be85b4e861cf8bfd7749525b0ff`. Actions amd64 `sha256:9fd6f9e490cd81c60a4e8f71d31467f461ae3b075bda9c19f5eb05212e72fe47`. |
 | `ghcr.io/pirlruc/ci-iac` | `6.22.0` index `sha256:42a96fe97bb38792bf26b89597743c89333440ff65d821a6f2e43e3c614cb231`. Actions amd64 `sha256:3c5a74fbd056eaad2c3df1302a1a61e31e55ad9c18eceaaaedaa9ad538ea001b`. |
-| Release (reusables) | **v6.35.0**; v6.36.0 is prepared on `feature-wave22`. Read the commit with `git rev-list -n1 <tag>`. |
+| Release (reusables) | **v6.36.0**. Read the commit with `git rev-list -n1 <tag>`. |
 | Release (images) | ci-lint, ci-supply-chain, and ci-iac **6.22.0**. All signed with cosign 3. |
 
 ## Local image sizes / posture (2026-08-12, `du -sxm /`)
@@ -252,7 +252,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Suggested next work
 
-1. Merge `feature-wave22` and release v6.36.0 with the image rebuild, then the digest write-back release. The first GitHub run must show that `GUARDRAILS_READ_TOKEN` reads github-scaffold (`docs / verify`, `script-tests` and `workflow-policy` fail otherwise), and it is also needed as a Dependabot secret.
+1. Write the rebuilt image digests back in the next release. The #710 run showed that `GUARDRAILS_READ_TOKEN` reads github-scaffold (`docs / verify`, `script-tests` and `workflow-policy` passed); it is also needed as a Dependabot secret.
 2. After the release: sync the issues, then review the stale issue bodies (57 in the wave 22 dry run) and sync them with `--update`.
 3. Pin containerdevops 6.28.0 when it is released, for the Docker Hub push guard of the image workflows (CMN-NJORD-001-T3).
 4. The scheduled workflows stopped starting in autumn 2026; `schedule-liveness.yml` now reports it. Re-registering them needs the owner.
@@ -390,4 +390,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2027-01-02 — v6.36.0 prepared on `feature-wave22`; the first GitHub run must show GUARDRAILS_READ_TOKEN reading github-scaffold. No deviation is open.*
+*Last updated: 2027-01-02 — v6.36.0 released from #710; the image digests are written back in the next release. No deviation is open.*
