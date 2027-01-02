@@ -147,6 +147,13 @@ jobs:
             scripts/issues_sync/**
           sparse-checkout-cone-mode: false
 
+      - name: Say what a Dependabot run leaves out
+        if: github.event.pull_request.user.login == 'dependabot[bot]'
+        run: |
+          note="docs/guardrails was not checked out, so the deviation file was not compared with the pack and the language pack check was not run: they need the secret packs_token, which a Dependabot run does not have."
+          echo "::notice::${note}"
+          echo "${note}" >> "${GITHUB_STEP_SUMMARY}"
+
       - name: Clear the guardrails gitlink
         if: github.event.pull_request.user.login != 'dependabot[bot]'
         run: rm -rf docs/guardrails
