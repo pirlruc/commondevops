@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 import subprocess
 from pathlib import Path
 
@@ -78,13 +77,13 @@ def test_a_changed_copy_in_a_subfolder_fails(tmp_path: Path, capsys: pytest.Capt
     assert "differs from scripts/pkg/cli.py at o/tools@v2" in capsys.readouterr().out
 
 
-def test_each_issues_sync_copy_names_its_source() -> None:
-    """A file without the header is never compared (CI-034)."""
-    scripts = Path(__file__).resolve().parent
-    version = re.search(r"Vendored from github-scaffold ([\d.]+)", (scripts / "issues-sync.py").read_text()).group(1)
-    copies = {path.name: cvc.read_copy(scripts.parent, path) for path in (scripts / "issues_sync").glob("*.py")}
-    assert copies
+def test_each_issues_sync_copy_names_the_pinned_scaffold() -> None:
+    """The header is the pin of the submodule, and no module is missing (CI-034)."""
+    root = Path(__file__).resolve().parents[1]
+    gitlink = subprocess.run(
+        ["git", "ls-tree", "HEAD", ".github/scaffold"], cwd=root, capture_output=True, text=True, check=True
+    ).stdout.split()[2]
+    files = [root / "scripts" / "issues-sync.py", *(root / "scripts" / "issues_sync").glob("*.py")]
+    copies = {path.name: cvc.read_copy(root, path) for path in files}
     assert {name for name, copy in copies.items() if not copy} == set()
-    assert {(copy.repository, copy.tag, len(copy.commit)) for copy in copies.values()} == {
-        ("pirlruc/github-scaffold", version, 40)
-    }
+    assert {(copy.repository, copy.commit) for copy in copies.values()} == {("pirlruc/github-scaffold", gitlink)}

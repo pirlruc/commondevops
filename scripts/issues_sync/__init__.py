@@ -1,2 +1,2 @@
-# Vendored from pirlruc/github-scaffold@1.23.0 (6147210a9d803e4d94833f325843cd50dc27fa9b).
+# Vendored from pirlruc/github-scaffold@1.25.4 (dc4d338a0062671ee3e21fb945ca6c7edddd2408).
 """Issue-sync package: authored docs/issues.yml → GitHub epics and tasks."""

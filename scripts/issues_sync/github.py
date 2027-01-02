@@ -1,4 +1,4 @@
-# Vendored from pirlruc/github-scaffold@1.23.0 (6147210a9d803e4d94833f325843cd50dc27fa9b).
+# Vendored from pirlruc/github-scaffold@1.25.4 (dc4d338a0062671ee3e21fb945ca6c7edddd2408).
 """GitHub issue mutations used by issues-sync."""
 
 from __future__ import annotations
@@ -13,23 +13,63 @@ __all__ = [
     "add_sub_issue",
     "create_issue",
     "current_label_names",
-    "get_milestone_number",
+    "milestone_titles",
     "graphql_issue",
     "set_issue_state",
+    "set_milestone",
 ]
 
 
-def get_milestone_number(repo: str, title: str) -> int | None:
-    """Return the GitHub milestone number for ``title``, or None.
+def _milestones(repo: str) -> dict[str, dict[str, object]]:
+    """Return every milestone, open or closed, by title.
 
     ``state=all`` is required: GitHub defaults to open milestones, and a closed
     finished phase would otherwise make the repo unsyncable.
     """
     milestones = gh_json(["api", f"repos/{repo}/milestones?state=all&per_page=100", "--paginate"])
-    for item in milestones or []:
-        if item.get("title") == title:
-            return int(item["number"])
-    return None
+    return {str(item.get("title")): item for item in milestones or []}
+
+
+def _milestone(repo: str, title: str) -> dict[str, object]:
+    """Return one milestone, or fail when the repository has none with ``title``."""
+    found = _milestones(repo).get(title)
+    if found is None:
+        raise RuntimeError(f"milestone {title!r} not found on {repo}")
+    return found
+
+
+def milestone_titles(repo: str) -> set[str]:
+    """Return the title of every milestone, open or closed."""
+    return set(_milestones(repo))
+
+
+def set_milestone(repo: str, number: int, title: str) -> None:
+    """Put an issue in a milestone, open or closed.
+
+    ``gh issue edit --milestone`` and ``gh issue create --milestone`` find a title among
+    the open milestones only, so an issue of a closed phase could not be written. The
+    REST call takes the milestone number, which a closed milestone keeps.
+    """
+    _patch_milestone(repo, number, _milestone(repo, title))
+
+
+def _patch_milestone(repo: str, number: int, milestone: dict[str, object]) -> None:
+    """Set the milestone of an issue by the milestone's number."""
+    url = f"repos/{repo}/issues/{number}"
+    run(
+        ["gh", "api", url, "-X", "PATCH", "-F", f"milestone={milestone.get('number')}"], retry=False
+    )
+    time.sleep(WRITE_DELAY_SECONDS)
+
+
+def _milestone_timing(repo: str, title: str | None) -> tuple[list[str], dict[str, object] | None]:
+    """Return the create arguments for an open milestone, or a closed one to set after."""
+    if not title:
+        return [], None
+    target = _milestone(repo, title)
+    if target.get("state", "open") == "open":
+        return ["--milestone", title], None
+    return [], target
 
 
 def create_issue(
@@ -39,18 +79,26 @@ def create_issue(
     labels: list[str],
     milestone: str | None,
 ) -> int:
-    """Create a GitHub issue and return its number."""
+    """Create a GitHub issue and return its number.
+
+    The milestone is read first, so a missing one fails before the issue exists. An open
+    milestone goes into the create call; a closed one, which ``--milestone`` cannot find,
+    is set by number after it.
+    """
+    early, late = _milestone_timing(repo, milestone)
     cmd = ["gh", "issue", "create", "--repo", repo, "--title", title, "--body", body]
     for label in labels:
         cmd.extend(["--label", label])
-    if milestone:
-        cmd.extend(["--milestone", milestone])
+    cmd.extend(early)
     out = run(cmd, retry=False)
     match = re.search(r"/issues/(\d+)", out)
     if not match:
         raise RuntimeError(f"Could not parse issue number from: {out}")
     time.sleep(WRITE_DELAY_SECONDS)
-    return int(match.group(1))
+    number = int(match.group(1))
+    if late is not None:
+        _patch_milestone(repo, number, late)
+    return number
 
 
 def current_label_names(repo: str, number: int) -> set[str]:
@@ -109,12 +157,28 @@ def _reopen_if_closed(repo: str, number: int, state: str) -> str:
     return "reopened"
 
 
-def set_issue_state(repo: str, number: int, status: str, resolution: str | None = None) -> str:
-    """Apply manifest status. Return closed, rejected, reopened, or unchanged."""
+def _load_state(repo: str, number: int) -> str:
+    """Read the GitHub ``state`` of one issue."""
     issue = gh_json(["api", f"repos/{repo}/issues/{number}"])
     if not issue:
         raise RuntimeError(f"could not load {repo}#{number}")
-    state = str(issue.get("state") or "")
+    return str(issue.get("state") or "")
+
+
+def set_issue_state(
+    repo: str,
+    number: int,
+    status: str,
+    resolution: str | None = None,
+    state: str | None = None,
+) -> str:
+    """Apply manifest status. Return closed, rejected, reopened, or unchanged.
+
+    ``state`` is the issue state already known from the index. Without it the
+    issue is read first (GS-IMP-01).
+    """
+    if state is None:
+        state = _load_state(repo, number)
     if status == "rejected":
         return _close_rejected(repo, number, state, resolution or "")
     if status == "done":

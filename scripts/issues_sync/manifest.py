@@ -1,4 +1,4 @@
-# Vendored from pirlruc/github-scaffold@1.23.0 (6147210a9d803e4d94833f325843cd50dc27fa9b).
+# Vendored from pirlruc/github-scaffold@1.25.4 (dc4d338a0062671ee3e21fb945ca6c7edddd2408).
 """Manifest loading for issues-sync."""
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from issues_sync.deviation_check import (
 from issues_sync.deviation_epics import manifest_epic_ids
 from issues_sync.deviation_load import load_deviations
 from issues_sync.errors import ManifestError
-from issues_sync.github import get_milestone_number
+from issues_sync.github import milestone_titles
 from issues_sync.ids import DuplicateIdError, collect_manifest_ids
 from issues_sync.labels import MANAGED_LABELS
 from issues_sync.process import gh_json
@@ -57,7 +57,8 @@ def ensure_milestones(repo: str, data: dict[str, Any]) -> None:
         if not name:
             raise ManifestError("milestone missing name")
         names.append(str(name))
-    missing = [name for name in names if get_milestone_number(repo, name) is None]
+    existing = milestone_titles(repo)
+    missing = [name for name in names if name not in existing]
     if missing:
         joined = ", ".join(missing)
         raise ManifestError(
