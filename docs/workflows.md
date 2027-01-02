@@ -675,7 +675,11 @@ checkout, so the caller does not vendor it.
 ## `common-openapi-diff.yml`
 
 Compares an OpenAPI document with the same path at the pull request base
-using oasdiff 1.42.0. A breaking change fails. A `spec` that does not exist
+using oasdiff 1.42.0. A breaking change fails, unless the major version of
+`info.version` is higher than in the base document (APP-HTTP-004): the job then
+passes and lists the changes in the job summary. A missing or unreadable version
+does not allow a break. With `blocking: false` the check is green and the summary
+holds the findings; an error of the tool still fails. A `spec` that does not exist
 fails (CI-035) unless the caller passes `allow_missing: true`. A document that
 is new in the pull request passes. A `base_ref` that does not resolve fails.
 A push compares with the commit before the push. A run that has no base, such
