@@ -95,3 +95,11 @@ def test_an_item_without_a_leading_id_writes_nowhere() -> None:
         "    review: 2020-01-01\n"
     )
     assert sup.parse_deviations(text) == [{"id": "A-001", "review": "2027-03-31"}]
+
+
+@pytest.mark.parametrize("name", ["a/x.sh", "b/x.sh"])
+def test_a_removed_line_keeps_a_folder_that_looks_like_a_prefix(name: str) -> None:
+    """Git writes one prefix on each header, so only that one is taken off."""
+    diff = f"diff --git a/{name} b/{name}\n--- a/{name}\n+++ /dev/null\n@@ -1 +0,0 @@\n-echo\n"
+    assert sup.added_and_removed(diff) == ([], [(name, "echo")])
+    assert sup.deleted_paths(diff) == [name]

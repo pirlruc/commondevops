@@ -2860,6 +2860,36 @@ milestones:
             verification:
               - The image builds install the same versions with hashes
               - A Dependabot run for both folders does not fail
+      - id: CMN-SUPPLOCAL-001
+        status: done
+        title: Check uncommitted files for suppressions in a local run
+        decision: In the context of local CI before a push, facing a suppression check that compares
+          commits only and passes a file that is not committed yet, we decided to compare the working
+          tree and the new files with the merge base, to achieve the same answer before the commit as
+          on the pull request, accepting that a scratch file outside .gitignore is read too.
+        overview:
+          problem: check_suppressions.py reads git diff base...HEAD. A local run before the first
+            commit printed "suppression check passed" for a new script with an uncited suppression,
+            and the pull request then failed (CI-008, CI-035).
+          goal: A local run reports each suppression that the next commit would add.
+        acceptance_criteria:
+          - A staged, an unstaged and an untracked file with a new suppression are findings
+          - A nested checkout, an ignored file and a binary file are not read
+          - A clean checkout gives the same result as before
+        guardrail_refs:
+          - CI-008
+          - CI-035
+          - CI-067
+        tasks:
+          - id: CMN-SUPPLOCAL-001-T1
+            status: done
+            title: Compare the working tree with the merge base
+            instructions:
+              files:
+                - scripts/suppression_diff.py
+                - scripts/test_check_suppressions_local.py
+            verification:
+              - The new tests fail on the previous checker
       # Adopted 2026-12-30 (docs_repos_wave_8, D1): open issues that other waves
       # filed from their own plan folders, outside this manifest.
       - id: CMN-DEPLICENSE-001
