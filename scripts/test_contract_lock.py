@@ -1,4 +1,4 @@
-# Vendored from pirlruc/github-scaffold@1.25.4 (dc4d338a0062671ee3e21fb945ca6c7edddd2408) tests/test_contract_lock.py
+# Vendored from github-scaffold 1.25.4 tests/test_contract_lock.py, with the imports in the order of this repository.
 """The contract lock fails on a changed file, a changed release, and an unsafe path."""
 
 from __future__ import annotations
@@ -8,9 +8,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 import contract_lock as lock
+import pytest
 
 OLD, NEW = b'{"v": 1}\n', b'{"v": 2}\n'
 

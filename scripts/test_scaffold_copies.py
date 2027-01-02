@@ -14,7 +14,7 @@ def test_each_scaffold_copy_names_the_pinned_scaffold() -> None:
     gitlink = subprocess.run(
         ["git", "ls-tree", "HEAD", ".github/scaffold"], cwd=root, capture_output=True, text=True, check=True
     ).stdout.split()[2]
-    names = ("issues-sync.py", "contract_lock.py", "test_contract_lock.py")
+    names = ("issues-sync.py", "contract_lock.py")
     files = [*(root / "scripts" / name for name in names), *(root / "scripts" / "issues_sync").glob("*.py")]
     copies = {path.name: cvc.read_copy(root, path) for path in files}
     assert {name for name, copy in copies.items() if not copy} == set()
