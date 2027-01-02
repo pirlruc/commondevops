@@ -24,6 +24,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - Tests show that `common-secret-leak` does not read a container that existed before the test command, also when it is gone at the time of the read (CMN-LEAKSCOPE-001).
 - commondevops's pip and npm Dependabot entries attach the git registry, and the pip entry allows external code, so the updater can clone the submodules (SC-DEP-005).
 - `common-dependency-review`: a denied `*-only` licence no longer fails a package under the `*-or-later` form, and `X-only AND MIT` no longer passes a denied `X-only`. The action gets no deny list; `scripts/dependency_licenses.py` compares the same changes, and each form is denied by its own name, so an entry `X-or-later` no longer reaches another version (CMN-DEPLICENSE-001, SC-LIC-001).
+- `common-dependency-review`: a `deny_licenses` entry that is no SPDX license id fails the step and is named, so a typo cannot deny nothing (CMN-DEPLICENSE-001, CI-035).
 
 ## [6.35.0] - 2027-01-01
 
