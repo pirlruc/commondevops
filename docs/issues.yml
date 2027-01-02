@@ -2893,7 +2893,7 @@ milestones:
       # Adopted 2026-12-30 (docs_repos_wave_8, D1): open issues that other waves
       # filed from their own plan folders, outside this manifest.
       - id: CMN-DEPLICENSE-001
-        status: open
+        status: done
         title: Tell an or-later licence from an only licence in the dependency review
         decision: In the context of callers that deny licences which cannot join their own, facing a match that treats
           or-later as only, we decided to compare the two forms apart in the shared workflow, to achieve a deny list that
@@ -2913,7 +2913,7 @@ milestones:
         - SC-LIC-005
         tasks:
         - id: CMN-DEPLICENSE-001-T1
-          status: open
+          status: done
           title: Add the comparison and its fixtures
           instructions:
             files:

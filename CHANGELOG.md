@@ -9,6 +9,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 - `common-doc-verify` and `ops-repo-ci`: `run_dependabot_policy` runs `check-dependabot-from.py` and `dependabot_registries.py` of the caller (`scripts/`, or the `.github/scaffold` checkout) on `.github/dependabot.yml`, so an ignore without a review date, an entry without its own cooldown, or an entry without a git registry next to a submodule fails the job (SC-DEP-001, SC-DEP-003, SC-DEP-005, SC-DEP-006, CMN-AUDIT22-001-T13). It is off by default; the next major release defaults it to true.
 - `ops-repo-ci`: the optional secret `scaffold_token` (contents read on github-scaffold) reaches the doc lint and `check_vendored_copies`. Without it the vendored-copies check uses the job token, which cannot read a private source.
+- Caller harness: a pair can name an `actor` and `open_issues`, which a local run applies with `run_ops_local.py --actor` and a stand-in `gh`; a push leaves such calls out.
+- Caller harness: calls of `common-doc-verify` and `common-policy` as `dependabot[bot]` without secrets (CMN-BOTCHECKS-001).
+- Caller harness: calls of `common-scaffold-verify` for `orphans: fail` and `orphans: warn` (CMN-ORPHAN-001).
 
 ### Changed
 
@@ -21,6 +24,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - The local runner gives a called workflow each secret that the top caller passes, as CI does, with the host's token as a stand-in (CI-008).
 - Tests show that `common-secret-leak` does not read a container that existed before the test command, also when it is gone at the time of the read (CMN-LEAKSCOPE-001).
 - commondevops's pip and npm Dependabot entries attach the git registry, and the pip entry allows external code, so the updater can clone the submodules (SC-DEP-005).
+- `common-dependency-review`: a denied `*-only` licence no longer fails a package under the `*-or-later` form, and `X-only AND MIT` no longer passes a denied `X-only`. The action gets no deny list; `scripts/dependency_licenses.py` compares the same changes, and each form is denied by its own name, so an entry `X-or-later` no longer reaches another version (CMN-DEPLICENSE-001, SC-LIC-001).
 
 ## [6.35.0] - 2027-01-01
 
