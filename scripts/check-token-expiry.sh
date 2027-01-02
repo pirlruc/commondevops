@@ -28,13 +28,13 @@ check_one() {
 	now="$(date -u +%s)"
 	remaining_days="$(((expiry - now) / 86400))"
 	if [ "${remaining_days}" -gt "${MAX_DAYS}" ]; then
-		echo "error: ${name} expires in ${remaining_days} days, over ${MAX_DAYS}" >&2
+		echo "error: ${name} expires in ${remaining_days} days, on $(date -u -d "@${expiry}" +%F), over ${MAX_DAYS}" >&2
 		return 1
 	fi
 	if [ "${remaining_days}" -lt "${WARN_DAYS}" ]; then
-		echo "::warning::${name} expires in ${remaining_days} days"
+		echo "::warning::${name} expires in ${remaining_days} days, on $(date -u -d "@${expiry}" +%F)"
 	else
-		echo "${name} expires in ${remaining_days} days"
+		echo "${name} expires in ${remaining_days} days, on $(date -u -d "@${expiry}" +%F)"
 	fi
 }
 
@@ -43,6 +43,8 @@ check_one scorecard_token "${SCORECARD_TOKEN:-}" || fail=1
 check_one guardrails_token "${GUARDRAILS_TOKEN:-}" || fail=1
 check_one containerdevops_token "${CONTAINERDEVOPS_TOKEN:-}" || fail=1
 check_one checkout_token "${CHECKOUT_TOKEN:-}" || fail=1
+check_one packages_token "${PACKAGES_TOKEN:-}" || fail=1
+check_one release_token "${RELEASE_TOKEN:-}" || fail=1
 if [ "${checked}" -eq 0 ]; then
 	echo "error: no PAT was passed to the token audit" >&2
 	exit 1

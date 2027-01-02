@@ -72,7 +72,6 @@ jobs:
   breaking:
     runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 15
-    continue-on-error: ${{ !inputs.blocking }}
     permissions:
       contents: read
     steps:
@@ -132,6 +131,7 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           BEFORE_SHA: ${{ github.event.before }}
           ALLOW_MISSING: ${{ inputs.allow_missing }}
+          OPENAPI_DIFF_BLOCKING: ${{ inputs.blocking }}
         run: |
           set -eu
           if [ ! -f "${SPEC}" ]; then

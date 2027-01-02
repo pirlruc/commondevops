@@ -99,7 +99,6 @@ jobs:
       packs_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
 
   supply-chain:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
     permissions:
       contents: read
       actions: read
@@ -270,6 +269,24 @@ jobs:
     with:
       image_paths: docker/
 
+  # Sends the gitleaks, semgrep and supply-chain reports to DefectDojo (CI-071).
+  # It runs while the repository variable DEFECTDOJO_URL is set, never for a pull request.
+  upload-scans:
+    needs: [ops-ci, supply-chain]
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.DEFECTDOJO_URL != '' }}
+    permissions:
+      contents: read
+      actions: read
+      id-token: write # The server checks the job's identity token.
+    uses: ./.github/workflows/common-scan-upload.yml
+    with:
+      url: ${{ vars.DEFECTDOJO_URL }}
+      runs_on: ${{ vars.CI_RUNS_ON || '"ubuntu-24.04"' }}
+    secrets:
+      cf_access_client_id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+      cf_access_client_secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+
   # One required check for every job above and below (CI-032). A skipped job passes,
   # so a Dependabot pull request can still merge, unless it changes docker/.
   required:
@@ -293,6 +310,7 @@ jobs:
       - mock-api
       - lint-dependabot
       - image-guard
+      - upload-scans
     permissions: {}
     uses: ./.github/workflows/common-required-jobs.yml
     with:

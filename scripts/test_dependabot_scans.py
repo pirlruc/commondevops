@@ -19,6 +19,7 @@ WORKFLOWS = Path(__file__).resolve().parents[1] / ".github" / "workflows"
 SCANS = {
     "common-secrets-sast.yml": ("secrets-sast", {"gitleaks", "semgrep"}),
     "common-infra-lint.yml": ("lint", {"actionlint", "zizmor", "shellcheck", "hadolint"}),
+    "common-supply-chain.yml": ("supply-chain", {"Grype (SBOM)", "Trivy (directory or SBOM)"}),
 }
 SUMMARY = "Say which token a Dependabot run uses"
 

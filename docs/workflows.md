@@ -19,9 +19,16 @@ Shared inputs:
 | `runs_on` | string | `"ubuntu-24.04"` | JSON value for `runs-on`. A JSON array selects a self-hosted runner. The hosted default stays a versioned label (CI-043). |
 | `checkout_token` (secret) | string | — | PAT with `contents:read` on `pirlruc/commondevops` for private cross-repo callers |
 
-## Dependabot pull requests (secrets-sast and infra lint)
+## Dependabot pull requests
 
-`common-secrets-sast` and `common-infra-lint` also run on a Dependabot pull
+`common-policy`, `common-tofu-verify` and `common-sops-verify` run on a
+Dependabot pull request and leave out only the step whose secret is missing,
+with a notice and a line in the job summary (CI-024). `common-policy` leaves out
+the scanner ignore dates without `guardrails_token`. The tofu and SOPS checks
+are left out only when the job token cannot pull the `ci-iac` image, which then
+needs `container_token`; `host_mode` SOPS needs no secret.
+
+`common-secrets-sast`, `common-infra-lint` and `common-supply-chain` also run on a Dependabot pull
 request (CMN-DEPBOTSKIP-001), so most callers need no `if:` for the author.
 Dependabot gets no Actions secrets, so on such a run:
 
@@ -69,8 +76,10 @@ or the reusable job fails at startup with no useful callee message.
 | `common-threshold-drift.yml` | `contents: read` |
 | `common-policy.yml` | `contents: read`, `actions: read` |
 | `common-deviation-reminder.yml` | `contents: read`, `issues: write` |
+| `common-main-health.yml` | `contents: read`, `issues: write` |
 | `common-eol-watch.yml` | `contents: read`, `issues: write` |
 | `common-scan-upload.yml` | `contents: read`, `actions: read`, `id-token: write` |
+| `common-guardrails-report.yml` | `contents: read`, `id-token: write` |
 | `common-fleet-liveness.yml` | `contents: read` |
 | `common-image-guard.yml` | `pull-requests: read` |
 | `common-version-preflight.yml` | `contents: read` |
@@ -113,6 +122,10 @@ commands inside `ghcr.io/pirlruc/ci-lint` for version lockstep.
 | `run_yamllint` | `false` | Run `yamllint` on `yamllint_paths` |
 | `yamllint_paths` | `"."` | Space-separated paths for `yamllint` |
 
+The zizmor report is kept for one day (CI-041) as `zizmor.sarif` in the artifact
+`common-infra-lint-results`, also when zizmor has a finding. `concurrency_suffix`
+is added to the name: pass it when one run calls this workflow twice.
+
 ---
 
 ## `common-doc-verify.yml`
@@ -120,6 +133,11 @@ commands inside `ghcr.io/pirlruc/ci-lint` for version lockstep.
 Documentation-repo checks on `ubuntu-24.04`. Inline steps are POSIX `sh`.
 Needs `contents: read`. Cross-repo callers pass `checkout_token` and matching
 `scripts_ref` (same contract as `common-infra-lint.yml`).
+
+`blocking` is `false` by default, so findings do not fail the job. A call with
+`blocking: false` or without the input prints a warning. The next major release
+blocks by default, so set `blocking` in each call (CMN-BLOCKDEF-001).
+This workflow needs no job image.
 
 YAML parse and link lint use **caller-vendored** scripts
 (`scripts/validate-yaml.py`, `scripts/lint-doc-links.py`). A missing script
@@ -159,6 +177,13 @@ revision:
 python3 <commondevops>/scripts/lint-doc-links.py --root .
 ```
 
+A caller whose scripts live in a private `.github/scaffold` submodule passes the
+secret `scaffold_token` (contents read on `pirlruc/github-scaffold`). The job then
+checks the scaffold out at the commit that the caller pins, and the hygiene check
+leaves it out. Without the secret, a step that needs a scaffold script fails and
+names the secret. Dependabot runs read only the Dependabot secrets: without it there,
+only the YAML and link steps that need the scaffold are left out, with a notice (CI-024).
+
 Doc repos still need `COMMONDEVOPS_READ_TOKEN` to fetch this private reusable
 and its `scripts/`. Ship the workflow first; wire callers after the token exists.
 
@@ -176,6 +201,11 @@ Needs `contents: read`. Fetches tags so `git describe` works on PRs.
 | `python3 scripts/issues-sync.py --yaml docs/issues.yml --validate-only` | `scripts/issues-sync.py` and `docs/issues.yml` exist |
 | `SCAFFOLD_REF` default equals `git describe --tags --abbrev=0` | `scripts/setup-library-submodules.sh` exists |
 
+`orphans` (`warn` by default, `fail` in the next major release) sets what an
+open Epic or Task issue that `docs/issues.yml` does not own does. `fail` needs
+an `issues-sync.py` with `--fail-on-orphans`, else it gives a notice and the
+warning; like every gate it follows `blocking`. Reminder issues carry no Epic
+or Task id and are not orphans.
 `sync_wait_minutes` (default 10, at most 20) is the time that a push to the
 default branch waits for `issues-sync.py`. An item that `docs/issues.yml` marks
 as done and that is still open on GitHub after that time fails the job.
@@ -187,7 +217,17 @@ Pin `uses:` and `scripts_ref` to the same commit (CI-018).
 ## `common-secrets-sast.yml`
 
 | Step | Tool |
-|------|------|
+|`blocking` is `false` by default, so findings do not fail the job. A call with
+`blocking: false` or without the input prints a warning. The next major release
+blocks by default, so set `blocking` in each call (CMN-BLOCKDEF-001).
+
+The job image is the private package `ghcr.io/pirlruc/ci-lint`. The runner pulls it
+with `container_token` (`read:packages`), or with the job token when the package
+grants the calling repository read access; without either the job stops with
+`manifest unknown`. To run the same image locally, use the `docker pull` line of
+[docker-hub-ci-lint.md](docker-hub-ci-lint.md), which needs no login.
+
+------|------|
 | Secrets | gitleaks (`--config .gitleaks.toml` when present) |
 | SAST | semgrep `1.178.0` (`--config auto`, plus `.semgrep.yml` when present) |
 
@@ -233,6 +273,16 @@ The job fails, also with `blocking: false`, when the artifact or the file is mis
 when it is not CycloneDX JSON, or when no component has a package URL (CI-035). A
 library without one is named in a warning, because no scanner can match it. The caller
 answers for the completeness of the file.
+
+`blocking` is `false` by default, so findings do not fail the job. A call with
+`blocking: false` or without the input prints a warning. The next major release
+blocks by default, so set `blocking` in each call (CMN-BLOCKDEF-001).
+
+The job image is the private package `ghcr.io/pirlruc/ci-supply-chain`. The runner pulls it
+with `container_token` (`read:packages`), or with the job token when the package
+grants the calling repository read access; without either the job stops with
+`manifest unknown`. To run the same image locally, use the `docker pull` line of
+[docker-hub-ci-supply-chain.md](docker-hub-ci-supply-chain.md), which needs no login.
 
 Thresholds are **vendored** at `scripts/supply-chain.profile.thresholds.yml`
 (not `docs/guardrails/…` — the submodule is often deinitialized for consumers).
@@ -561,6 +611,7 @@ These jobs do not replace a Kotlin or Android gate:
 - `common-supply-chain` Syft-on-directory does not see a Gradle graph, so it is
   not the Android CycloneDX grype gate (KT-SEC-004).
 - `common-release` and `artifact-sweep` are for image publishers. `artifact-sweep.yml` is also `workflow_call`, so another repository can run the same sweep.
+- `schedule-liveness.yml` is not reusable. It checks the schedules of this repository each day and keeps one tracking issue open while one is silent (CI-072).
 
 `common-doc-verify` looks in `scripts/` and then `.github/scaffold/scripts/`
 for the YAML and link checkers, and fails closed when neither copy exists.
@@ -598,6 +649,11 @@ JSON value for `runs-on`. The default is the hosted `ubuntu-24.04` label.
 `ops-repo-ci.yml` and `devops-security-orchestrator.yml` pass it on to the
 workflows of this repository that they call, not to the containerdevops rescans
 of the orchestrator. macOS jobs keep their own label.
+
+`common-token-audit` takes `scorecard_token`, `guardrails_token`,
+`containerdevops_token`, `checkout_token`, `packages_token` (a token that only
+reads packages) and `release_token`, all optional, and names each with its end
+date.
 
 ## `common-tofu-verify.yml`
 
@@ -680,7 +736,11 @@ checkout, so the caller does not vendor it.
 ## `common-openapi-diff.yml`
 
 Compares an OpenAPI document with the same path at the pull request base
-using oasdiff 1.42.0. A breaking change fails. A `spec` that does not exist
+using oasdiff 1.42.0. A breaking change fails, unless the major version of
+`info.version` is higher than in the base document (APP-HTTP-004): the job then
+passes and lists the changes in the job summary. A missing or unreadable version
+does not allow a break. With `blocking: false` the check is green and the summary
+holds the findings; an error of the tool still fails. A `spec` that does not exist
 fails (CI-035) unless the caller passes `allow_missing: true`. A document that
 is new in the pull request passes. A `base_ref` that does not resolve fails.
 A push compares with the commit before the push. A run that has no base, such
@@ -786,7 +846,7 @@ they cannot read Actions secrets.
 
 ## `common-policy.yml`
 
-Checks that read the caller repository and build nothing, in one job. The four
+Checks that read the caller repository and build nothing, in one job. The five
 parts are on by default, and a call with every part off fails (CI-035). The
 scripts come from the commit of the called workflow, so there is no
 `scripts_ref`. An ops repository gets the same checks from `ops-repo-ci.yml`.
@@ -797,6 +857,7 @@ scripts come from the commit of the called workflow, so there is no
 | `run_workflow_policy` | `true` | Fail on a concurrency group or a top-level permission that breaks the policy (CI-025, CI-058) |
 | `run_workflow_jobs` | `true` | Fail on a job skipped through its `needs`, a branch as the ref of a privileged job, or a shared result name (CI-034, CI-058, CI-071) |
 | `run_schedule_liveness` | `true` | Warn when a schedule has not run for two periods plus 24 hours (CI-072) |
+| `run_tag_format` | `true` | Fail when an `on.push.tags` filter, read as GitHub reads it, does not select the newest release tag, also selects the other tag shape, or is a regular expression (REL-VER-004). The shape comes from `release-please-config.json`, else from the newest tag |
 | `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
 
 ```yaml
@@ -847,6 +908,31 @@ it from a schedule.
 | Input | Default | Notes |
 |-------|---------|-------|
 | `days` | `8` | A weekly schedule needs at least 8, so no date falls between two runs |
+| `dry_run` | `false` | Print the changes and write no issue |
+
+## `common-main-health.yml`
+
+Keeps one issue open while a workflow fails on the default branch (CI-084), so a
+failed scheduled run is seen. Each workflow has its own issue, titled
+`<workflow> fails on <branch>`. The next failure updates it, and a run without a
+failed or cancelled job closes it. A cancelled run and any other branch change
+nothing. Call it as the last job:
+
+```yaml
+  main-health:
+    if: always()
+    needs: [tests, docs]
+    permissions:
+      contents: read
+      issues: write
+    uses: pirlruc/commondevops/.github/workflows/common-main-health.yml@<sha> # <tag>
+    with:
+      results: ${{ toJSON(needs) }}
+```
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `results` | required | `toJSON(needs)`. A value without a job fails |
 | `dry_run` | `false` | Print the changes and write no issue |
 
 ## `common-scan-upload.yml`
@@ -911,6 +997,47 @@ Secrets `cf_access_client_id` and `cf_access_client_secret` are optional, and go
 together. A manual run (`workflow_dispatch`) reads them from the repository
 secrets `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. The script reads every header from its environment and hands it to curl
 on standard input, so no token is in an argument or in the log.
+
+## `common-guardrails-report.yml`
+
+Reports `docs/guardrail-deviations.yml` of the caller to Forseti with
+`NjordLabs/forseti-report-action`, pinned by commit (REL-PUB-007). The job proves
+itself with its GitHub identity token, so the caller stores no API key. It replaces
+a copied `guardrails-report.yml`, and a new release of the action changes this file only.
+
+Only a run on a tag sends a report, so a branch push sends nothing. The caller holds
+the tag glob: use the glob of its release tags, so every release tag is reported.
+An address that does not answer (no connection, or HTTP 502, 503, 504 or 52x) warns
+and passes. A refused report fails the job, as does a job without `id-token: write`.
+
+```yaml
+on:
+  push:
+    tags:
+      - "v[0-9]*.[0-9]*.[0-9]*"
+
+permissions: {}
+
+jobs:
+  report:
+    permissions:
+      contents: read
+      id-token: write
+    uses: pirlruc/commondevops/.github/workflows/common-guardrails-report.yml@<sha> # <tag>
+    with:
+      forseti_url: ${{ vars.FORSETI_URL }}
+    secrets:
+      cf_access_client_id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+      cf_access_client_secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+```
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `forseti_url` | `""` | https address of Forseti. Empty sends nothing, with a notice |
+
+Secrets `cf_access_client_id` and `cf_access_client_secret` are optional, and go
+together. A manual run reads them from the repository secrets `CF_ACCESS_CLIENT_ID`
+and `CF_ACCESS_CLIENT_SECRET`.
 
 ## `common-eol-watch.yml`
 
@@ -1150,7 +1277,7 @@ before the search.
 | `test_command` | required | Command that starts the stack, enters the marked values, and writes the marker file, the database dump, and the mail. The containers stay. |
 | `markers` | required | File with one name=value per line. Each value is unique, made up, and has 8 characters or more. |
 | `sources` | required | Files and folders to search, one per line. An empty one fails. |
-| `container_logs` | `true` | Also search the logs of every container on this runner. No container fails. |
+| `container_logs` | `true` | Also search the logs of the containers that `test_command` started. Containers that existed before it are not read. No container fails. |
 | `timeout_minutes` | `30` | Time limit of the job |
 | `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
 | `container_registry` | `ghcr.io` | Registry for the optional login |

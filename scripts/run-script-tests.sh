@@ -69,6 +69,7 @@ ops_local_tree
 ops_local_wait
 release_files
 release_verify
+report_main_health
 run_ops_local
 suppression_diff
 suppression_gates
@@ -76,6 +77,7 @@ suppression_markers
 suppression_parse
 suppression_patterns
 suppression_rules
+tag_glob
 tenant_proof
 tenant_seeds
 version_preflight
