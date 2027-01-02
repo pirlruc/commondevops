@@ -1142,7 +1142,7 @@ before the search.
 | `test_command` | required | Command that starts the stack, enters the marked values, and writes the marker file, the database dump, and the mail. The containers stay. |
 | `markers` | required | File with one name=value per line. Each value is unique, made up, and has 8 characters or more. |
 | `sources` | required | Files and folders to search, one per line. An empty one fails. |
-| `container_logs` | `true` | Also search the logs of every container on this runner. No container fails. |
+| `container_logs` | `true` | Also search the logs of the containers that `test_command` started. Containers that existed before it are not read. No container fails. |
 | `timeout_minutes` | `30` | Time limit of the job |
 | `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
 | `container_registry` | `ghcr.io` | Registry for the optional login |
