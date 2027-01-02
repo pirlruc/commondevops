@@ -49,9 +49,13 @@ check_caller_sbom
 check_eol
 eol_table
 tracking_issues
-doc_links_fences
-doc_links_parse
-doc_links_root
+doc_links.check
+doc_links.dest
+doc_links.fences
+doc_links.parse
+doc_links.root
+doc_links.scan
+doc_links.title
 issues_sync.deviation_check
 license_gate
 migration_roundtrip

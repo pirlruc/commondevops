@@ -146,6 +146,11 @@ then `.github/scaffold/scripts/` search.
 | `scripts_dir` | `""` | Directory of the caller's YAML and link scripts |
 | `python_requirements` | `""` | Hash-locked requirements used for ruff and YAML parse |
 
+The linter of this repository is the github-scaffold one (DOC-LINT-001): a link of
+a `.md` file resolves from the folder of its file, and only an `.mdc` rule falls
+back to the repository root. A link that leaves the repository or names an
+absolute path fails. Code fences are skipped, inline code is not.
+
 With `pinned_link_lint: true` the caller needs no copy of `lint-doc-links.py`.
 Run the same linter locally from a checkout of commondevops at the pinned
 revision:
