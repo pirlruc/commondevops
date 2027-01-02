@@ -124,12 +124,13 @@ concurrency:
 
 jobs:
   contract:
-    # The token is not a Dependabot secret (CI-024).
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 15
     permissions:
       contents: read
+    env:
+      # A Dependabot run has no Actions secrets, so it cannot read the release (CI-024).
+      LOCK_LEFT_OUT: ${{ inputs.lock != '' && github.event.pull_request.user.login == 'dependabot[bot]' && secrets.contract_token == '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -146,7 +147,7 @@ jobs:
           set -euo pipefail
           fail() { echo "::error::$1"; exit 1; }
           [[ -n "${LOCK}${GENERATOR}" ]] || fail "pass lock or generator_command. Without them nothing is checked (CI-035)"
-          if [[ -n "${LOCK}" && "${HAS_TOKEN}" != "true" ]]; then
+          if [[ -n "${LOCK}" && "${HAS_TOKEN}" != "true" && "${LOCK_LEFT_OUT}" != "true" ]]; then
             fail "the secret contract_token is empty. It reads the service release"
           fi
           if [[ -n "${GENERATOR}" ]]; then
@@ -186,10 +187,19 @@ jobs:
         env:
           LOCK: ${{ inputs.lock }}
           GH_TOKEN: ${{ secrets.contract_token }}
-        run: python3 _commondevops/scripts/contract_lock.py --lock "${LOCK}" check --release
+        run: |
+          set -euo pipefail
+          if [[ "${LOCK_LEFT_OUT}" != "true" ]]; then
+            python3 _commondevops/scripts/contract_lock.py --lock "${LOCK}" check --release
+            exit 0
+          fi
+          python3 _commondevops/scripts/contract_lock.py --lock "${LOCK}" check
+          note="The files were compared with the lock only. The release comparison and the newest-release check need the secret contract_token, which a Dependabot run does not have."
+          echo "::notice::${note}"
+          echo "${note}" >> "${GITHUB_STEP_SUMMARY}"
 
       - name: The lock is the newest release
-        if: inputs.lock != ''
+        if: inputs.lock != '' && env.LOCK_LEFT_OUT != 'true'
         env:
           LOCK: ${{ inputs.lock }}
           FAIL: ${{ inputs.fail_on_outdated }}
@@ -211,21 +221,32 @@ jobs:
       # The job token has no packages scope here, so only a token of the caller can pull
       # a private image. A new scope would stop callers that do not grant it (CI-031).
       - name: Registry login for a private image
+        id: image
         if: inputs.generator_image != ''
         env:
           TOKEN: ${{ secrets.container_token }}
           REGISTRY: ${{ inputs.container_registry }}
           REGISTRY_USER: ${{ inputs.container_username != '' && inputs.container_username || github.actor }}
+          IMAGE: ${{ inputs.generator_image }}
+          GENERATOR: ${{ inputs.generator_command }}
+          DEPENDABOT: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
         run: |
           set -euo pipefail
           if [[ -z "${TOKEN}" ]]; then
             echo "no container_token; only a public image can be pulled"
+            if [[ "${DEPENDABOT}" != "true" || -z "${GENERATOR}" ]] || docker pull -q "${IMAGE}"; then
+              exit 0
+            fi
+            note="The client was not generated: the image needs the secret container_token, which a Dependabot run does not have."
+            echo "::notice::${note}"
+            echo "${note}" >> "${GITHUB_STEP_SUMMARY}"
+            echo "ready=false" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
           printf '%s' "${TOKEN}" | docker login "${REGISTRY}" --username "${REGISTRY_USER}" --password-stdin
 
       - name: Generate the client again
-        if: inputs.generator_command != ''
+        if: inputs.generator_command != '' && steps.image.outputs.ready != 'false'
         env:
           GENERATOR: ${{ inputs.generator_command }}
           CLIENT_PATH: ${{ inputs.client_path }}
@@ -243,7 +264,7 @@ jobs:
           fi
 
       - name: The committed client is the generated one (CI-008)
-        if: inputs.generator_command != ''
+        if: inputs.generator_command != '' && steps.image.outputs.ready != 'false'
         env:
           CLIENT_PATH: ${{ inputs.client_path }}
         run: |
