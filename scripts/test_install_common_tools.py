@@ -101,9 +101,16 @@ def test_fetch_works_without_curl(tmp_path: Path) -> None:
         found = subprocess.run(["which", tool], capture_output=True, text=True, check=True)
         (bin_dir / tool).symlink_to(found.stdout.strip())
     digest = subprocess.run(["sha256sum", source], capture_output=True, text=True, check=True).stdout.split()[0]
-    script = f'source {SCRIPTS}/fetch-verified.sh; fetch_verified "file://{source}" "{tmp_path}/out" {digest}'
-    result = subprocess.run(
-        ["/bin/bash", "-c", script], env={"PATH": str(bin_dir)}, capture_output=True, text=True, check=False
+    # The fallback takes https only, so the interpreter of the test answers for the server.
+    (tmp_path / "sitecustomize.py").write_text(
+        "import io, urllib.request\n"
+        "class Answer(io.BytesIO):\n"
+        "    def geturl(self):\n"
+        "        return 'https://x.invalid/source.txt'\n"
+        "urllib.request.urlopen = lambda url, timeout: Answer(b'payload')\n"
     )
+    script = f'source {SCRIPTS}/fetch-verified.sh; fetch_verified "https://x.invalid/source.txt" "{tmp_path}/out" {digest}'
+    env = {"PATH": str(bin_dir), "PYTHONPATH": str(tmp_path)}
+    result = subprocess.run(["/bin/bash", "-c", script], env=env, capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "out").read_text() == "payload"
