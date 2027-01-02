@@ -863,6 +863,20 @@ event, such as a pull request, ends with a notice, so a pull request cannot clos
 findings. An address that does not answer warns and passes; a refused report, a
 report over 20 MiB, and a run without a report fail.
 
+Only a file with one of these names is sent, and the name picks the parser:
+
+| File | DefectDojo scan type |
+|------|----------------------|
+| `grype.json` | Anchore Grype |
+| `trivy.sarif`, `zizmor.sarif` | SARIF |
+| `sbom-cdx.json` | CycloneDX Scan |
+| `gitleaks.json` | Gitleaks Scan |
+| `semgrep.json` | Semgrep JSON Report |
+| `pip-audit.json`, `pip_audit.json` | pip-audit Scan |
+| `bandit.json` | Bandit Scan |
+| `mobsf.json` | Mobsfscan Scan |
+| `results.json` in a folder with `kics` in its name | KICS Scan |
+
 The caller's `if:` names the result of each job it needs (CI-071): a scan job that
 fails still sends its reports, and one that was skipped has none to send.
 
