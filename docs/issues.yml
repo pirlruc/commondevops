@@ -7370,12 +7370,20 @@ milestones:
       - id: CMN-SCHEDLIVE-001-T1
         status: open
         title: Check the schedules from the daily sweep, with fixtures
+        description: >-
+          scripts/check_schedule_liveness.py already found every silent schedule,
+          but the ops-repo-ci job runs it without --strict, so it only wrote
+          warnings and passed. The daily sweep still runs. It calls the check
+          with --strict and opens or updates one tracking issue, and closes it
+          when the schedules run again.
         instructions:
           files:
-          - scripts/schedule_liveness.py
           - .github/workflows/artifact-sweep.yml
+          - scripts/check_schedule_liveness.py
+          - scripts/tracking_issues.py
         verification:
-        - A fixture with a weekly cron and a last run 9 days ago fails
+        - A fixture with a weekly cron and a last run 9 days ago gives exit 1 with --strict
+        - The sweep opens one tracking issue for a silent schedule and does not open a second one
         - The daily run of this repository passes once the schedules start again
         guardrail_refs:
         - CI-072
