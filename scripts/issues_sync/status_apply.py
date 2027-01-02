@@ -1,3 +1,4 @@
+# Vendored from pirlruc/github-scaffold@1.23.0 (6147210a9d803e4d94833f325843cd50dc27fa9b).
 """Close, reject, or reopen a GitHub issue from its manifest status."""
 
 from __future__ import annotations

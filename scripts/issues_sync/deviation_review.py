@@ -1,3 +1,4 @@
+# Vendored from pirlruc/github-scaffold@1.23.0 (6147210a9d803e4d94833f325843cd50dc27fa9b).
 """Review-date checks for docs/guardrail-deviations.yml (S6, PY-TEST-007).
 
 Every guardrail deviation entry carries a `review:` ISO-8601 date. Past-due

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -66,3 +67,24 @@ def test_an_unreadable_source_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(cvc.subprocess, "run", run)
     assert cvc.main([str(caller(tmp_path, HEAD.format(NEW)))]) == 1
     assert "cannot be compared with scripts/copy0.py at aaaaaaaaaaaa: HTTP 404" in capsys.readouterr().out
+
+
+def test_a_changed_copy_in_a_subfolder_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A package keeps its files one level down."""
+    root = caller(tmp_path)
+    (root / "scripts" / "pkg").mkdir()
+    (root / "scripts" / "pkg" / "cli.py").write_text(f"{HEAD.format(NEW)}'''Edited.'''\n")
+    assert cvc.main([str(root)], lambda *_: SOURCE) == 1
+    assert "differs from scripts/pkg/cli.py at o/tools@v2" in capsys.readouterr().out
+
+
+def test_each_issues_sync_copy_names_its_source() -> None:
+    """A file without the header is never compared (CI-034)."""
+    scripts = Path(__file__).resolve().parent
+    version = re.search(r"Vendored from github-scaffold ([\d.]+)", (scripts / "issues-sync.py").read_text()).group(1)
+    copies = {path.name: cvc.read_copy(scripts.parent, path) for path in (scripts / "issues_sync").glob("*.py")}
+    assert copies
+    assert {name for name, copy in copies.items() if not copy} == set()
+    assert {(copy.repository, copy.tag, len(copy.commit)) for copy in copies.values()} == {
+        ("pirlruc/github-scaffold", version, 40)
+    }

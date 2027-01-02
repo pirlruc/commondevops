@@ -1,3 +1,4 @@
+# Vendored from pirlruc/github-scaffold@1.23.0 (6147210a9d803e4d94833f325843cd50dc27fa9b).
 """Reject keys docs/issues-schema.md does not list.
 
 A nested ``milestones:`` under a milestone is an unknown key. issues-sync used
