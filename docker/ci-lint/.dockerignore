@@ -2,6 +2,6 @@
 !Dockerfile
 !Dockerfile.alpine
 !container-structure-test.yml
-!requirements.txt
-!requirements-alpine.txt
+!pyproject.toml
+!uv.lock
 !README.md

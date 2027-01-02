@@ -58,7 +58,7 @@ updates:
     cooldown:
       default-days: 7
     ignore:
-      # PY-RUN-003 keeps Python 3.13 until 2027-04. SC-DEP-003 carve-out (guardrails 1.10.0).
+      # PY-RUN-003 keeps Python 3.13 until 2027-04. SC-DEP-003 carve-out (guardrails 1.10.0). review: 2027-04-30
       - dependency-name: "python"
         versions: [">= 3.14"]
 
@@ -72,7 +72,7 @@ updates:
     cooldown:
       default-days: 7
     ignore:
-      # PY-RUN-003 keeps Python 3.13 until 2027-04. SC-DEP-003 carve-out (guardrails 1.10.0).
+      # PY-RUN-003 keeps Python 3.13 until 2027-04. SC-DEP-003 carve-out (guardrails 1.10.0). review: 2027-04-30
       - dependency-name: "python"
         versions: [">= 3.14"]
 
@@ -86,7 +86,7 @@ updates:
     cooldown:
       default-days: 7
     ignore:
-      # PY-RUN-003 keeps Python 3.13 until 2027-04. SC-DEP-003 carve-out (guardrails 1.10.0).
+      # PY-RUN-003 keeps Python 3.13 until 2027-04. SC-DEP-003 carve-out (guardrails 1.10.0). review: 2027-04-30
       - dependency-name: "python"
         versions: [">= 3.14"]
 
@@ -100,19 +100,35 @@ updates:
     cooldown:
       default-days: 7
 
-  - package-ecosystem: pip
+  # uv projects, because the pip updates of these folders failed on the private
+  # submodules. This updater clones them with the registry (CMN-DEPACTIONS-001).
+  - package-ecosystem: uv
     directory: /docker/ci-lint
     patterns: ["*"]
     multi-ecosystem-group: all-dependencies
+    registries:
+      - github-private
     cooldown:
       default-days: 7
+    # Security updates ignore multi-ecosystem groups. Group them.
+    groups:
+      uv-security:
+        applies-to: security-updates
+        patterns: ["*"]
 
-  - package-ecosystem: pip
+  - package-ecosystem: uv
     directory: /docker/ci-iac
     patterns: ["*"]
     multi-ecosystem-group: all-dependencies
+    registries:
+      - github-private
     cooldown:
       default-days: 7
+    # Security updates ignore multi-ecosystem groups. Group them.
+    groups:
+      uv-security:
+        applies-to: security-updates
+        patterns: ["*"]
 
   # Outside the group so an untagged submodule tip does not block it (SC-DEP-004).
   - package-ecosystem: gitsubmodule

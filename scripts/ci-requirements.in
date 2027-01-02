@@ -1,4 +1,4 @@
-ruff==0.17.5
-pyyaml==6.0.3
-zizmor==1.32.0
-semgrep==1.189.0
+ruff==0.17.8
+pyyaml==6.0.5
+zizmor==1.33.1
+semgrep==1.190.0

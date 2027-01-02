@@ -1,0 +1,16 @@
+# Locked Python tools of the ci-iac image (CI-039, SC-DEP-008). Nothing here is
+# built or shipped: package = false. uv.lock has the hashes, and Dependabot updates
+# both files through package-ecosystem uv.
+#
+# Regenerate the lock after a change here with `uv lock --project docker/ci-iac`.
+[project]
+name = "ci-iac-tools"
+version = "0"
+requires-python = "==3.13.*"
+dependencies = []
+
+[dependency-groups]
+image = ["ansible-lint==26.11.1"]
+
+[tool.uv]
+package = false
