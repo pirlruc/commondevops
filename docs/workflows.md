@@ -735,6 +735,12 @@ action; the deprecated names, `id+` and `LicenseRef-` pass, a family such as
 `GPL` or `CC-BY-NC` does not. A package without a licence is named and
 passes. No input leaves a package out.
 
+The three files come from the commit of this workflow through the contents
+API, not from a second checkout: CodeQL reads a checkout with a `ref` in a
+pull request job as the head of the pull request
+(`actions/untrusted-checkout/medium`). The caller token must read this
+repository, as it must for a checkout.
+
 ## `common-buf.yml`
 
 Runs `buf lint`, then `buf breaking` against the pull-request base ref, or

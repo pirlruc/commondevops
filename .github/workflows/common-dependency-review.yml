@@ -68,19 +68,26 @@ jobs:
           fi
           echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
 
-      - name: Checkout the scripts of this workflow
+      # A fetch at the commit, not a second checkout: CodeQL reads any checkout
+      # with a ref in a pull request job as the head of the pull request.
+      - name: Fetch the scripts of this workflow
         if: inputs.deny_licenses != ''
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: pirlruc/commondevops
-          ref: ${{ steps.self.outputs.pin }}
-          persist-credentials: false
-          path: _commondevops
-          sparse-checkout: |
-            scripts/dependency_licenses.py
-            scripts/license_gate.py
-            scripts/spdx-license-ids.txt
-          sparse-checkout-cone-mode: false
+        env:
+          JOB: ${{ toJSON(job) }}
+          PIN: ${{ steps.self.outputs.pin }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source="$(jq -r '.workflow_repository // ""' <<< "${JOB}")"
+          if [[ ! "${source}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+            echo "::error::GitHub did not name the repository of this workflow"
+            exit 1
+          fi
+          mkdir -p _commondevops/scripts
+          for name in dependency_licenses.py license_gate.py spdx-license-ids.txt; do
+            gh api -H "Accept: application/vnd.github.raw+json" \
+              "repos/${source}/contents/scripts/${name}?ref=${PIN}" > "_commondevops/scripts/${name}"
+          done
 
       - name: Dependency review
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
