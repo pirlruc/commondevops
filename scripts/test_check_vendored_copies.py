@@ -28,10 +28,10 @@ def caller(root: Path, *headers: str, body: str = '"""Text."""\n') -> Path:
     ("header", "body", "code", "text"),
     [
         (HEAD.format(NEW), '"""Text."""\n', 0, "ok (1 compared, 0 listed)"),
-        (HEAD.format(OLD), '"""Text."""\n', 1, f"is o/tools@v2 ({OLD[:12]}), and the workflows pin {NEW[:12]}"),
+        (HEAD.format(OLD), '"""Text."""\n', 1, f"is o/tools@v2 ({OLD[:12]}), and the workflows and submodules pin {NEW[:12]}"),
         ("# Vendored from o/tools@v2 scripts/copy0.py\n", '"""Text."""\n', 1, "(no commit)"),
         (HEAD.format(NEW), '"""Edited."""\n', 1, "differs from scripts/copy0.py at o/tools@v2"),
-        ("# Vendored from o/other@1.0.0 common/scripts/x.py\n", '"""Edited."""\n', 0, "no workflow pins that repository"),
+        ("# Vendored from o/other@1.0.0 common/scripts/x.py\n", '"""Edited."""\n', 0, "no workflow or submodule pins that repository"),
         ("# Vendored by hand.\n", '"""Edited."""\n', 0, "ok (0 compared, 0 listed)"),
     ],
 )
