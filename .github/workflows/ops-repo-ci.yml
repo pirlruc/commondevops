@@ -316,14 +316,20 @@ jobs:
           ref: ${{ inputs.scripts_ref || github.sha }}
           path: tool
           persist-credentials: false
-          sparse-checkout: scripts/check_nested_pins.py
+          sparse-checkout: |
+            scripts/check_nested_pins.py
+            scripts/scaffold-requirements.txt
           sparse-checkout-cone-mode: false
       - name: Compare nested pins with the newest releases
         env:
           GH_TOKEN: ${{ github.token }}
           REPOS: ${{ inputs.nested_pin_repos }}
           MAX_DAYS: ${{ inputs.nested_pin_max_days }}
-        run: python3 tool/scripts/check_nested_pins.py caller --repos "${REPOS}" --max-days "${MAX_DAYS}"
+        run: |
+          set -euo pipefail
+          python3 -m venv .ci-venv
+          .ci-venv/bin/pip install -q --require-hashes -r tool/scripts/scaffold-requirements.txt
+          .ci-venv/bin/python tool/scripts/check_nested_pins.py caller --repos "${REPOS}" --max-days "${MAX_DAYS}"
 
   ignore-horizon:
     if: inputs.check_ignore_horizon
@@ -512,7 +518,7 @@ jobs:
           .ci-venv/bin/pip install -q --require-hashes -r tool/scripts/scaffold-requirements.txt
           status=0
           if [ "${POLICY}" = "true" ]; then
-            python3 tool/scripts/check_concurrency_groups.py caller/.github/workflows || status=$?
+            .ci-venv/bin/python tool/scripts/check_concurrency_groups.py caller/.github/workflows || status=$?
             .ci-venv/bin/python tool/scripts/check_workflow_permissions.py caller/.github/workflows || status=$?
             .ci-venv/bin/python tool/scripts/check_artifact_retention.py caller || status=$?
           fi
