@@ -3252,6 +3252,21 @@ milestones:
         guardrail_refs:
         - SC-LIC-004
         - SC-LIC-005
+        tasks:
+        - id: CMN-OWNPKG-001-T1
+          status: open
+          title: Add an input with the exact name of the caller's own package
+          instructions:
+            files:
+            - .github/workflows/common-supply-chain.yml
+            - scripts/license_gate.py
+          verification:
+          - A pattern is refused, and a name that is not in the SBOM fails
+          - A third-party package with the same licence still fails
+          - The job summary names the package that was left out, and an empty input behaves as today
+          guardrail_refs:
+          - SC-LIC-004
+          - SC-LIC-005
       - id: CMN-BOTCHECKS-001
         status: open
         title: Run the parts of a check that need no token on Dependabot pull requests
