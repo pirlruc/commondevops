@@ -69,3 +69,33 @@ def test_identity_fails_on_an_error_answer(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setattr(upload_scans, "curl", lambda *_: (500, ""))
     with pytest.raises(SystemExit, match="no identity token"):
         upload_scans.identity("https://a.example/api/v2/reimport-scan/")
+
+
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [
+        ("common-infra-lint-results/zizmor.sarif", "SARIF"),
+        ("audit/pip-audit.json", "pip-audit Scan"),
+        ("quality-security-artifacts/pip_audit.json", "pip-audit Scan"),
+        ("quality-security-artifacts/bandit.json", "Bandit Scan"),
+        ("mobsf/mobsf.json", "Mobsfscan Scan"),
+    ],
+)
+def test_scan_type_of_a_scanner_report(name: str, kind: str) -> None:
+    assert upload_scans.scan_type(Path(name)) == kind
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "x/mobsf.sarif",
+        "x/osv.sarif",
+        "x/dockle.json",
+        "x/pip_audit.stderr",
+        "x/bandit.txt",
+        "x/other.sarif",
+        "x/results.json",
+    ],
+)
+def test_a_file_of_another_name_is_not_sent(name: str) -> None:
+    assert upload_scans.scan_type(Path(name)) == ""

@@ -146,6 +146,11 @@ then `.github/scaffold/scripts/` search.
 | `scripts_dir` | `""` | Directory of the caller's YAML and link scripts |
 | `python_requirements` | `""` | Hash-locked requirements used for ruff and YAML parse |
 
+The linter of this repository is the github-scaffold one (DOC-LINT-001): a link of
+a `.md` file resolves from the folder of its file, and only an `.mdc` rule falls
+back to the repository root. A link that leaves the repository or names an
+absolute path fails. Code fences are skipped, inline code is not.
+
 With `pinned_link_lint: true` the caller needs no copy of `lint-doc-links.py`.
 Run the same linter locally from a checkout of commondevops at the pinned
 revision:
@@ -207,6 +212,7 @@ for gitleaks ranges. Prefer `ghcr.io/pirlruc/ci-lint` for the same toolset.
 | `sbom_artifact` | `""` | Artifact of an earlier job of the same run that has the file |
 | `license_deny_list` | `"[]"` | JSON array string for `spdx-deny` |
 | `license_engine` | `grant` | `grant` or `spdx-deny`. `spdx-deny` reads the concluded and the declared license of each package, and fails without an SBOM |
+| `license_own_package` | `""` | Exact name of the caller's own package, which `spdx-deny` leaves out (SC-LIC-005). The job summary names it. A pattern, or a name that is not in the SBOM, fails |
 | `license_allow_list` | vendored | Grant patterns in `scripts/supply-chain.profile.thresholds.yml` (SC-LIC-001) |
 
 A directory scan does not see what Gradle, Cargo, or vcpkg resolved. Let the build
@@ -856,6 +862,20 @@ Only a push, a schedule, or a manual run on the default branch uploads. Any othe
 event, such as a pull request, ends with a notice, so a pull request cannot close
 findings. An address that does not answer warns and passes; a refused report, a
 report over 20 MiB, and a run without a report fail.
+
+Only a file with one of these names is sent, and the name picks the parser:
+
+| File | DefectDojo scan type |
+|------|----------------------|
+| `grype.json` | Anchore Grype |
+| `trivy.sarif`, `zizmor.sarif` | SARIF |
+| `sbom-cdx.json` | CycloneDX Scan |
+| `gitleaks.json` | Gitleaks Scan |
+| `semgrep.json` | Semgrep JSON Report |
+| `pip-audit.json`, `pip_audit.json` | pip-audit Scan |
+| `bandit.json` | Bandit Scan |
+| `mobsf.json` | Mobsfscan Scan |
+| `results.json` in a folder with `kics` in its name | KICS Scan |
 
 The caller's `if:` names the result of each job it needs (CI-071): a scan job that
 fails still sends its reports, and one that was skipped has none to send.

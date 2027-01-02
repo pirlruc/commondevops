@@ -14,6 +14,7 @@ from typing import Any
 
 import caller_harness as ch
 import check_concurrency_groups
+import check_workflow_jobs
 import pytest
 
 SHA = "a" * 40
@@ -144,3 +145,9 @@ def test_the_rendered_caller_passes_the_concurrency_check(tmp_path: Path) -> Non
     """The passing call of common-policy checks the caller-harness workflow itself (CI-002)."""
     ch.render(SOURCE, tmp_path, SHA, "o/second")
     assert check_concurrency_groups.main(["check", str(tmp_path / ".github" / "workflows")]) == 0
+
+
+def test_the_rendered_caller_passes_the_job_check(tmp_path: Path) -> None:
+    """The passing call of common-policy checks the jobs of the caller-harness workflow."""
+    ch.render(SOURCE, tmp_path, SHA, "o/second")
+    assert check_workflow_jobs.main(["check", str(tmp_path / ".github" / "workflows")]) == 0

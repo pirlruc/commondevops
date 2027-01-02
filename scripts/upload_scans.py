@@ -26,12 +26,18 @@ from pathlib import Path
 
 ENDPOINT = "/api/v2/reimport-scan/"
 MAX_BYTES = 20 * 1024 * 1024
+# The file name picks the parser, so a name here is a format that the parser reads (CMN-SCANUPLOAD-002).
 KINDS = {
     "grype.json": "Anchore Grype",
     "trivy.sarif": "SARIF",
     "sbom-cdx.json": "CycloneDX Scan",
     "gitleaks.json": "Gitleaks Scan",
     "semgrep.json": "Semgrep JSON Report",
+    "zizmor.sarif": "SARIF",
+    "pip-audit.json": "pip-audit Scan",
+    "pip_audit.json": "pip-audit Scan",
+    "bandit.json": "Bandit Scan",
+    "mobsf.json": "Mobsfscan Scan",
 }
 # Cloudflare answers with these when the tunnel or the server behind it is down. 0 is no answer.
 OFFLINE = frozenset({0, 502, 503, 504, 520, 521, 522, 523, 524, 530})
