@@ -113,21 +113,23 @@ def digest_of(reference: str) -> str:
     return str(json.loads(output)) if passed else excerpt(output)
 
 
-def image_signatures(references: list[str], identity: str) -> Iterator[str]:
+def image_signatures(references: list[str], identity: str, repository: str) -> Iterator[str]:
     """Yield the problem of each image without a valid signature."""
     for reference in references:
         options = ("--certificate-identity-regexp", identity, "--certificate-oidc-issuer", ISSUER)
-        passed, output = cosign(Path(), "verify", *options, reference)
+        bound = ("--certificate-github-workflow-repository", repository)
+        passed, output = cosign(Path(), "verify", *options, *bound, reference)
         if not passed:
             yield f"{reference}: the signature does not verify: {excerpt(output)}"
 
 
-def image_problems(body: str, identity: str) -> Iterator[str]:
+def image_problems(body: str, identity: str, repository: str) -> Iterator[str]:
     """Yield the problems of the digest tables in the release notes.
 
     Args:
         body: Release notes.
         identity: Certificate identity regexp of the images. Empty skips the signature.
+        repository: ``owner/name`` that has to be in the certificate of an image.
     """
     rows = _ROW.findall(body)
     if not rows:
@@ -139,7 +141,8 @@ def image_problems(body: str, identity: str) -> Iterator[str]:
         if (current := digest_of(reference)) != digest:
             yield f"{reference} does not resolve to {digest}: {current}"
     if identity:
-        yield from image_signatures(sorted({f"{name}@{index}" for name, _, index, _ in rows}), identity)
+        signed = sorted({f"{name}@{index}" for name, _, index, _ in rows})
+        yield from image_signatures(signed, identity, repository)
 
 
 def asset_problems(options: argparse.Namespace, folder: Path) -> Iterator[str]:
@@ -182,7 +185,8 @@ def main(argv: list[str]) -> int:
         problems += asset_problems(options, options.folder) if passed else [f"cannot download {options.tag}: {output}"]
     if options.images:
         passed, output = run("gh", "release", "view", options.tag, *source, "--json", "body", "--jq", ".body")
-        problems += image_problems(output, options.image_identity) if passed else [f"cannot read {options.tag}: {output}"]
+        found = image_problems(output, options.image_identity, options.repository)
+        problems += found if passed else [f"cannot read {options.tag}: {output}"]
     for problem in problems:
         print(f"::error::{problem}")
     print(f"{options.tag}: {len(problems)} problems")

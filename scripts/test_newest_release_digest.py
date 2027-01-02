@@ -87,7 +87,7 @@ def test_the_output_has_no_image_name(
 ) -> None:
     """Both lists are read, a literal image is left alone, and the log names the image."""
     items = [release("v2.0.0", draft=True), release("v2.0.0-rc", prerelease=True), release("v1.0.0", row("1.0.0", A))]
-    monkeypatch.setattr(n.subprocess, "check_output", lambda *_, **__: json.dumps(items))
+    monkeypatch.setattr(n.subprocess, "check_output", lambda *_, **__: json.dumps([items]))
     monkeypatch.setattr(n, "is_published", registry("1.0.0"))
     monkeypatch.setenv("REPOSITORY", "me/x")
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))

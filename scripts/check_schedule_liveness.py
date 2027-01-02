@@ -7,7 +7,8 @@ MTH-SCHED-001 ("a cron is late only after 24 hours past its window").
 Scans ``.github/workflows/*.yml`` and ``*.yaml`` for ``on.schedule[].cron``
 entries, evaluates each cron over the trailing 400 days to determine the most
 recent expected fire time and largest inter-fire period, and queries the GitHub
-Actions API for workflow state and latest schedule run.
+Actions API for workflow state and latest schedule run. With ``--issue`` one
+tracking issue stays open while a schedule has a finding.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ DEFAULT_GRACE_HOURS = 24.0
 HTTP_STATUS_RE = re.compile(rb"^HTTP/[0-9.]+\s+(\d{3})\b")
 MAX_RESPONSE_BYTES = 1_048_576
 REQUEST_TIMEOUT_SECONDS = 30
+ISSUE_MARKER = "<!-- schedule-liveness -->"
 
 Fetcher = Callable[[str, str], tuple[int, dict[str, Any]]]
 
@@ -639,6 +641,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Exit 1 when any liveness finding is reported",
     )
+    parser.add_argument(
+        "--issue",
+        action="store_true",
+        help="Keep one tracking issue open while there is a finding, through gh",
+    )
     return parser
 
 
@@ -699,6 +706,29 @@ def _emit_results(results: Sequence[LivenessResult], strict: bool) -> int:
     return 1 if strict else 0
 
 
+def sync_issue(repo: str, results: Sequence[LivenessResult]) -> None:
+    """Open or update one issue for the findings, and close it when there is none.
+
+    Args:
+        repo (str): Repository in ``OWNER/NAME`` form.
+        results (Sequence[LivenessResult]): Evaluated workflow results.
+
+    Raises:
+        OSError: ``gh`` cannot start.
+        subprocess.SubprocessError: ``gh`` failed or did not answer in time.
+    """
+    # Only --issue needs it, and a checkout of the check alone does not have it.
+    from tracking_issues import Reminder, sync
+
+    lines = [f"- `{item.workflow.rel_path}`: {item.finding}" for item in results if item.finding]
+    body = "\n".join(
+        [ISSUE_MARKER, "These schedules do not run as their cron says.", "", *lines, "",
+         "This issue closes when every schedule runs again."]
+    )
+    wanted = [Reminder("A scheduled workflow stopped running", body, ISSUE_MARKER)] if lines else []
+    sync(repo, wanted, ISSUE_MARKER, "Every schedule runs again.", dry_run=False)
+
+
 def _parse_now_and_grace(
     now_raw: str | None, grace_hours: float
 ) -> tuple[dt.datetime, dt.timedelta]:
@@ -746,7 +776,9 @@ def main(argv: list[str] | None = None, *, fetcher: Fetcher | None = None) -> in
             grace=grace,
             fetcher=fetcher or default_fetch,
         )
-    except (ApiError, ValueError, OSError) as exc:
+        if args.issue:
+            sync_issue(repo, results)
+    except (ApiError, ValueError, OSError, subprocess.SubprocessError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     return _emit_results(results, args.strict)

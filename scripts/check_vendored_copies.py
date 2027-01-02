@@ -97,8 +97,8 @@ def compare(copies: list[Copy], pins: dict[str, set[str]], read: Fetch) -> list[
 
 
 def copies_in(root: Path, folder: str) -> list[Copy]:
-    """Return the vendored scripts of one folder."""
-    files = sorted(path for path in (root / folder).glob("*") if path.suffix in (".py", ".sh"))
+    """Return the vendored scripts of one folder and its sub-folders."""
+    files = sorted(path for path in (root / folder).rglob("*") if path.suffix in (".py", ".sh") and path.is_file())
     return [copy for path in files if (copy := read_copy(root, path))]
 
 

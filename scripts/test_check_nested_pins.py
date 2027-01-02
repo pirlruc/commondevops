@@ -40,10 +40,11 @@ def check(tmp_path: Path, sha: str, *args: str, ref: str | None = None) -> int:
     folder = tmp_path / ".github" / "workflows"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "ci.yml").write_text(
-        f"scripts_ref: {LOOSE}\n"
-        f"    uses: {REPO}/.github/workflows/x.yml@{sha} # 1.0.0\n"
-        f"      scripts_ref: {ref or sha}\n"
-        f"    uses: other/repo/.github/workflows/y.yml@{LOOSE}\n"
+        f"env:\n  scripts_ref: {LOOSE}\n"
+        "jobs:\n"
+        f"  a:\n    uses: {REPO}/.github/workflows/x.yml@{sha} # 1.0.0\n"
+        f"    with:\n      scripts_ref: {ref or sha}\n"
+        f"  b:\n    uses: other/repo/.github/workflows/y.yml@{LOOSE}\n"
     )
     return cnp.main([str(tmp_path), "--repos", REPO, *args])
 
@@ -85,3 +86,33 @@ def test_nothing_to_compare_fails(tmp_path: Path) -> None:
     folder.mkdir(parents=True)
     (folder / "ci.yml").write_text("on: push\n")
     assert cnp.main([str(tmp_path), "--repos", REPO]) == 1
+
+
+def test_a_pin_belongs_to_its_job() -> None:
+    """A local job does not take the repository of the job above, and a comment is no pin."""
+    text = (
+        "on: push\n"
+        "jobs:\n"
+        "  a:\n"
+        f"    with:\n      scripts_ref: '{NEW}'\n"
+        f"    uses: {REPO}/.github/workflows/x.yml@{NEW} # 1.1.0\n"
+        "  b:\n"
+        "    uses: ./.github/workflows/y.yml\n"
+        f"    with:\n      scripts_ref: {OLD}\n"
+        f"    # uses: other/repo/.github/workflows/y.yml@{LOOSE}\n"
+        "  c:\n"
+        "    runs-on: x\n"
+        "    steps:\n"
+        f"      - uses: org/actions/.github/actions/z@{OLD}\n"
+        "      - run: echo\n"
+    )
+    assert cnp.pins_in(text) == {(REPO, NEW), ("org/actions", OLD)}
+
+
+def test_a_workflow_that_is_not_yaml_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A file that cannot be read has pins that nothing compares (CI-035)."""
+    folder = tmp_path / ".github" / "workflows"
+    folder.mkdir(parents=True)
+    (folder / "ci.yml").write_text("jobs: [\n")
+    assert cnp.main([str(tmp_path), "--repos", REPO]) == 1
+    assert "ci.yml" in capsys.readouterr().err

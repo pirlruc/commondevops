@@ -6,6 +6,11 @@ import re
 from pathlib import Path
 
 _ENTRY_ID = re.compile(r"^\s*- id:\s*(\S+)\s*$")
+_ITEM = re.compile(r"^(\s*)- ")
+# A comment after a plain or a quoted value. A "#" inside quotes is part of the value.
+_COMMENT = re.compile(
+    r"""^(\s*(?:- )?[A-Za-z_]+:(?:\s*(?:"[^"]*"|'[^']*'|[^"'#\s].*?))?)\s+#.*$"""
+)
 _ENTRY_FIELD = re.compile(r"^\s+(epic|approved_by|review|key|repo_value):\s*(.+?)\s*$")
 _GATE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):\s*(.*?)\s*$")
 _THRESHOLD = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):\s*(-?\d+(?:\.\d+)?)\s*(?:#.*)?$")
@@ -14,20 +19,30 @@ _THRESHOLD = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):\s*(-?\d+(?:\.\d+)?)\s*(?:#.
 _SKIP_PARTS = {".git", ".venv", "node_modules", "build", "build-host"}
 
 
+def _entry(line: str) -> dict[str, str] | None:
+    """Return the entry that a list item starts, or None when it has no leading id."""
+    matched = _ENTRY_ID.match(line)
+    return {"id": matched.group(1).strip("'\"")} if matched else None
+
+
 def parse_deviations(text: str) -> list[dict[str, str]]:
-    """Parse the flat deviation entries this check needs."""
+    """Parse the flat deviation entries this check needs.
+
+    A list item at the level of the entries ends the entry above it, so an item
+    that is not read never writes its fields there. A nested list does not.
+    """
     entries: list[dict[str, str]] = []
     current: dict[str, str] | None = None
-    for line in text.splitlines():
-        matched = _ENTRY_ID.match(line)
-        if matched:
-            current = {"id": matched.group(1)}
-            entries.append(current)
-            continue
-        if current is None:
-            continue
-        field = _ENTRY_FIELD.match(line)
-        if field:
+    level = 0
+    for raw in text.splitlines():
+        line = _COMMENT.sub(r"\1", raw)
+        item = _ITEM.match(line)
+        if item and (current is None or len(item.group(1)) <= level):
+            level = len(item.group(1))
+            current = _entry(line)
+            if current:
+                entries.append(current)
+        elif current and (field := _ENTRY_FIELD.match(line)):
             current[field.group(1)] = field.group(2).strip("'\"")
     return entries
 

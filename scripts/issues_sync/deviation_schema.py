@@ -1,3 +1,4 @@
+# Vendored from pirlruc/github-scaffold@1.23.0 (6147210a9d803e4d94833f325843cd50dc27fa9b).
 """JSON Schema validation for docs/guardrail-deviations.yml (S6).
 
 Validates the consumer's deviation file against the pinned guardrails pack's
