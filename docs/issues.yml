@@ -3766,17 +3766,22 @@ milestones:
         tasks:
         - id: CMN-MAINHEALTH-001-T1
           status: open
-          title: Add the failure reporter and the require_green_main input
+          title: Add the failure reporter and the green-main check
+          description: >-
+            The green-main check is its own reusable, common-green-main.yml, not an
+            input of common-version-preflight. Reading workflow runs needs actions:
+            read, and GitHub checks job permissions at startup, so the preflight
+            callers that grant only contents: read would stop starting.
           instructions:
             files:
-            - .github/workflows/
-            - .github/workflows/common-version-preflight.yml
+            - .github/workflows/common-main-health.yml
+            - .github/workflows/common-green-main.yml
             - scripts/tracking_issues.py
             - fixtures/harness/cases.yml
             - docs/workflows.md
           verification:
           - Two failed runs give one issue
-          - A failed latest run of one workflow fails the preflight, and a later green run of it passes
+          - A failed latest run of one workflow fails common-green-main, and a later green run of it passes
           guardrail_refs:
           - CI-084
           - REL-PUB-001
