@@ -7,7 +7,8 @@ differ from those of the build that published the image, the rescan fails on
 rules instead of news, or passes what the build would have failed.
 
 The build is a job that calls ``container-image-pipeline.yml`` with
-``image_name``. A rescan is an entry of the ``rescans`` JSON input of a job
+``image_name``, or ``container-build.yml`` directly with a literal
+``image_name``. When one image has both, the pipeline build counts. A rescan is an entry of the ``rescans`` JSON input of a job
 (the security orchestrator). An entry is matched to a build by the last path
 segment of its ``release_image`` or ``image``. For each match, the entry's
 ``ignorefile`` must equal the build's, and when the entry sets ``run_dockle``,
@@ -27,6 +28,7 @@ from typing import Any
 import yaml
 
 PIPELINE = "container-image-pipeline.yml"
+DIRECT_BUILD = "container-build.yml"
 DOCKLE_KEYS: tuple[str, ...] = ("dockle_ignore", "dockle_accept_files")
 
 
@@ -38,11 +40,13 @@ class Build:
         path (str): Workflow file of the build.
         ignorefile (str): Trivy ignore file, or an empty string.
         dockle (dict[str, frozenset[str]]): Names per dockle key.
+        direct (bool): The job calls ``container-build.yml`` and not the pipeline.
     """
 
     path: str
     ignorefile: str
     dockle: dict[str, frozenset[str]]
+    direct: bool = False
 
 
 @dataclass(frozen=True)
@@ -116,6 +120,33 @@ def _with(job: dict[str, Any]) -> dict[str, Any]:
     return inputs if isinstance(inputs, dict) else {}
 
 
+def _built_image(job: dict[str, Any]) -> tuple[str, bool]:
+    """Return the image that a job builds, and whether it calls the build directly.
+
+    A direct call takes a tag in ``image_name``. An expression there is the inner
+    call of a pipeline, whose name and rules are inputs of its caller.
+
+    Args:
+        job (dict[str, Any]): A job mapping.
+
+    Returns:
+        tuple[str, bool]: The image name, or an empty string for another job.
+    """
+    workflow = str(job.get("uses", "")).split("@", 1)[0].rsplit("/", 1)[-1]
+    name = str(_with(job).get("image_name") or "")
+    if workflow == PIPELINE:
+        return name, False
+    if workflow == DIRECT_BUILD and "${{" not in name:
+        return image_name(name), True
+    return "", False
+
+
+def _add(builds: dict[str, Build], name: str, build: Build) -> None:
+    """Keep a build of an image, unless it would replace a pipeline build with a direct one."""
+    if not build.direct or name not in builds or builds[name].direct:
+        builds[name] = build
+
+
 def builds_of(path: str, document: object) -> dict[str, Build]:
     """Collect the image builds of one workflow.
 
@@ -128,16 +159,17 @@ def builds_of(path: str, document: object) -> dict[str, Build]:
     """
     found: dict[str, Build] = {}
     for job in _jobs(document):
-        uses = str(job.get("uses", ""))
-        inputs = _with(job)
-        name = inputs.get("image_name")
-        if PIPELINE not in uses.split("@", 1)[0] or not name:
+        name, direct = _built_image(job)
+        if not name:
             continue
-        found[str(name)] = Build(
+        inputs = _with(job)
+        build = Build(
             path=path,
             ignorefile=str(inputs.get("ignorefile") or ""),
             dockle={key: names(inputs.get(key)) for key in DOCKLE_KEYS},
+            direct=direct,
         )
+        _add(found, name, build)
     return found
 
 
@@ -272,7 +304,8 @@ def _collect(documents: dict[str, object]) -> tuple[dict[str, Build], list[Resca
     rescans: list[Rescan] = []
     errors: list[str] = []
     for path, document in documents.items():
-        builds.update(builds_of(path, document))
+        for name, build in builds_of(path, document).items():
+            _add(builds, name, build)
         found, problems = rescans_of(path, document)
         rescans.extend(found)
         errors.extend(problems)
