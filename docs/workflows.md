@@ -162,6 +162,13 @@ revision:
 python3 <commondevops>/scripts/lint-doc-links.py --root .
 ```
 
+A caller whose scripts live in a private `.github/scaffold` submodule passes the
+secret `scaffold_token` (contents read on `pirlruc/github-scaffold`). The job then
+checks the scaffold out at the commit that the caller pins, and the hygiene check
+leaves it out. Without the secret, a step that needs a scaffold script fails and
+names the secret. Dependabot runs read only the Dependabot secrets: without it there,
+only the YAML and link steps that need the scaffold are left out, with a notice (CI-024).
+
 Doc repos still need `COMMONDEVOPS_READ_TOKEN` to fetch this private reusable
 and its `scripts/`. Ship the workflow first; wire callers after the token exists.
 

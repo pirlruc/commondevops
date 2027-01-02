@@ -15,5 +15,5 @@ def test_every_self_pin_names_a_release_tag() -> None:
         for line in path.read_text().splitlines()
         if "uses: pirlruc/commondevops/.github/actions/" in line and not line.lstrip().startswith("#")
     ]
-    assert len(lines) == 3
+    assert len(lines) == 4
     assert [line for line in lines if not re.search(r"@[0-9a-f]{40} # v\d+\.\d+\.\d+$", line)] == []

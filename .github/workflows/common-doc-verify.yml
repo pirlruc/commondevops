@@ -112,6 +112,11 @@ on:
       # read pirlruc/commondevops. Pass a PAT/fine-grained token with contents:read.
       checkout_token:
         required: false
+      # For a private .github/scaffold submodule (CMN-PRIVSUB-001). Dependabot
+      # runs read only the Dependabot secrets (CI-024).
+      scaffold_token:
+        description: Token with contents read on github-scaffold. It checks out .github/scaffold
+        required: false
   workflow_dispatch:
     inputs:
       blocking:
@@ -200,6 +205,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Decide how to read the scaffold
+        id: scaffold
+        env:
+          HAS_TOKEN: ${{ secrets.scaffold_token != '' }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          if [ "${HAS_TOKEN}" = true ]; then
+            echo "checkout=true" >> "${GITHUB_OUTPUT}"
+          elif [ "${ACTOR}" = "dependabot[bot]" ] && git ls-tree HEAD -- .github/scaffold | grep -q '^160000 '; then
+            echo "::notice::this Dependabot run has no scaffold_token, so the checks that need the scaffold are left out"
+            echo "left_out=true" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Checkout the pinned scaffold
+        if: steps.scaffold.outputs.checkout == 'true'
+        uses: pirlruc/commondevops/.github/actions/checkout-guardrails@23a49d1abb1e097001c4b668bbe3e39a64c21e72 # v6.35.0
+        with:
+          token: ${{ secrets.scaffold_token }}
+          repository: pirlruc/github-scaffold
+          path: .github/scaffold
+          secret_name: scaffold_token
 
       - name: Require an immutable scripts_ref (CI-034)
         working-directory: ${{ github.workspace }}
@@ -326,6 +353,7 @@ jobs:
         env:
           YAML_FILES: ${{ inputs.yaml_files }}
           YAML_GLOBS: ${{ inputs.yaml_globs }}
+          SCAFFOLD_LEFT_OUT: ${{ steps.scaffold.outputs.left_out }}
           SCRIPTS_DIR: ${{ inputs.scripts_dir }}
           PYTHON_REQUIREMENTS: ${{ inputs.python_requirements }}
         run: |
@@ -340,7 +368,12 @@ jobs:
             yaml_py=.github/scaffold/scripts/validate-yaml.py
           fi
           if [ ! -f "${yaml_py}" ]; then
-            echo "error: validate-yaml.py not in scripts_dir, scripts/, or .github/scaffold/scripts/ (CI-035)" >&2
+            if [ "${SCAFFOLD_LEFT_OUT}" = true ]; then
+              echo "::notice::validate-yaml.py is only in the scaffold, so this step is left out (CI-024)"
+              exit 0
+            fi
+            echo "error: validate-yaml.py not in scripts_dir, scripts/, or .github/scaffold/scripts/ (CI-035)." \
+              "A private .github/scaffold needs the scaffold_token secret." >&2
             exit 1
           fi
           if [ ! -x .ci-venv/bin/python ]; then
@@ -374,6 +407,7 @@ jobs:
         env:
           SCRIPTS_DIR: ${{ inputs.scripts_dir }}
           PINNED: ${{ inputs.pinned_link_lint }}
+          SCAFFOLD_LEFT_OUT: ${{ steps.scaffold.outputs.left_out }}
         run: |
           if [ "${PINNED}" = "true" ]; then
             python3 _commondevops/scripts/lint-doc-links.py --root .
@@ -390,7 +424,12 @@ jobs:
             links_py=.github/scaffold/scripts/lint-doc-links.py
           fi
           if [ ! -f "${links_py}" ]; then
-            echo "error: lint-doc-links.py not in scripts_dir, scripts/, or .github/scaffold/scripts/ (CI-035)" >&2
+            if [ "${SCAFFOLD_LEFT_OUT}" = true ]; then
+              echo "::notice::lint-doc-links.py is only in the scaffold, so this step is left out (CI-024)"
+              exit 0
+            fi
+            echo "error: lint-doc-links.py not in scripts_dir, scripts/, or .github/scaffold/scripts/ (CI-035)." \
+              "A private .github/scaffold needs the scaffold_token secret." >&2
             exit 1
           fi
           python3 "${links_py}"
@@ -416,12 +455,13 @@ jobs:
           HYGIENE_OWNERS: ${{ inputs.hygiene_owners }}
           HYGIENE_ALLOWED: ${{ inputs.hygiene_allowed_repos }}
           HYGIENE_EXCLUDE: ${{ inputs.hygiene_exclude }}
+          SCAFFOLD_EXCLUDE: ${{ steps.scaffold.outputs.checkout == 'true' && ',.github/scaffold/**' || '' }}
         run: |
           python3 _commondevops/scripts/check_doc_hygiene.py \
             --root . \
             --owners "${HYGIENE_OWNERS}" \
             --allowed "${HYGIENE_ALLOWED}" \
-            --exclude "${HYGIENE_EXCLUDE}"
+            --exclude "${HYGIENE_EXCLUDE}${SCAFFOLD_EXCLUDE}"
 
       - name: lychee
         id: lychee
