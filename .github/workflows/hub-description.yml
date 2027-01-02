@@ -19,7 +19,8 @@ permissions:
 
 concurrency:
   group: hub-description-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancelled: the push of the pages to Docker Hub has to end (CI-002).
+  cancel-in-progress: false
 
 jobs:
   # A job condition cannot read a secret, so a step decides for the jobs below.

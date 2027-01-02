@@ -15,7 +15,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A push to main finishes, so its upload is not cut short (CI-002, CI-058).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # CI-025 / CI-031 — caller grants the max scopes callees may request.
 permissions: {}
