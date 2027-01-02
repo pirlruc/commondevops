@@ -58,3 +58,17 @@ def test_extra_keys_and_missing_pack(repo: Path) -> None:
     assert drift.main([str(repo), "--extra", "mine theirs"]) == 0
     vendor(repo, "x: 1\n", pack="absent")
     assert drift.main([str(repo), "--extra", "mine"]) == 1
+
+
+def test_an_extra_key_that_the_pack_defines_is_compared(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """An extra name must not hide a key that the pack filled later."""
+    vendor(repo, 'a_max: 6\nmine: 1\n')
+    assert drift.main([str(repo), "--extra", "a_max mine"]) == 1
+    assert "a_max is ['6'], the pinned pack has ['5']" in capsys.readouterr().err
+
+
+def test_an_empty_pack_value_is_not_defined(repo: Path) -> None:
+    """The pack has license_allow_list: [], and the vendored extension lists patterns."""
+    (repo / "docs/guardrails/shell/profile.thresholds.yml").write_text(f"{PACK}license_allow_list: []\n")
+    vendor(repo, 'a_max: 5\nlicense_allow_list:\n  - "MIT"\n')
+    assert drift.main([str(repo), "--extra", "license_allow_list vuln_fail_on_severity"]) == 0

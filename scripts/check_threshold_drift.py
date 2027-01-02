@@ -3,8 +3,9 @@
 
 Every key of every ``scripts/<pack>.profile.thresholds.yml`` is compared with
 ``docs/guardrails/<pack>/profile.thresholds.yml``, lists included. A key the
-pack does not have fails unless the caller names it with ``--extra``. A run that
-compares nothing fails (CI-035).
+pack does not have fails unless the caller names it with ``--extra``. A named key
+that the pack defines is compared like any other. A run that compares nothing
+fails (CI-035).
 """
 
 from __future__ import annotations
@@ -24,7 +25,8 @@ def compare(name: str, vendored: str, pack: str, extra: set[str]) -> tuple[int, 
     compared = 0
     problems: list[str] = []
     for key, value in parse_gates(vendored).items():
-        if key in extra:
+        # An empty value in the pack defines nothing, so the extra key can fill it.
+        if key in extra and not upstream.get(key):
             continue
         if key not in upstream:
             problems.append(f"{name}: {key} is not in the pinned pack. Remove it, or name it as an extra key")
@@ -59,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", nargs="?", type=Path, default=Path("."))
     parser.add_argument("--vendored-dir", default="scripts")
-    parser.add_argument("--extra", default="", help="Space-separated keys the pack does not have")
+    parser.add_argument("--extra", default="", help="Space-separated keys the pack does not define")
     args = parser.parse_args(argv)
     compared, problems = check_repository(args.root, args.vendored_dir, set(args.extra.split()))
     if problems:
