@@ -115,7 +115,10 @@ def check_tree(root: Path, today: dt.date, limit: int) -> list[str]:
     for path in sorted(root.rglob("*")):
         check = _checker(path.name)
         if check and not path.relative_to(root).as_posix().startswith(SKIPPED):
-            found.extend(check(path, path.read_text(encoding="utf-8"), today, limit))
+            try:
+                found.extend(check(path, path.read_text(encoding="utf-8"), today, limit))
+            except ValueError as error:
+                found.append(f"{path}: {error}")
     return found
 
 
@@ -128,7 +131,7 @@ def main(argv: list[str]) -> int:
     else:
         thresholds = (root / "docs/guardrails/docker/profile.thresholds.yml").read_text(encoding="utf-8")
         limit = horizon_days(thresholds)
-    found = check_tree(root, dt.date.today(), limit)
+    found = check_tree(root, dt.datetime.now(dt.UTC).date(), limit)
     if found:
         print("\n".join(found), file=sys.stderr)
         return 1

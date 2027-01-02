@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 from pathlib import Path
+from types import SimpleNamespace
 
 import check_ignore_horizon as horizon
 import pytest
@@ -186,3 +187,32 @@ def test_only_the_two_submodules_are_skipped(tmp_path: Path) -> None:
     assert {line.split(":")[0] for line in horizon.check_tree(root, TODAY, LIMIT)} == {
         str(root / "docker/scaffold/.trivyignore")
     }
+
+
+def test_an_unreadable_date_names_the_file(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    """A day that does not exist is a finding of its file, not a traceback."""
+    monkeypatch.setenv("VULN_IGNORE_MAX_DAYS", "30")
+    (tmp_path / ".grype.yaml").write_text("# Review: 2027-02-30\nignore:\n")
+    assert horizon.main(["check", str(tmp_path)]) == 1
+    assert f"{tmp_path / '.grype.yaml'}: day is out of range" in capsys.readouterr().err
+
+
+def test_today_is_the_utc_date(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A run on a developer machine gives the answer of the runner."""
+
+    class Local(dt.date):
+        @classmethod
+        def today(cls) -> Local:
+            return cls(2000, 1, 1)
+
+    class Utc(dt.datetime):
+        @classmethod
+        def now(cls, tz: dt.tzinfo | None = None) -> Utc:
+            return cls(2000, 1, 2, tzinfo=tz)
+
+    seen: list[dt.date] = []
+    monkeypatch.setattr(horizon, "dt", SimpleNamespace(date=Local, datetime=Utc, UTC=dt.UTC))
+    monkeypatch.setattr(horizon, "check_tree", lambda root, today, limit: seen.append(today) or [])
+    monkeypatch.setenv("VULN_IGNORE_MAX_DAYS", "30")
+    assert horizon.main(["check", str(tmp_path)]) == 0
+    assert seen == [dt.date(2000, 1, 2)]

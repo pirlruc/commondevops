@@ -32,16 +32,35 @@ def gh(*args: str, payload: dict[str, str] | None = None) -> Any:
     return json.loads(done.stdout)
 
 
+def creators() -> list[str]:
+    """Return the authors whose issues the job manages.
+
+    The job token has no user, so its issues are the ones of ``AUTHOR``. A run
+    with a personal token also manages the issues of that person.
+    """
+    try:
+        login = str(gh("user")["login"])
+    except subprocess.CalledProcessError:
+        return [AUTHOR]
+    return list(dict.fromkeys((login, AUTHOR)))
+
+
 def open_reminders(repository: str, head: str) -> dict[str, dict[str, Any]]:
     """Return the open issues of one job by marker. Other authors do not count.
+
+    Of two issues with one marker, the one of the job token wins.
 
     Args:
         repository: ``owner/name``.
         head: Text that every marker of the job starts with.
     """
-    pages = gh("--paginate", "--slurp", f"repos/{repository}/issues?state=open&creator={AUTHOR}&per_page=100")
-    issues = (issue for page in pages for issue in page if "pull_request" not in issue)
-    return {body.splitlines()[0]: issue for issue in issues if (body := issue["body"] or "").startswith(head)}
+    base = f"repos/{repository}/issues?state=open&per_page=100"
+    found: dict[str, dict[str, Any]] = {}
+    for creator in creators():
+        pages = gh("--paginate", "--slurp", f"{base}&creator={creator}")
+        issues = (issue for page in pages for issue in page if "pull_request" not in issue)
+        found |= {body.splitlines()[0]: issue for issue in issues if (body := issue["body"] or "").startswith(head)}
+    return found
 
 
 def write(repository: str, item: Reminder, issue: dict[str, Any] | None) -> None:
