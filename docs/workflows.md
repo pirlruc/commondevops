@@ -567,7 +567,9 @@ closed. `run_shfmt: true` runs `shfmt --diff` (off by default on infra lint).
 `common-doc-verify` runs `shfmt` and `markdownlint-cli2` unless the caller
 turns them off, and runs `lychee` when that input is true. `common-ansible-verify` runs yamllint, ansible-lint, the caller's
 guardrail script, and Molecule. `playbooks` syntax-checks each named
-playbook. `public_submodules` inits those paths before the lint. `results_retention_days` on
+playbook. `public_submodules` inits those paths before the lint. Its
+`scripts_ref` input is deprecated and ignored, with a warning (CI-070), because
+the workflow checks out no commondevops script. `results_retention_days` on
 `common-supply-chain` defaults to 1. `common-secrets-sast` uploads redacted
 gitleaks and semgrep JSON when `upload_results` is true, kept for
 `results_retention_days` (default 1, CI-041).
@@ -1221,7 +1223,8 @@ request rate is only passed to the command, which has to keep it.
 
 For a repository that has some Python helper scripts and is not a Python package.
 No test at all is a failure. The tools come from the hash-locked requirements of
-this repository.
+this repository. The secret `checkout_token` (`contents:read` on
+`pirlruc/commondevops`) is optional while this repository is public.
 
 It runs the tests, branch coverage and, if asked, ruff check. It does not run
 mypy, the docstring gates, vulture, deptry, bandit, the complexity and

@@ -2,7 +2,8 @@ name: Common Ansible Verify (reusable)
 
 # ansible-lint, yamllint, the caller's guardrail script, and Molecule.
 # Token-free: it does not check out this private repo. Callers pin the
-# workflow SHA (CI-034) and keep scripts_ref equal to that pin.
+# workflow SHA (CI-034). scripts_ref is still accepted and is ignored with a
+# warning (CI-070).
 
 on:
   workflow_call:
@@ -47,7 +48,7 @@ on:
         type: boolean
         default: false
       scripts_ref:
-        description: Must equal the caller's uses pin (CI-034). Not checked out.
+        description: Deprecated and ignored (CI-070). The workflow checks out no commondevops script.
         required: false
         type: string
         default: ""
@@ -138,15 +139,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Require scripts_ref for cross-repo callers (CI-034)
+      - name: Warn about scripts_ref
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
-          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          if [[ "${REPO}" != "pirlruc/commondevops" && -z "${SCRIPTS_REF}" ]]; then
-            echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
-            exit 1
+          if [[ -n "${SCRIPTS_REF}" ]]; then
+            echo "::warning::scripts_ref is deprecated and ignored. This workflow checks out no commondevops script."
           fi
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
