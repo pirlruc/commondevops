@@ -85,13 +85,14 @@ concurrency:
 
 jobs:
   policy:
-    # The guardrails token is not a Dependabot secret (CI-024).
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 10
     permissions:
       contents: read
       actions: read
+    env:
+      # Dependabot gets no Actions secrets (CI-024). Only the step that needs one is left out.
+      LEFT_OUT: ${{ inputs.run_ignore_horizon && github.event.pull_request.user.login == 'dependabot[bot]' && secrets.guardrails_token == '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -165,9 +166,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 _commondevops/scripts/check_schedule_liveness.py . --repo "${GITHUB_REPOSITORY}"
 
+      - name: Say what a Dependabot run leaves out
+        if: env.LEFT_OUT == 'true'
+        run: |
+          set -euo pipefail
+          note="Scanner ignore dates were not checked: they need the secret guardrails_token, which a Dependabot run does not have."
+          echo "::notice::${note}"
+          echo "${note}" >> "${GITHUB_STEP_SUMMARY}"
+
       - name: Checkout guardrails
         id: guardrails
-        if: inputs.run_ignore_horizon
+        if: inputs.run_ignore_horizon && env.LEFT_OUT != 'true'
         continue-on-error: true
         uses: pirlruc/commondevops/.github/actions/checkout-guardrails@23a49d1abb1e097001c4b668bbe3e39a64c21e72 # v6.35.0
         with:
@@ -194,6 +203,10 @@ jobs:
           for result in ${RESULTS}; do
             [[ "${result}" == *=skipped ]] || ran+=("${result}")
           done
+          if ((${#ran[@]} == 0)) && [[ "${LEFT_OUT}" == "true" ]]; then
+            echo "Every selected check needs a secret that this run does not have."
+            exit 0
+          fi
           if ((${#ran[@]} == 0)); then
             echo "::error::every check is off (CI-035)"
             exit 1

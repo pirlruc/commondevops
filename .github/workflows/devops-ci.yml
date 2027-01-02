@@ -98,7 +98,6 @@ jobs:
       packs_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
 
   supply-chain:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
     permissions:
       contents: read
       actions: read

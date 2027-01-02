@@ -19,9 +19,16 @@ Shared inputs:
 | `runs_on` | string | `"ubuntu-24.04"` | JSON value for `runs-on`. A JSON array selects a self-hosted runner. The hosted default stays a versioned label (CI-043). |
 | `checkout_token` (secret) | string | — | PAT with `contents:read` on `pirlruc/commondevops` for private cross-repo callers |
 
-## Dependabot pull requests (secrets-sast and infra lint)
+## Dependabot pull requests
 
-`common-secrets-sast` and `common-infra-lint` also run on a Dependabot pull
+`common-policy`, `common-tofu-verify` and `common-sops-verify` run on a
+Dependabot pull request and leave out only the step whose secret is missing,
+with a notice and a line in the job summary (CI-024). `common-policy` leaves out
+the scanner ignore dates without `guardrails_token`. The tofu and SOPS checks
+are left out only when the job token cannot pull the `ci-iac` image, which then
+needs `container_token`; `host_mode` SOPS needs no secret.
+
+`common-secrets-sast`, `common-infra-lint` and `common-supply-chain` also run on a Dependabot pull
 request (CMN-DEPBOTSKIP-001), so most callers need no `if:` for the author.
 Dependabot gets no Actions secrets, so on such a run:
 

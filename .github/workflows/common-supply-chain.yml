@@ -146,8 +146,12 @@ env:
 
 jobs:
   supply-chain:
-    # CI-024
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    # CI-024: a Dependabot run gets no Actions secrets. The registry login and the scripts
+    # checkout use the job token then. Only a private image of this organization, which
+    # needs container_token, keeps the job from starting.
+    if: >-
+      github.event.pull_request.user.login != 'dependabot[bot]' ||
+      !startsWith(inputs.container_image, 'ghcr.io/pirlruc/')
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     # Private package. Debian ci-supply-chain 5.3.3 (CI-028). The SARIF job stays on the runner.
     container:
@@ -189,6 +193,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Say which token a Dependabot run uses
+        if: github.event.pull_request.user.login == 'dependabot[bot]'
+        working-directory: ${{ github.workspace }}
+        run: |
+          echo "Dependabot pull request: no Actions secrets (CI-024). The job token replaced container_token and checkout_token." \
+            >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Require an immutable scripts_ref (CI-034)
         working-directory: ${{ github.workspace }}
