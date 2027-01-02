@@ -3428,7 +3428,7 @@ milestones:
         acceptance_criteria:
         - A relative link resolves from the folder of its file; only an `.mdc` rule falls back to the repository
           root
-        - Links inside code fences and inline code are not checked
+        - Code fences and inline code are read as the canonical linter of the pinned github-scaffold reads them; the copy is byte for byte the same
         - The fork passes the fixture set of the canonical linter, copied with its version
         guardrail_refs:
         - DOC-LINT-001
