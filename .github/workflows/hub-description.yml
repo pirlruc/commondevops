@@ -1,6 +1,8 @@
 # Push Docker Hub Overviews without rebuilding images.
 # Push to main when a Hub page changes. workflow_dispatch remains.
 # A release event republishes images, so this workflow does not listen for it.
+# Docker Hub is opt-in: the jobs run only when the repository or organisation
+# variable DOCKERHUB_PUBLISH is true.
 
 name: Hub description
 
@@ -21,6 +23,7 @@ concurrency:
 
 jobs:
   ci-lint:
+    if: vars.DOCKERHUB_PUBLISH == 'true'
     permissions:
       contents: read
     uses: pirlruc/containerdevops/.github/workflows/container-hub-description.yml@ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0
@@ -34,6 +37,7 @@ jobs:
       DOCKERHUB_DESCRIPTION_TOKEN: ${{ secrets.DOCKERHUB_DESCRIPTION_TOKEN }}
 
   ci-supply-chain:
+    if: vars.DOCKERHUB_PUBLISH == 'true'
     permissions:
       contents: read
     uses: pirlruc/containerdevops/.github/workflows/container-hub-description.yml@ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0
@@ -47,6 +51,7 @@ jobs:
       DOCKERHUB_DESCRIPTION_TOKEN: ${{ secrets.DOCKERHUB_DESCRIPTION_TOKEN }}
 
   ci-iac:
+    if: vars.DOCKERHUB_PUBLISH == 'true'
     permissions:
       contents: read
     uses: pirlruc/containerdevops/.github/workflows/container-hub-description.yml@ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0
