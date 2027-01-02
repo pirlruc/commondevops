@@ -40,6 +40,7 @@ jobs:
       check_workflow_policy: true
       check_workflow_jobs: true
       check_rescan_parity: true
+      check_vendored_copies: true
       pinned_link_lint: true
       nested_pin_repos: pirlruc/containerdevops
       mount_runner_git: true
