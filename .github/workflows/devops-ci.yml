@@ -43,6 +43,7 @@ jobs:
       check_rescan_parity: true
       check_vendored_copies: true
       pinned_link_lint: true
+      run_dependabot_policy: true
       nested_pin_repos: pirlruc/containerdevops
       mount_runner_git: true
       scorecard_blocking: ${{ github.event.repository.private == false && (github.event_name != 'workflow_dispatch' || inputs.blocking) }}
@@ -57,6 +58,7 @@ jobs:
     secrets:
       repo_token: ${{ secrets.SCORECARD_TOKEN }}
       guardrails_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
+      scaffold_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
 
   # The default-branch ruleset requires the check context "pins / pins".
   pins:
@@ -245,6 +247,14 @@ jobs:
         with:
           token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
           sparse_checkout: python/profile.thresholds.yml
+      # The tests of the Dependabot step run the real checker of the scaffold.
+      - uses: ./.github/actions/checkout-guardrails
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        with:
+          token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
+          repository: pirlruc/github-scaffold
+          path: .github/scaffold
+          sparse_checkout: scripts/
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"

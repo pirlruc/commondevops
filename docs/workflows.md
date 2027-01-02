@@ -140,14 +140,16 @@ Needs `contents: read`. Cross-repo callers pass `checkout_token` and matching
 blocks by default, so set `blocking` in each call (CMN-BLOCKDEF-001).
 This workflow needs no job image.
 
-YAML parse and link lint use **caller-vendored** scripts
-(`scripts/validate-yaml.py`, `scripts/lint-doc-links.py`). A missing script
-fails the job (CI-035). This workflow does not clone sibling repos.
+YAML parse, link lint and the Dependabot policy use **the caller's** scripts
+(`validate-yaml.py`, `lint-doc-links.py`, `check-dependabot-from.py`), vendored
+or from its `.github/scaffold` submodule. A missing script fails the job
+(CI-035). This workflow does not clone sibling repos.
 
 Ruff is installed in a job-local venv from `python_requirements` when that input
 is set, otherwise from this repo's hash-locked `scripts/requirements.txt`.
 Empty path inputs skip that tool. `scripts_dir` is the caller directory that
-holds `validate-yaml.py` and `lint-doc-links.py`. Empty keeps the `scripts/`
+holds `validate-yaml.py`, `lint-doc-links.py` and `check-dependabot-from.py`.
+Empty keeps the `scripts/`
 then `.github/scaffold/scripts/` search.
 
 | Input | Default | Notes |
@@ -162,8 +164,28 @@ then `.github/scaffold/scripts/` search.
 | `hygiene_owners` | `""` | Comma-separated GitHub owners whose links are policed |
 | `hygiene_allowed_repos` | `""` | Comma-separated `owner/repo` globs that may be linked |
 | `hygiene_exclude` | changelog, issues, handoff, `docs/guardrails/**` | Paths the hygiene check skips |
-| `scripts_dir` | `""` | Directory of the caller's YAML and link scripts |
-| `python_requirements` | `""` | Hash-locked requirements used for ruff and YAML parse |
+| `run_dependabot_policy` | `false` | Check `.github/dependabot.yml` with `check-dependabot-from.py`. The next major release defaults to `true` |
+| `scripts_dir` | `""` | Directory of the caller's YAML, link and Dependabot scripts |
+| `python_requirements` | `""` | Hash-locked requirements used for ruff, YAML parse and the Dependabot policy |
+
+With `run_dependabot_policy: true` the job runs `check-dependabot-from.py` on the
+caller root (SC-DEP-001, SC-DEP-003, SC-DEP-006). It takes the first copy in
+`scripts_dir`, `scripts/`, and then `.github/scaffold/scripts/`, which needs
+`scaffold_token` when the submodule is private. `dependabot_registries.py` next to
+that copy runs too: with `.gitmodules`, every entry attaches a git registry
+(SC-DEP-005, GS-DEP-REGPIP-001). Without that file the log says so in a notice.
+Both scripts import the other `dependabot_*.py` modules next to them and need
+PyYAML, so a `python_requirements` file has to pin it. A caller without
+`.github/dependabot.yml` gets a notice.
+
+The cooldown floor is `dependency_update_cooldown_days` of
+`docs/guardrails/supply-chain/profile.thresholds.yml`. This job does not check
+the guardrails out, so without that file it copies in commondevops's
+`scripts/supply-chain.profile.thresholds.yml` and says so in a notice.
+
+github-scaffold 1.25.4 reads `exclude-newer` only from the root `pyproject.toml`.
+A `uv` entry of a sub-folder therefore does not have to wait a day longer than
+the `exclude-newer` of that folder.
 
 The linter of this repository is the github-scaffold one (DOC-LINT-001): a link of
 a `.md` file resolves from the folder of its file, and only an `.mdc` rule falls
@@ -183,7 +205,7 @@ secret `scaffold_token` (contents read on `pirlruc/github-scaffold`). The job th
 checks the scaffold out at the commit that the caller pins, and the hygiene check
 leaves it out. Without the secret, a step that needs a scaffold script fails and
 names the secret. Dependabot runs read only the Dependabot secrets: without it there,
-only the YAML and link steps that need the scaffold are left out, with a notice (CI-024).
+only the steps that need a scaffold script are left out, with a notice (CI-024).
 
 Doc repos still need `COMMONDEVOPS_READ_TOKEN` to fetch this private reusable
 and its `scripts/`. Ship the workflow first; wire callers after the token exists.
@@ -1517,9 +1539,16 @@ permissions).
 | `check_rescan_parity` | `false` | Fail when a `rescans` entry of the security orchestrator uses other `dockle_ignore`, `dockle_accept_files`, or `ignorefile` values than the build of the same image in this repository (a `container-image-pipeline` call, or else a `container-build` call with a literal `image_name`), or when no entry was compared. A scheduled rescan then fails only on news, such as a new advisory, and not on rules that drifted from the build (CI-047, CI-035) |
 | `check_vendored_copies` | `false` | Fail when a script with a `Vendored from <repository> <tag>` header differs from its source, or names another revision than the commit that the workflows or a submodule gitlink pin of that repository (CI-034). A copy from a repository that nothing pins is listed, not compared |
 | `pinned_link_lint` | `false` | Run the link linter of the pinned commondevops revision (see `common-doc-verify.yml`) |
+| `run_dependabot_policy` | `false` | Check `.github/dependabot.yml` (see `common-doc-verify.yml`). The next major release defaults to `true` |
 | `ruff_paths` | `""` | Paths for the doc-verify ruff check |
 | `yaml_files` | `""` | YAML files for the doc-verify parser |
 | `yaml_globs` | `""` | YAML globs for the doc-verify parser |
+
+| Secret | Required | Notes |
+|--------|----------|-------|
+| `repo_token` | no | Scorecard token. Empty uses `github.token` |
+| `guardrails_token` | no | Reads the private guardrails pin for the ignore horizon check |
+| `scaffold_token` | no | Contents read on `pirlruc/github-scaffold`. The doc lint checks `.github/scaffold` out with it, so pass it only when the caller has that submodule or its vendored copies need it. `check_vendored_copies` reads the sources with it; without it the job token is used, and a source that this token cannot read fails |
 
 ## `devops-security-orchestrator.yml`
 
