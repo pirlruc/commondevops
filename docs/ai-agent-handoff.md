@@ -87,13 +87,13 @@ public, so `checkout_token` is optional.
 | methodologies (links only; not a submodule) | tag **1.19.0** |
 | containerdevops (all `uses:` and `scripts_ref`) | tag **6.27.0** → `ddad4e921bbc52089d9b18ca6f1886cf6a3065ef` |
 | actions/checkout | `3d3c42e…` (v7.0.1) |
-| `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.22.0` index `sha256:b8fe6f88d6d5bdc5e574e2125792a64adefa78e30d1955b2acd20e58aff6d77c`. Actions amd64 `sha256:2794301842c92ac6c63b75bdae7ca4f833f4cc4d20ca28b23664bf0414af38b3`. |
-| `ghcr.io/pirlruc/ci-lint` (alpine) | `6.22.0-alpine` index `sha256:4ab44a2b4b58602b5d5e7c3bb325cd6c5089554400d6340c81c304a9b3b4b5d2`. Actions amd64 `sha256:127225b8d9093c27d65cd2530eceb55b17b47dfea32f54634296ba1550668fb1`. |
-| `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.22.0` index `sha256:6b451aebd6111ee1481f8deb1d5ee115e807befa4365a05ba40b18400f1ab118`. Actions amd64 `sha256:464d8a20de5ec25e493d845eaca52a0fd25b98aedf349689a4e2ef36742a8e8d`. |
-| `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.22.0-debian` index `sha256:c73961a206f7125d6e8f36b194f0a7b05cd75be85b4e861cf8bfd7749525b0ff`. Actions amd64 `sha256:9fd6f9e490cd81c60a4e8f71d31467f461ae3b075bda9c19f5eb05212e72fe47`. |
-| `ghcr.io/pirlruc/ci-iac` | `6.22.0` index `sha256:42a96fe97bb38792bf26b89597743c89333440ff65d821a6f2e43e3c614cb231`. Actions amd64 `sha256:3c5a74fbd056eaad2c3df1302a1a61e31e55ad9c18eceaaaedaa9ad538ea001b`. |
+| `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.36.0` index `sha256:43af004199ff9bb9f6bb80a525855b7896aaf14bdc9ec683c3888accfb9cbb6d`. Actions amd64 `sha256:d6d41226bf672c4aedc7409378375d4e48d2de0f7d67daccd8a94b295753e7f4`. |
+| `ghcr.io/pirlruc/ci-lint` (alpine) | `6.36.0-alpine` index `sha256:1d73943bdde2b29e76f5151a8864bf1548e05cfdeb3997aadb3670aa629fe6ad`. Actions amd64 `sha256:5c3cfa43e546d8b810bb6b0da7796c982cb4773ffbc9c7b7c548cc61990c3283`. |
+| `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.36.0` index `sha256:36e29e9fa39c60c7987d610e791947590f79bde8b78ff53349e56ef03a247836`. Actions amd64 `sha256:78f7818e77c224d4da6a993ca649d72763e8e033186e7e776bd376bac42072ff`. |
+| `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.36.0-debian` index `sha256:33aa9925e9cfa12d94efab3d6ebf641dcb2cb5ac86f537c711c81fb9f8bf0f81`. Actions amd64 `sha256:836652a9c09f03b20b52b5d0f341da2c58ae77ebc9169ad23d3208b56d81369f`. |
+| `ghcr.io/pirlruc/ci-iac` | `6.36.0` index `sha256:da31ab45e46f54c248ec1707aa0cfc8c609b67ec3e1aa47e42e3921d8630c091`. Actions amd64 `sha256:dd02dbc2b4bebbc0136bfd63acac43c932a7f36aa725bb26606a1ed131472251`. |
 | Release (reusables) | **v6.36.0**. Read the commit with `git rev-list -n1 <tag>`. |
-| Release (images) | ci-lint, ci-supply-chain, and ci-iac **6.22.0**. All signed with cosign 3. |
+| Release (images) | ci-lint, ci-supply-chain, and ci-iac **6.36.0** (with commondevops v6.36.0). All signed with cosign 3; the index digests verify too. |
 
 ## Local image sizes / posture (2026-08-12, `du -sxm /`)
 
@@ -176,8 +176,8 @@ python3 .github/scaffold/scripts/issues-sync.py \
   signatures, so verify Hub pulls against `ghcr.io`. The signer identity is
   containerdevops `container-publish.yml`, not a commondevops workflow. The packages
   are private, so an anonymous local `cosign verify` returns 401.
-  Images up to 6.22.0 have a signature on the `linux/amd64` digest only, not on
-  the digest of the tag. The next image release signs both (containerdevops 6.20.0).
+  Images up to 6.22.0 have a signature on the `linux/amd64` digest only. From
+  6.36.0 the index digests verify as well.
 - **buf and `.git`:** `common-buf` runs at the repository root and passes the
   directory, because buf reads `.git` for the breaking check.
 - **OpenSSL in the images:** the DHI bases ship 3.5.10. Do not upgrade it in a
@@ -252,7 +252,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Suggested next work
 
-1. Write the rebuilt image digests back in the next release. The #710 run showed that `GUARDRAILS_READ_TOKEN` reads github-scaffold (`docs / verify`, `script-tests` and `workflow-policy` passed); it is also needed as a Dependabot secret.
+1. Add `GUARDRAILS_READ_TOKEN` as a Dependabot secret too (the owner's step). The #710 run showed that it reads github-scaffold: `docs / verify`, `script-tests` and `workflow-policy` passed.
 2. After the release: sync the issues, then review the stale issue bodies (57 in the wave 22 dry run) and sync them with `--update`.
 3. Pin containerdevops 6.28.0 when it is released, for the Docker Hub push guard of the image workflows (CMN-NJORD-001-T3).
 4. The scheduled workflows stopped starting in autumn 2026; `schedule-liveness.yml` now reports it. Re-registering them needs the owner.
@@ -390,4 +390,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2027-01-02 — v6.36.0 released from #710; the image digests are written back in the next release. No deviation is open.*
+*Last updated: 2027-01-02 — v6.36.0 released from #710; 6.36.1 writes the 6.36.0 image digests back. No deviation is open.*
