@@ -15,7 +15,7 @@ from release_steps import run
 
 @pytest.mark.parametrize(
     ("name", "left_out"),
-    [("common-scaffold-verify.yml", "language pack check"), ("common-ansible-verify.yml", "docs/guardrails")],
+    [("common-scaffold-verify.yml", "deviation file was not compared with the pack and the language pack check"), ("common-ansible-verify.yml", "docs/guardrails")],
 )
 def test_only_dependabot_is_told(tmp_path: Path, name: str, left_out: str) -> None:
     """The line names what did not run and the secret, and a person gets none."""
