@@ -1,7 +1,8 @@
 name: Common Policy (reusable)
 
 # Checks that read the caller repository and need no build: the dates of scanner
-# ignores, the policy of the workflow files, and silent schedules. One job, so a
+# ignores, the policy of the workflow files, silent schedules, and the release tag
+# filter. One job, so a
 # caller pays for one runner. Callers grant contents: read and actions: read.
 
 on:
@@ -24,6 +25,11 @@ on:
         default: true
       run_schedule_liveness:
         description: Warn when a schedule has not run for two periods plus 24 hours (CI-072)
+        required: false
+        type: boolean
+        default: true
+      run_tag_format:
+        description: Fail on a release tag filter that does not fit the tags of the repository (REL-VER-004)
         required: false
         type: boolean
         default: true
@@ -62,6 +68,10 @@ on:
         description: Warn when a schedule has not run for two periods plus 24 hours (CI-072)
         type: boolean
         default: true
+      run_tag_format:
+        description: Fail on a release tag filter that does not fit the tags of the repository (REL-VER-004)
+        type: boolean
+        default: true
       concurrency_suffix:
         description: Distinguishes parallel calls of this workflow in one run
         type: string
@@ -97,6 +107,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The tag filter is compared with the newest release tag.
+          fetch-depth: 0
 
       # github.workflow_sha is the caller. The job context has the commit of this file.
       - name: Read the commit of this workflow (CI-034)
@@ -129,6 +141,7 @@ jobs:
             scripts/cron_schedule.py
             scripts/gate-aggregate.sh
             scripts/scaffold-requirements.txt
+            scripts/tag_glob.py
             scripts/concurrency_texts.py
             scripts/workflow_result_names.py
             scripts/workflow_skip_needs.py
@@ -166,6 +179,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 _commondevops/scripts/check_schedule_liveness.py . --repo "${GITHUB_REPOSITORY}"
 
+      - name: Release tag filter
+        id: tag_format
+        if: inputs.run_tag_format
+        continue-on-error: true
+        run: python3 _commondevops/scripts/tag_glob.py .
+
       - name: Say what a Dependabot run leaves out
         if: env.LEFT_OUT == 'true'
         run: |
@@ -195,6 +214,7 @@ jobs:
             workflow_policy=${{ steps.workflow_policy.outcome }}
             workflow_jobs=${{ steps.workflow_jobs.outcome }}
             schedule_liveness=${{ steps.schedule_liveness.outcome }}
+            tag_format=${{ steps.tag_format.outcome }}
             guardrails=${{ steps.guardrails.outcome }}
             ignore_horizon=${{ steps.ignore_horizon.outcome }}
         run: |

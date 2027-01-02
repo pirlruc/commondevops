@@ -72,6 +72,7 @@ suppression_markers
 suppression_parse
 suppression_patterns
 suppression_rules
+tag_glob
 tenant_proof
 tenant_seeds
 version_preflight

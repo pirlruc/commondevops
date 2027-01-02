@@ -797,7 +797,7 @@ they cannot read Actions secrets.
 
 ## `common-policy.yml`
 
-Checks that read the caller repository and build nothing, in one job. The four
+Checks that read the caller repository and build nothing, in one job. The five
 parts are on by default, and a call with every part off fails (CI-035). The
 scripts come from the commit of the called workflow, so there is no
 `scripts_ref`. An ops repository gets the same checks from `ops-repo-ci.yml`.
@@ -808,6 +808,7 @@ scripts come from the commit of the called workflow, so there is no
 | `run_workflow_policy` | `true` | Fail on a concurrency group or a top-level permission that breaks the policy (CI-025, CI-058) |
 | `run_workflow_jobs` | `true` | Fail on a job skipped through its `needs`, a branch as the ref of a privileged job, or a shared result name (CI-034, CI-058, CI-071) |
 | `run_schedule_liveness` | `true` | Warn when a schedule has not run for two periods plus 24 hours (CI-072) |
+| `run_tag_format` | `true` | Fail when an `on.push.tags` filter, read as GitHub reads it, does not select the newest release tag, also selects the other tag shape, or is a regular expression (REL-VER-004). The shape comes from `release-please-config.json`, else from the newest tag |
 | `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
 
 ```yaml
