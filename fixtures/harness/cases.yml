@@ -376,6 +376,10 @@ cases:
     # scripts/test_guardrails_report.py covers a server that answers and one that does not.
     pass: {forseti_url: "https://findings.invalid"}
     fail: {forseti_url: "http://findings.invalid"}
+  common-main-health:
+    # The harness must not write issues, and its branch is not the default one.
+    pass: {results: '{"a": {"result": "failure"}}', dry_run: true, concurrency_suffix: pass}
+    fail: {results: '{}', dry_run: true, concurrency_suffix: fail}
   common-eol-watch:
     # The harness must not write issues, so the passing call only lists them.
     pass: {product: python, versions_file: eol/good.txt, dry_run: true, concurrency_suffix: pass}

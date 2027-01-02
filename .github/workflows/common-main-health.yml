@@ -1,0 +1,114 @@
+name: Common Main Health (reusable)
+
+# Keeps one issue open while a workflow fails on the default branch (CI-084).
+# Call it as the last job of that workflow, with needs on the other jobs,
+# if: always(), and results: ${{ toJSON(needs) }}. On another branch it writes
+# nothing. Callers grant contents: read and issues: write.
+
+on:
+  workflow_call:
+    inputs:
+      results:
+        description: toJSON(needs) of the calling job
+        required: true
+        type: string
+      dry_run:
+        description: Print the changes and write no issue
+        required: false
+        type: boolean
+        default: false
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+  workflow_dispatch:
+    inputs:
+      results:
+        description: toJSON(needs) of the calling job
+        required: true
+        type: string
+      dry_run:
+        description: Print the changes and write no issue
+        required: false
+        type: boolean
+        default: false
+      concurrency_suffix:
+        description: Distinguishes parallel calls of this workflow in one run
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+# Never cancelled: a cancelled run leaves a comment without the close (CI-002).
+concurrency:
+  group: >-
+    call-main-health-${{ github.workflow }}-${{ github.ref }}-${{ inputs.concurrency_suffix }}
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # github.workflow_sha is the caller. The job context has the commit of this file.
+      - name: Read the commit of this workflow (CI-034)
+        id: self
+        env:
+          JOB: ${{ toJSON(job) }}
+        run: |
+          set -euo pipefail
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not name the commit of this workflow"
+            exit 1
+          fi
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout the scripts of this workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pirlruc/commondevops
+          ref: ${{ steps.self.outputs.pin }}
+          persist-credentials: false
+          path: _commondevops
+          sparse-checkout: |
+            scripts/report_main_health.py
+            scripts/tracking_issues.py
+          sparse-checkout-cone-mode: false
+
+      - name: Keep the issue of this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULTS: ${{ inputs.results }}
+          WORKFLOW: ${{ github.workflow }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          args=(--repository "${GITHUB_REPOSITORY}" --workflow "${WORKFLOW}" --ref "${GITHUB_REF}")
+          args+=(--run-url "${RUN_URL}" --results "${RESULTS}")
+          if [[ "${DRY_RUN}" == "true" ]]; then
+            args+=(--dry-run)
+          fi
+          python3 _commondevops/scripts/report_main_health.py "${args[@]}"

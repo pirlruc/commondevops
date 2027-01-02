@@ -65,6 +65,7 @@ ops_local_tree
 ops_local_wait
 release_files
 release_verify
+report_main_health
 run_ops_local
 suppression_diff
 suppression_gates

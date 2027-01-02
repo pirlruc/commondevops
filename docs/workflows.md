@@ -76,6 +76,7 @@ or the reusable job fails at startup with no useful callee message.
 | `common-threshold-drift.yml` | `contents: read` |
 | `common-policy.yml` | `contents: read`, `actions: read` |
 | `common-deviation-reminder.yml` | `contents: read`, `issues: write` |
+| `common-main-health.yml` | `contents: read`, `issues: write` |
 | `common-eol-watch.yml` | `contents: read`, `issues: write` |
 | `common-scan-upload.yml` | `contents: read`, `actions: read`, `id-token: write` |
 | `common-guardrails-report.yml` | `contents: read`, `id-token: write` |
@@ -872,6 +873,31 @@ it from a schedule.
 | Input | Default | Notes |
 |-------|---------|-------|
 | `days` | `8` | A weekly schedule needs at least 8, so no date falls between two runs |
+| `dry_run` | `false` | Print the changes and write no issue |
+
+## `common-main-health.yml`
+
+Keeps one issue open while a workflow fails on the default branch (CI-084), so a
+failed scheduled run is seen. Each workflow has its own issue, titled
+`<workflow> fails on <branch>`. The next failure updates it, and a run without a
+failed or cancelled job closes it. A cancelled run and any other branch change
+nothing. Call it as the last job:
+
+```yaml
+  main-health:
+    if: always()
+    needs: [tests, docs]
+    permissions:
+      contents: read
+      issues: write
+    uses: pirlruc/commondevops/.github/workflows/common-main-health.yml@<sha> # <tag>
+    with:
+      results: ${{ toJSON(needs) }}
+```
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `results` | required | `toJSON(needs)`. A value without a job fails |
 | `dry_run` | `false` | Print the changes and write no issue |
 
 ## `common-scan-upload.yml`
