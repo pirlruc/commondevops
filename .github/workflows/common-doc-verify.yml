@@ -1,6 +1,7 @@
 name: Common Doc Verify (reusable)
 
-# Shellcheck, ruff, caller-vendored YAML parse, and markdown link lint.
+# Shellcheck, ruff, caller-vendored YAML parse and Dependabot policy, and
+# markdown link lint.
 # Intended for documentation repos (guardrails, methodologies, github-scaffold).
 # Cross-repo callers of a private checkout pass checkout_token with contents:read.
 # A public checkout uses github.token. Do not pass DEPENDABOT_GITHUB_TOKEN here.
@@ -84,9 +85,18 @@ on:
         required: false
         type: string
         default: "CHANGELOG.md,docs/issues.yml,docs/ai-agent-handoff.md,docs/guardrails/**"
+      run_dependabot_policy:
+        description: >-
+          Check .github/dependabot.yml with check-dependabot-from.py
+          (SC-DEP-001, SC-DEP-003, SC-DEP-006). The next major release defaults
+          to true
+        required: false
+        type: boolean
+        default: false
       scripts_dir:
         description: >-
-          Caller directory that holds validate-yaml.py and lint-doc-links.py.
+          Caller directory that holds validate-yaml.py, lint-doc-links.py and
+          check-dependabot-from.py.
           Empty keeps the scripts/ then .github/scaffold/scripts/ search.
         required: false
         type: string
@@ -165,6 +175,9 @@ on:
       hygiene_exclude:
         type: string
         default: "CHANGELOG.md,docs/issues.yml,docs/ai-agent-handoff.md,docs/guardrails/**"
+      run_dependabot_policy:
+        type: boolean
+        default: false
       scripts_dir:
         type: string
         default: ""
@@ -410,6 +423,53 @@ jobs:
           set +f
           .ci-venv/bin/python "${yaml_py}" "$@"
 
+      - name: Dependabot policy
+        id: dependabot
+        if: inputs.run_dependabot_policy
+        continue-on-error: true
+        env:
+          SCAFFOLD_LEFT_OUT: ${{ steps.scaffold.outputs.left_out }}
+          SCRIPTS_DIR: ${{ inputs.scripts_dir }}
+          PYTHON_REQUIREMENTS: ${{ inputs.python_requirements }}
+        run: |
+          if [ ! -f .github/dependabot.yml ]; then
+            echo "::notice::this repository has no .github/dependabot.yml, so there is no policy to check"
+            exit 0
+          fi
+          policy_py=""
+          if [ -n "${SCRIPTS_DIR}" ] && [ -f "${SCRIPTS_DIR}/check-dependabot-from.py" ]; then
+            policy_py="${SCRIPTS_DIR}/check-dependabot-from.py"
+          fi
+          if [ -z "${policy_py}" ]; then
+            policy_py=scripts/check-dependabot-from.py
+          fi
+          if [ ! -f "${policy_py}" ]; then
+            policy_py=.github/scaffold/scripts/check-dependabot-from.py
+          fi
+          if [ ! -f "${policy_py}" ]; then
+            if [ "${SCAFFOLD_LEFT_OUT}" = true ]; then
+              echo "::notice::check-dependabot-from.py is only in the scaffold, so this step is left out (CI-024)"
+              exit 0
+            fi
+            echo "error: check-dependabot-from.py not in scripts_dir, scripts/, or .github/scaffold/scripts/ (CI-035)." \
+              "A private .github/scaffold needs the scaffold_token secret." >&2
+            exit 1
+          fi
+          if [ ! -x .ci-venv/bin/python ]; then
+            python3 -m venv .ci-venv
+          fi
+          # --no-deps: this lock overrides two semgrep pins (scripts/ci-overrides.txt).
+          req=_commondevops/scripts/requirements.txt
+          nodeps=--no-deps
+          if [ -n "${PYTHON_REQUIREMENTS}" ]; then
+            req="${PYTHON_REQUIREMENTS}"
+            nodeps=
+          fi
+          test -f "${req}"
+          .ci-venv/bin/pip install -q ${nodeps:+"${nodeps}"} --require-hashes -r "${req}"
+          # The checker takes the caller root and reads the guardrails profile below it.
+          .ci-venv/bin/python "${policy_py}" .
+
       - name: Lint relative markdown links
         id: links
         if: inputs.run_link_lint
@@ -493,6 +553,7 @@ jobs:
           SHFMT: ${{ steps.shfmt.outcome }}
           RUFF: ${{ steps.ruff.outcome }}
           YAML: ${{ steps.yaml.outcome }}
+          DEPPOLICY: ${{ steps.dependabot.outcome }}
           LINKS: ${{ steps.links.outcome }}
           MDLINT: ${{ steps.markdownlint.outcome }}
           HYGIENE: ${{ steps.hygiene.outcome }}
@@ -503,6 +564,7 @@ jobs:
           if [ "${SHFMT}" != "skipped" ] && [ -n "${SHFMT}" ]; then set -- "$@" "shfmt=${SHFMT}"; fi
           if [ "${RUFF}" != "skipped" ] && [ -n "${RUFF}" ]; then set -- "$@" "ruff=${RUFF}"; fi
           if [ "${YAML}" != "skipped" ] && [ -n "${YAML}" ]; then set -- "$@" "yaml=${YAML}"; fi
+          if [ "${DEPPOLICY}" != "skipped" ] && [ -n "${DEPPOLICY}" ]; then set -- "$@" "dependabot=${DEPPOLICY}"; fi
           if [ "${LINKS}" != "skipped" ] && [ -n "${LINKS}" ]; then set -- "$@" "links=${LINKS}"; fi
           if [ "${MDLINT}" != "skipped" ] && [ -n "${MDLINT}" ]; then set -- "$@" "markdownlint=${MDLINT}"; fi
           if [ "${HYGIENE}" != "skipped" ] && [ -n "${HYGIENE}" ]; then set -- "$@" "hygiene=${HYGIENE}"; fi

@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- `common-doc-verify`: `run_dependabot_policy` runs the `check-dependabot-from.py` of the caller on `.github/dependabot.yml`, so an ignore without a review date or an entry without its own cooldown fails the job (SC-DEP-001, SC-DEP-003, SC-DEP-006, CMN-AUDIT22-001-T13). It is off by default; the next major release defaults it to true.
+
 ## [6.35.0] - 2027-01-01
 
 Workflow release: no image is republished.

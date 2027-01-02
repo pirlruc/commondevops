@@ -140,14 +140,16 @@ Needs `contents: read`. Cross-repo callers pass `checkout_token` and matching
 blocks by default, so set `blocking` in each call (CMN-BLOCKDEF-001).
 This workflow needs no job image.
 
-YAML parse and link lint use **caller-vendored** scripts
-(`scripts/validate-yaml.py`, `scripts/lint-doc-links.py`). A missing script
-fails the job (CI-035). This workflow does not clone sibling repos.
+YAML parse, link lint and the Dependabot policy use **caller-vendored** scripts
+(`scripts/validate-yaml.py`, `scripts/lint-doc-links.py`,
+`scripts/check-dependabot-from.py`). A missing script fails the job (CI-035).
+This workflow does not clone sibling repos.
 
 Ruff is installed in a job-local venv from `python_requirements` when that input
 is set, otherwise from this repo's hash-locked `scripts/requirements.txt`.
 Empty path inputs skip that tool. `scripts_dir` is the caller directory that
-holds `validate-yaml.py` and `lint-doc-links.py`. Empty keeps the `scripts/`
+holds `validate-yaml.py`, `lint-doc-links.py` and `check-dependabot-from.py`.
+Empty keeps the `scripts/`
 then `.github/scaffold/scripts/` search.
 
 | Input | Default | Notes |
@@ -162,8 +164,18 @@ then `.github/scaffold/scripts/` search.
 | `hygiene_owners` | `""` | Comma-separated GitHub owners whose links are policed |
 | `hygiene_allowed_repos` | `""` | Comma-separated `owner/repo` globs that may be linked |
 | `hygiene_exclude` | changelog, issues, handoff, `docs/guardrails/**` | Paths the hygiene check skips |
-| `scripts_dir` | `""` | Directory of the caller's YAML and link scripts |
-| `python_requirements` | `""` | Hash-locked requirements used for ruff and YAML parse |
+| `run_dependabot_policy` | `false` | Check `.github/dependabot.yml` with `check-dependabot-from.py`. The next major release defaults to `true` |
+| `scripts_dir` | `""` | Directory of the caller's YAML, link and Dependabot scripts |
+| `python_requirements` | `""` | Hash-locked requirements used for ruff, YAML parse and the Dependabot policy |
+
+With `run_dependabot_policy: true` the job runs `check-dependabot-from.py` of
+github-scaffold 1.25.4 or newer on the caller root (SC-DEP-001, SC-DEP-003,
+SC-DEP-006). The script imports the `dependabot_*.py` modules that sit next to it
+and needs PyYAML, so a `python_requirements` file has to pin it. A caller without
+`.github/dependabot.yml` gets a notice. The job does not check out
+`docs/guardrails`, so the cooldown floor of the pinned profile is not read there:
+an entry without its own cooldown fails, but the floor is 1 day. A local run with
+the submodule checked out applies the profile value.
 
 The linter of this repository is the github-scaffold one (DOC-LINT-001): a link of
 a `.md` file resolves from the folder of its file, and only an `.mdc` rule falls
@@ -183,7 +195,7 @@ secret `scaffold_token` (contents read on `pirlruc/github-scaffold`). The job th
 checks the scaffold out at the commit that the caller pins, and the hygiene check
 leaves it out. Without the secret, a step that needs a scaffold script fails and
 names the secret. Dependabot runs read only the Dependabot secrets: without it there,
-only the YAML and link steps that need the scaffold are left out, with a notice (CI-024).
+only the steps that need a scaffold script are left out, with a notice (CI-024).
 
 Doc repos still need `COMMONDEVOPS_READ_TOKEN` to fetch this private reusable
 and its `scripts/`. Ship the workflow first; wire callers after the token exists.
