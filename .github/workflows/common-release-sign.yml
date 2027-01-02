@@ -153,7 +153,8 @@ concurrency:
 
 jobs:
   release:
-    # CI-024
+    # CI-024: every step serves the publish, which needs contents: write, id-token,
+    # attestations, and the secret release_token. An unreviewed update signs nothing.
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 20
