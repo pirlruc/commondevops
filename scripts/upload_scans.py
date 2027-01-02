@@ -37,6 +37,7 @@ KINDS = {
     "pip_audit.json": "pip-audit Scan",
     "bandit.json": "Bandit Scan",
     "mobsf.json": "Mobsfscan Scan",
+    "dockle.json": "Dockle Scan",
 }
 # A CycloneDX SBOM has the name that its producer or the caller chose, so its ending counts.
 SBOM_ENDINGS = (".cdx.json", "-cdx.json")
