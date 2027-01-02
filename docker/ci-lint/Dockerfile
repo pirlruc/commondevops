@@ -73,7 +73,7 @@ LABEL org.opencontainers.image.title="ci-lint" \
       org.opencontainers.image.url="https://hub.docker.com/r/pirlruc/ci-lint" \
       org.opencontainers.image.documentation="https://hub.docker.com/r/pirlruc/ci-lint" \
       org.opencontainers.image.vendor="pirlruc" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="Apache-2.0"
 
 COPY --from=dhi.io/shellcheck:0-debian13@sha256:034bc670936e6ac4a55940614c0f7161d96fce3e9d1f449d2c7e4d75cd620d25 \
   /usr/local/bin/shellcheck /usr/local/bin/shellcheck

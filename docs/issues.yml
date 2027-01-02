@@ -7485,7 +7485,7 @@ milestones:
       - REL-PUB-002
       tasks:
       - id: CMN-NJORD-001-T1
-        status: open
+        status: done
         title: Move the licence to Apache-2.0
         instructions:
           files:
@@ -7497,7 +7497,7 @@ milestones:
         guardrail_refs:
         - SC-LIC-003
       - id: CMN-NJORD-001-T2
-        status: open
+        status: done
         title: Add runs_on to every reusable Linux job
         instructions:
           files:

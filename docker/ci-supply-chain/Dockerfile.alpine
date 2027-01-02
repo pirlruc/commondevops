@@ -76,7 +76,7 @@ LABEL org.opencontainers.image.title="ci-supply-chain" \
       org.opencontainers.image.url="https://hub.docker.com/r/pirlruc/ci-supply-chain" \
       org.opencontainers.image.documentation="https://hub.docker.com/r/pirlruc/ci-supply-chain" \
       org.opencontainers.image.vendor="pirlruc" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="Apache-2.0"
 
 COPY --from=syft-build /out/syft /usr/local/bin/syft
 COPY --from=grype-build /out/grype /usr/local/bin/grype

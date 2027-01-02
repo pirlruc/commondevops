@@ -1008,6 +1008,7 @@ Only a file with one of these names is sent, and the name picks the parser:
 | `pip-audit.json`, `pip_audit.json` | pip-audit Scan |
 | `bandit.json` | Bandit Scan |
 | `mobsf.json` | Mobsfscan Scan |
+| `dockle.json` | Dockle Scan |
 | `results.json` in a folder with `kics` in its name | KICS Scan |
 
 The caller's `if:` names the result of each job it needs (CI-071): a scan job that
@@ -1525,7 +1526,7 @@ permissions).
 | `check_schedule_liveness` | `false` | Warn when a scheduled workflow has not run for two periods plus 24 hours (advisory, CI-063). Requires `actions: read` on the caller job |
 | `check_workflow_policy` | `false` | Fail on reusable concurrency-group (CI-058) or top-level permissions (CI-025) policy violations, and on an `upload-artifact` step without `retention-days` or above `actions_artifact_retention_days` (CI-041). A recorded CI-041 deviation with that key sets the limit. A reusable with a target input names an input in its group, and a dispatch branch compares `github.workflow` with its own name. Requires `contents: read` on the caller job |
 | `check_workflow_jobs` | `false` | Fail when a job depends on a skippable job without a status function and the named results (CI-071), when an optional ref input has no `github.sha` fallback, when a job with a write scope, or one that checks out another repository at its ref input, accepts a branch there (CI-034), or when the job `required` calls `common-required-jobs` and does not need every other job of its workflow (CI-044). A job that only a schedule starts can be left out |
-| `check_rescan_parity` | `false` | Fail when a `rescans` entry of the security orchestrator uses other `dockle_ignore`, `dockle_accept_files`, or `ignorefile` values than the `container-image-pipeline` build of the same image in this repository, or when no entry was compared. A scheduled rescan then fails only on news, such as a new advisory, and not on rules that drifted from the build (CI-047, CI-035) |
+| `check_rescan_parity` | `false` | Fail when a `rescans` entry of the security orchestrator uses other `dockle_ignore`, `dockle_accept_files`, or `ignorefile` values than the build of the same image in this repository (a `container-image-pipeline` call, or else a `container-build` call with a literal `image_name`), or when no entry was compared. A scheduled rescan then fails only on news, such as a new advisory, and not on rules that drifted from the build (CI-047, CI-035) |
 | `check_vendored_copies` | `false` | Fail when a script with a `Vendored from <repository> <tag>` header differs from its source, or names another revision than the commit that the workflows or a submodule gitlink pin of that repository (CI-034). A copy from a repository that nothing pins is listed, not compared |
 | `pinned_link_lint` | `false` | Run the link linter of the pinned commondevops revision (see `common-doc-verify.yml`) |
 | `ruff_paths` | `""` | Paths for the doc-verify ruff check |
