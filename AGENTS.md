@@ -55,7 +55,7 @@ Hand-authored workflow skills in `.cursor/skills/`:
 
 ## Subagent roles
 
-Source: `.cursor/agents/`. Claude Code runs the generated `.claude/agents/`. Antigravity has no subagents: load the `role-<name>` skill from the `scaffold` plugin. `.cursor/agent-models.yml` sets the model per tool (`<role>`, `claude.<role>`, `antigravity.<role>`); a missing entry is `inherit`.
+Source: `.cursor/agents/`. Claude Code runs the generated `.claude/agents/`, and Antigravity the subagents in the `scaffold` plugin's `agents/`. `.cursor/agent-models.yml` sets the model per tool (`<role>`, `claude.<role>`, `antigravity.<role>`); a missing entry is `inherit`.
 
 - `architect`
 - `architect-critical`
@@ -70,7 +70,7 @@ Source: `.cursor/agents/`. Claude Code runs the generated `.claude/agents/`. Ant
 1. Change one repository. A sibling checkout stays read-only unless the task names it.
 2. Route the work to a role. A high-blast-radius trigger (FFI or memory layout, a Lean spec, an infrastructure state migration, a public API or ABI, concurrency, auth) goes to `architect-critical`. Other design goes to `architect`, which hands off on the first trigger.
 3. C, C++, CMake, Rust, Lean, and JNI native code go to `systems-cv-engineer`. Screens, themes, SwiftUI views, CSS, and TSX go to `ui-designer`. Other Python, Kotlin, TypeScript, and Swift go to `app-engineer`. OpenTofu, Ansible, Dockerfiles, shell, and workflows go to `infra-engineer`.
-4. Start the role the way the tool allows. Cursor starts `.cursor/agents/<role>`. Claude Code starts the `.claude/agents/<role>` subagent. Antigravity has no subagents: load the `role-<role>` skill, or open a second agent with it. A tool that cannot start a role does the role inline and says which role it is acting as.
+4. Start the role the way the tool allows. Cursor starts `.cursor/agents/<role>`. Claude Code starts the `.claude/agents/<role>` subagent. Antigravity starts the `<role>` subagent of the `scaffold` plugin. A tool that cannot start a role does the role inline and says which role it is acting as.
 5. Plan, then route, then implement, then verify. Work is not done until real checks have passed and their output is pasted. The `verifier` role runs them where the tool can start it; otherwise the implementer runs them and pastes the output.
 6. Do not silence a failure. A new suppression, a skipped test, `sorry`, an empty catch, or a lowered gate does not pass. A cited deviation is the only exception (CI-067).
 7. After two failed attempts at the same error, hand the diagnosis to the `escalation` role, or stop and name the parent model to switch to. A rule file cannot change that model.
@@ -105,6 +105,10 @@ Source: `.cursor/agents/`. Claude Code runs the generated `.claude/agents/`. Ant
 
 When a task requires a gated action above, stop and ask, stating exactly what will be run.
 Approval is per action, not per session.
+
+## One writing session per checkout
+
+Before the first write, and after a restart, run `git status` and look for another session in this checkout. If one writes, stop writing or use your own worktree. Rerun a test that read files another session changed before you push.
 
 ## Branch naming
 
@@ -388,7 +392,7 @@ issue text by hand.
 
 Field definitions: [guardrails deviation rule](https://github.com/pirlruc/guardrails#deviation-rule).
 Process and approval flow:
-[guardrail-compliance.md](https://github.com/pirlruc/methodologies/blob/1.19.0/github-issue-adr/docs/process/guardrail-compliance.md).
+[guardrail-compliance.md](https://github.com/pirlruc/methodologies/blob/1.21.0/github-issue-adr/docs/process/guardrail-compliance.md).
 
 ## Related
 
@@ -399,7 +403,7 @@ Process and approval flow:
 
 # github-issue-adr methodology
 
-[github-issue-adr](https://github.com/pirlruc/methodologies/tree/1.19.0/github-issue-adr) is the methodology for every
+[github-issue-adr](https://github.com/pirlruc/methodologies/tree/1.21.0/github-issue-adr) is the methodology for every
 repo carrying this scaffold. Do not introduce a second decision-record format alongside it.
 
 ## Core model

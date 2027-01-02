@@ -1,0 +1,48 @@
+# Opt-in tag-time guardrails deviation reporter (GS-REPORT-001, REL-PUB-007).
+# Seeded into .github/workflows/guardrails-report.yml via `sync-templates.sh --with-report`.
+# Pin is forseti-report-action v1.1.0, under its owner NjordLabs (GS-REPORTACT-001).
+# Non-blocking by default (fail-on-error: false). Skips with a notice when the repository
+# or org variable FORSETI_URL is unset. The CF_ACCESS_* secrets reach Forseti through
+# Cloudflare Access; without them a protected server refuses the report.
+# It runs on release tags only (GS-BUG-11). The sync writes v[0-9]*.[0-9]*.[0-9]* when
+# the newest tag of the repository starts with v, so check-tag-format.sh passes.
+name: guardrails-report
+
+on:
+  push:
+    tags:
+      - "v[0-9]*.[0-9]*.[0-9]*"
+
+# CI-002
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+# CI-025
+permissions: {}
+
+jobs:
+  report:
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-24.04"') }}
+    timeout-minutes: 10 # CI-003
+    permissions:
+      contents: read
+      id-token: write # Forseti checks the job's identity token.
+    steps:
+      - name: Skip when FORSETI_URL is unset
+        if: vars.FORSETI_URL == ''
+        run: echo "::notice::FORSETI_URL is not configured; skipping the Forseti guardrails deviation report."
+
+      - name: Checkout repository metadata
+        if: vars.FORSETI_URL != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Report deviations to Forseti
+        if: vars.FORSETI_URL != ''
+        uses: NjordLabs/forseti-report-action@ad4d563d73c969f5cf8e6a395e0d9fa7f53caad3 # v1.1.0
+        with:
+          url: ${{ vars.FORSETI_URL }}
+          cf_access_client_id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          cf_access_client_secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
