@@ -183,15 +183,23 @@ jobs:
             dirs="${dirs}
           ${TEST_DIRS}"
           fi
-          printf '%s\n' "${dirs}" | while IFS= read -r dir; do
+          tested=0
+          while IFS= read -r dir; do
             dir="$(printf '%s' "${dir}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
             [ -n "${dir}" ] || continue
             case "${dir}" in
               \#*) continue ;;
             esac
             echo "tofu test ${dir}"
-            sh "${GITHUB_WORKSPACE}/_commondevops/scripts/run-in-ci-iac.sh" "${IMAGE}" sh -c "cd \"/workspace/${dir}\" && tofu init -backend=false -input=false && tofu test"
-          done
+            sh "${GITHUB_WORKSPACE}/_commondevops/scripts/run-in-ci-iac.sh" "${IMAGE}" sh -c 'cd "/workspace/$1" && tofu init -backend=false -input=false && tofu test' sh "${dir}"
+            tested=$((tested + 1))
+          done <<EOF
+          ${dirs}
+          EOF
+          if [ "${tested}" -eq 0 ]; then
+            echo "::error::test_directory and test_directories name no directory to test" >&2
+            exit 1
+          fi
 
       - name: Gate — OpenTofu
         if: always()

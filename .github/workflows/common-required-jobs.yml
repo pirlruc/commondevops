@@ -1,6 +1,8 @@
 name: Common Required Jobs (reusable)
 
 # Fail unless every job in the caller's needs map succeeded or was skipped.
+# A map in which every job was skipped fails unless allow_all_skipped is true
+# (CI-073).
 # The caller job sets if: always() and passes results: ${{ toJSON(needs) }}.
 # This workflow does not set if: always() (CMN-AGG-001, CI-031).
 
@@ -16,6 +18,11 @@ on:
         description: JSON object from toJSON(needs) on the caller job.
         required: true
         type: string
+      allow_all_skipped:
+        description: Pass when every needed job was skipped. Default false (CI-073).
+        required: false
+        type: boolean
+        default: false
       runs_on:
         description: >-
           JSON value for runs-on. The default is the GitHub-hosted
@@ -32,6 +39,9 @@ on:
         description: JSON object shaped like toJSON(needs).
         type: string
         default: '{"dispatch":{"result":"success"}}'
+      allow_all_skipped:
+        type: boolean
+        default: false
       runs_on:
         type: string
         default: '"ubuntu-24.04"'
@@ -54,6 +64,7 @@ jobs:
       - name: Require success or skipped
         env:
           RESULTS: ${{ inputs.results }}
+          ALLOW_ALL_SKIPPED: ${{ inputs.allow_all_skipped }}
         run: |
           python3 - <<'PY'
           import json
@@ -69,12 +80,17 @@ jobs:
               print("results must be a non-empty object", file=sys.stderr)
               sys.exit(1)
           bad = []
+          statuses = set()
           for name, result in data.items():
               status = result.get("result") if isinstance(result, dict) else None
+              statuses.add(status)
               if status not in ("success", "skipped"):
                   bad.append(f"{name}={status}")
           if bad:
               print("required jobs failed: " + ", ".join(bad), file=sys.stderr)
+              sys.exit(1)
+          if statuses == {"skipped"} and os.environ["ALLOW_ALL_SKIPPED"] != "true":
+              print("every needed job was skipped, so nothing ran (CI-073); see allow_all_skipped", file=sys.stderr)
               sys.exit(1)
           print("required jobs passed")
           PY

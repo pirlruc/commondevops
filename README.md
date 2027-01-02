@@ -57,7 +57,7 @@ private `ghcr.io/pirlruc` image with `container.credentials`.
 | [`common-python-scripts-test.yml`](.github/workflows/common-python-scripts-test.yml) | Tests, coverage, and ruff for a few Python helper scripts |
 | [`common-config-lint.yml`](.github/workflows/common-config-lint.yml) | YAML, JSON, TOML, JSON Schema, nginx, Caddy, and systemd files |
 | [`common-suppression-diff.yml`](.github/workflows/common-suppression-diff.yml) | Fail a diff that adds a suppression or lowers a gate |
-| [`common-required-jobs.yml`](.github/workflows/common-required-jobs.yml) | Fail unless every needed job succeeded or was skipped |
+| [`common-required-jobs.yml`](.github/workflows/common-required-jobs.yml) | Fail unless every needed job succeeded or was skipped, and at least one ran |
 
 See [docs/workflows.md](docs/workflows.md) for inputs, secrets, the caller-permission
 matrix, and examples.

@@ -595,7 +595,8 @@ Runs `scripts/check-tofu.sh` inside the caller-supplied `ci-iac` image:
 `tofu fmt -check -recursive`, `tflint --recursive`, and `tofu init
 -backend=false` plus `tofu validate` in every directory that commits a
 `.terraform.lock.hcl`. `test_directory` and newline-separated `test_directories`
-also run `tofu test` there. `concurrency_suffix` distinguishes parallel calls. The
+also run `tofu test` there; the step fails when they name no directory.
+`concurrency_suffix` distinguishes parallel calls. The
 job does not plan or apply. Pass `image` as a digest. `container_username`
 and `container_token` log in to GHCR; empty values use `github.actor` and
 `github.token`. `blocking` defaults to true. A repository with no `.tf`
@@ -606,7 +607,11 @@ files succeeds.
 Runs `scripts/check-sops-ciphertext.sh`. A `*.sops.*` file must contain
 SOPS metadata (`sops:` YAML, `"sops":` JSON, `[sops]` INI, or `sops_` dotenv)
 and `ENC[AES256_GCM` ciphertext, and must not contain a
-private key block. `.sops.yaml` must name a real Age recipient. Paths under
+private key block. Every value outside `sops:` must be `ENC[AES256_GCM,…]`.
+Empty and null values pass, and so does a value that the metadata of the file
+leaves in plain text (`unencrypted_suffix`, by default `_unencrypted`,
+`unencrypted_regex`, `encrypted_suffix` or `encrypted_regex`). YAML files
+need PyYAML, which the hosted image and `ci-iac` have. `.sops.yaml` must name a real Age recipient. Paths under
 `vendor/`, `docs/guardrails/`, and `.github/scaffold/` are skipped.
 `host_mode: true` runs the script on the runner and does not pull an image.
 Otherwise the job uses the `ci-iac` image. `container_username` and
@@ -683,8 +688,10 @@ The script comes from the `scripts_ref` checkout.
 
 The caller job sets `if: always()`, lists every blocking job in `needs`,
 and passes `results: ${{ toJSON(needs) }}`. The reusable fails when any
-result is not `success` or `skipped`. It does not set `if: always()`
-itself. `runs_on` defaults to `ubuntu-24.04`. No checkout and no token.
+result is not `success` or `skipped`, and when every result is `skipped`,
+because then nothing ran (CI-073). `allow_all_skipped: true` accepts that
+case. It does not set `if: always()` itself. `runs_on` defaults to
+`ubuntu-24.04`. No checkout and no token.
 
 ## `common-suppression-diff.yml`
 
