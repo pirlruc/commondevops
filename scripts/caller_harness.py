@@ -286,6 +286,14 @@ def run_group(source: Source, folder: Path, group: Group, scratch: Path) -> list
     return re.findall(r"^(ok|FAILED): ([\w-]+) /", done.stdout, re.MULTILINE)
 
 
+def call_results(lines: list[tuple[str, str]]) -> dict[str, bool]:
+    """Return whether each call passed. The runner gives one state per job, and one failed job fails the call."""
+    ended: dict[str, bool] = {}
+    for state, name in lines:
+        ended[name] = ended.get(name, True) and state == "ok"
+    return ended
+
+
 def run_local(source: Source, folder: Path) -> int:
     """Run every call with the local runner and compare the results."""
     results: list[tuple[str, str]] = []
@@ -295,8 +303,9 @@ def run_local(source: Source, folder: Path) -> int:
             found = run_group(source, folder, group, Path(scratch))
         silent += not found
         results += found
-    wrong = [name for state, name in results if (state == "ok") is not name.endswith("-pass")]
-    print(f"{len(results)} calls ran, {len(wrong)} with another result than expected", *wrong, sep="\n  ")
+    ended = call_results(results)
+    wrong = [name for name, passed in ended.items() if passed is not name.endswith("-pass")]
+    print(f"{len(ended)} calls ran, {len(wrong)} with another result than expected", *wrong, sep="\n  ")
     return int(bool(wrong) or bool(silent))
 
 

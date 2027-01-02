@@ -13,6 +13,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 - Every containerdevops pin moves from 6.27.0 to 6.28.0 (`46242787982d0d0ada255945672c7884c1480dfc`). In the three image publishes a failed cosign signature, attestation, provenance or platform check now fails the job (CI-070, CMN-NJORD-001-T3).
 
+### Fixed
+
+- `caller_harness.py local` judges each call, not each job line: a call failed when any of its jobs did, as the verdict job of the `push` mode sees it (CI-035, CMN-HARNESSLOCAL-001).
+
 ## [6.36.1] - 2027-01-02
 
 The reusables default to the ci-lint and ci-supply-chain 6.36.0 images that

@@ -100,6 +100,10 @@ def finished(stdout: str) -> Any:
         ("ok: a-pass / x (1 s)\nFAILED: a-fail / x (1 s)\n", 0),
         ("ok: a-pass / x (1 s)\nok: a-fail / x (1 s)\n", 1),
         ("0 jobs ran\n", 1),
+        # A call has one line per job. It failed when any of them did.
+        ("ok: a-fail / probe (1 s)\nFAILED: a-fail / scan / image (1 s)\n", 0),
+        ("FAILED: a-fail / scan (1 s)\nok: a-fail / upload (1 s)\n", 0),
+        ("ok: a-pass / probe (1 s)\nFAILED: a-pass / scan (1 s)\n", 1),
     ],
 )
 def test_a_local_run_compares_each_result(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, out: str, code: int) -> None:

@@ -7466,6 +7466,42 @@ milestones:
         - The daily run of this repository passes once the schedules start again
         guardrail_refs:
         - CI-072
+    - id: CMN-HARNESSLOCAL-001
+      status: done
+      title: Judge a local harness run per call, as the GitHub run does
+      decision: >-
+        In the context of the caller harness in local mode, facing a runner that
+        reports one line per job while a case expects one result per call, we
+        decided that a call fails when any of its jobs fails, to achieve the
+        same verdict on this machine and on GitHub, accepting that the local
+        run does not name the job that was expected to fail.
+      overview:
+        problem: >-
+          run_local of scripts/caller_harness.py compares each job line with the
+          result of its call, so a failing case of a reusable with a job that
+          passes before the failing one is reported as unexpected, as
+          container-published-rescan-fail of containerdevops is.
+        goal: The local mode gives each call one result, like the verdict job of the GitHub mode.
+      acceptance_criteria:
+      - A failing call with one passing and one failing job counts as failed
+      - A passing call with any failing job counts as failed
+      guardrail_refs:
+      - CI-035
+      tasks:
+      - id: CMN-HARNESSLOCAL-001-T1
+        status: done
+        title: Merge the job results of a call before the comparison
+        resolution: >-
+          run_local merges the lines of one call, and a call with any failed job
+          failed. The count names calls, not jobs.
+        instructions:
+          files:
+          - scripts/caller_harness.py
+          - scripts/test_caller_harness.py
+        verification:
+        - The new test cases fail before the fix and pass after it
+        guardrail_refs:
+        - CI-035
     - id: CMN-NJORD-001
       status: open
       title: Prepare the move to NjordLabs
