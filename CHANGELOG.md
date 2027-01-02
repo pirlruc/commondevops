@@ -5,8 +5,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+The licence changes from MIT to Apache-2.0, and the ci-lint, ci-iac and
+ci-supply-chain images are rebuilt.
+
+Callers that move to this release:
+
+- `common-required-jobs` is found by the workflow it calls, so an aggregate under any job name must need every other job, `upload-scans` and `doc-links-live` included (CI-044, CMN-REQNAME-001).
+- `common-policy` checks the release tag filter by default (`run_tag_format: true`); a glob such as `*` that also matches `v1.2.3` fails (REL-VER-004, CMN-TAGGLOB-001).
+- `common-scaffold-verify` can fail on an issue that the manifest does not own (`orphans: fail`; the default warns) (CMN-ORPHAN-001).
+- A shared check with `blocking: false` now warns that it does not block; the next major release defaults `blocking` to true (CMN-BLOCKDEF-001).
+- `common-dependency-review` passes its deny list to its own comparison, not to the action: each licence form is denied by its own name, `X WITH <exception>` is denied by `X`, and an entry that is no licence id fails.
+
 ### Added
 
+- Apache-2.0 `LICENSE` and `NOTICE`; the OCI licence label of the images and the image pages follow (CMN-NJORD-001-T1).
+- Every reusable Linux job takes `runs_on`, a JSON string that defaults to `"ubuntu-24.04"` (CI-018, CMN-NJORD-001-T2).
+- `common-guardrails-report`: sends the guardrail deviations of a release to Forseti with the job's identity token; `cf_access_client_id` and `cf_access_client_secret` pass a Cloudflare Access service token through (REL-PUB-007, CMN-REPORT-001).
+- `common-main-health` keeps one issue open while a workflow fails on the default branch, and `common-green-main` holds a release until the default branch is green at its commit (CI-084, REL-PUB-001, CMN-MAINHEALTH-001).
+- `schedule-liveness.yml` checks every day that the scheduled workflows of this repository ran, with `--strict`, and keeps one tracking issue (CI-072, CMN-SCHEDLIVE-001).
+- `common-scan-upload` sends the zizmor, pip-audit, bandit, mobsfscan and dockle reports and every CycloneDX SBOM named `*.cdx.json` or `*-cdx.json`; `common-infra-lint` saves `zizmor.sarif` as `common-infra-lint-results`; this repository sends its own scans and the rescans of its published images (CI-071, CMN-SCANUPLOAD-002).
+- `common-supply-chain`: `license_own_package` leaves the caller's own package out of the licence deny list, by exact name (SC-LIC-004, CMN-OWNPKG-001).
+- `common-doc-verify`: `scaffold_token` checks out a private `.github/scaffold` (CMN-PRIVSUB-001).
+- `common-token-audit` audits a `packages_token` and a `release_token` (CMN-PKGTOKEN-001).
+- `common-openapi-diff` accepts a breaking change when `info.version` rises a major version (APP-HTTP-004, CMN-OASMAJOR-001).
+- The rescan parity check also reads a build job that calls `container-build.yml` directly.
 - `common-doc-verify` and `ops-repo-ci`: `run_dependabot_policy` runs `check-dependabot-from.py` and `dependabot_registries.py` of the caller (`scripts/`, or the `.github/scaffold` checkout) on `.github/dependabot.yml`, so an ignore without a review date, an entry without its own cooldown, or an entry without a git registry next to a submodule fails the job (SC-DEP-001, SC-DEP-003, SC-DEP-005, SC-DEP-006, CMN-AUDIT22-001-T13). It is off by default; the next major release defaults it to true.
 - `ops-repo-ci`: the optional secret `scaffold_token` (contents read on github-scaffold) reaches the doc lint and `check_vendored_copies`. Without it the vendored-copies check uses the job token, which cannot read a private source.
 - Caller harness: a pair can name an `actor` and `open_issues`, which a local run applies with `run_ops_local.py --actor` and a stand-in `gh`; a push leaves such calls out.
@@ -15,12 +37,36 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- ci-lint and ci-iac lock their Python tools with uv (`uv.lock`, `.python-version`), each with its own Dependabot entry that waits 8 days next to `exclude-newer = "7 days"` (SC-DEP-013, GS-DEPCOOLDOWN-001, CMN-DEPACTIONS-001).
+- Image refresh: uv 0.14.0, hadolint 2.17.0, OpenTofu 1.13.14 (GHSA-9jm2-7fph-28cr), age 1.4.0 (`age-keygen` makes post-quantum keys by default, and one file cannot mix them with classic recipients), syft 1.58.0, grant 0.8.1, grype 0.124.0, semgrep 1.190.0, zizmor 1.33.1, ruff 0.17.8, wcmatch 13.0.2; Python 3.13.18; new base digests (CMN-SUPPLOCAL-001).
+- A Dependabot run leaves out only the step whose secret it lacks, and the job summary names the secret (CI-024, CMN-BOTCHECKS-001).
+- Docker Hub overviews are updated unless `DOCKERHUB_PUBLISH` is `false`, and only when the Docker Hub secrets exist (REL-PUB-002, CMN-NJORD-001-T3).
+- `devops-ci` cancels a run in progress only for a pull request; `devops-security` and `hub-description` never cancel (CI-002, CI-058).
+- The `scripts_ref` guards ask the job context for the repository of the running workflow, so they name no owner (CI-034).
+- `issues_sync`, `issues-sync.py` and `contract_lock.py` are re-vendored from github-scaffold 1.25.4, and this repository's CI compares its vendored copies, sub-folders and submodule pins included (CI-080, CMN-ISSUESVENDOR-001).
+- guardrails 1.25.3 and github-scaffold 1.25.4 (CMN-PIN-020). The CI-034 deviation is gone: the guards read `job.workflow_sha` (GR-JOBSHA-001, CMN-JOBSHA-001).
+- Dependabot updates the markdownlint lock of the doc lint (SC-DEP-001), and the three Docker `python` ignores carry a review date (SC-DEP-003).
 - `common-codeql` runs on a Dependabot pull request; it needs no secret (CI-024, CMN-BOTCHECKS-001).
 - `common-client-contract` runs on a Dependabot pull request and leaves out only what needs `contract_token` or `container_token`; the job summary says what (CI-024, CMN-BOTCHECKS-001).
 - The job summary of `common-scaffold-verify` and `common-ansible-verify` says what a Dependabot run leaves out without `packs_token` (CI-024, CMN-BOTCHECKS-001).
 
 ### Fixed
 
+- The suppression checker reads diff hunks by state, so a removed line that starts with `++` is content, not a header; it takes one prefix off each header and reads uncommitted files in a local run (CMN-AUDIT22-001-T1, CMN-SUPPLOCAL-001).
+- Reminders and tracking issues: UTC dates, quoted review dates, only the issues of the job token or the caller, and the ignore files of this repository only (CMN-AUDIT22-001-T2).
+- `read-thresholds.sh` returns no comment and no quote and fails on an empty value; threshold drift compares an extra key that the pack defines (CMN-AUDIT22-001-T3).
+- The release list is read to its end, and each job of a nested pin is checked (CMN-AUDIT22-001-T4).
+- The licence deny gate matches whole ids, so `GPL` no longer hits `LGPL-*`, and evaluates `OR` (CMN-AUDIT22-001-T5).
+- The caller harness keeps its base commit and reads a quoted `on` key (CMN-AUDIT22-001-T6).
+- `check-sops-ciphertext.sh` refuses a plaintext value, and `common-required-jobs` fails an aggregate whose jobs all skipped unless `allow_all_skipped` is set (CMN-AUDIT22-001-T7).
+- The scripts checkout takes `checkout_token`; `common-ansible-verify` ignores `scripts_ref` with a warning until the next major removes it (CMN-AUDIT22-001-T8).
+- The concurrency check requires a group in a caller workflow (CMN-AUDIT22-001-T9).
+- The image signature check binds the certificate to the signing repository (`--certificate-github-workflow-repository`, SC-SIGN-002, CMN-AUDIT22-001-T10).
+- Downloads are bounded in time and stay on https, and a percent-encoded secret in a log is found (CMN-AUDIT22-001-T11).
+- The vendored-copy check compares copies in sub-folders, and the mock API server is stopped before its folder is removed (CMN-AUDIT22-001-T12).
+- `common-secret-leak` reads only the logs of the containers the test started (CMN-LEAKSCOPE-001).
+- The link linter resolves relative links like the canonical linter of github-scaffold (CMN-LINKCONV-001).
+- `ops-repo-ci` runs the nested pin and concurrency checks with PyYAML, and pins `checkout-guardrails` at a released commit.
 - The local runner gives a called workflow each secret that the top caller passes, as CI does, with the host's token as a stand-in (CI-008).
 - Tests show that `common-secret-leak` does not read a container that existed before the test command, also when it is gone at the time of the read (CMN-LEAKSCOPE-001).
 - commondevops's pip and npm Dependabot entries attach the git registry, and the pip entry allows external code, so the updater can clone the submodules (SC-DEP-005).
