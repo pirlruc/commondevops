@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [6.36.1] - 2027-01-02
+
+The reusables default to the ci-lint and ci-supply-chain 6.36.0 images that
+v6.36.0 published. No image is republished.
+
+### Changed
+
+- `common-infra-lint`, `common-secrets-sast`, `ops-repo-ci` and `devops-security-orchestrator` default to `ci-lint` 6.36.0 (debian, linux/amd64 `sha256:d6d41226bf672c4aedc7409378375d4e48d2de0f7d67daccd8a94b295753e7f4`); `common-supply-chain` and `devops-security-orchestrator` to `ci-supply-chain` 6.36.0-debian (linux/amd64 `sha256:836652a9c09f03b20b52b5d0f341da2c58ae77ebc9169ad23d3208b56d81369f`). The image pages name the 6.36.0 digests (REL-PUB-005).
+
 ## [6.36.0] - 2027-01-02
 
 The licence changes from MIT to Apache-2.0, and the ci-lint, ci-iac and

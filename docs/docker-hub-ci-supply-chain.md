@@ -16,8 +16,8 @@ runtime — no `HEALTHCHECK`.
 
 | Tag | Meaning |
 |-----|---------|
-| `6.22.0` / `6.22.0-alpine` / `latest` / `latest-alpine` | Alpine index `sha256:6b451aebd6111ee1481f8deb1d5ee115e807befa4365a05ba40b18400f1ab118`, linux/amd64 `sha256:464d8a20de5ec25e493d845eaca52a0fd25b98aedf349689a4e2ef36742a8e8d` |
-| `6.22.0-debian` / `latest-debian` | Debian index `sha256:c73961a206f7125d6e8f36b194f0a7b05cd75be85b4e861cf8bfd7749525b0ff`, linux/amd64 `sha256:9fd6f9e490cd81c60a4e8f71d31467f461ae3b075bda9c19f5eb05212e72fe47` |
+| `6.36.0` / `6.36.0-alpine` / `latest` / `latest-alpine` | Alpine index `sha256:36e29e9fa39c60c7987d610e791947590f79bde8b78ff53349e56ef03a247836`, linux/amd64 `sha256:78f7818e77c224d4da6a993ca649d72763e8e033186e7e776bd376bac42072ff` |
+| `6.36.0-debian` / `latest-debian` | Debian index `sha256:33aa9925e9cfa12d94efab3d6ebf641dcb2cb5ac86f537c711c81fb9f8bf0f81`, linux/amd64 `sha256:836652a9c09f03b20b52b5d0f341da2c58ae77ebc9169ad23d3208b56d81369f` |
 | `6.10.1` / `6.10.1-alpine` | Previous Alpine index `sha256:5c828d2345c1d81d884edc060c7e67859793b0767a3cb20bbd47889c4fbad7ff`, linux/amd64 `sha256:3cd91af0e57827678edbe04d967eb515dde12f9dc532f990829b320f5db07261` |
 | `6.10.1-debian` / `latest-debian` | Debian index `sha256:6e88a5697e8a9663910e22a63d873279947f388b0d968307570362e476bafe7e`, linux/amd64 `sha256:4201515dd229bba26a4b275370f47f4c6ae7df52778408b0277336ee38c810ef` |
 | `5.6.1` / `5.6.1-alpine` | Previous Alpine index `sha256:e922f8f384919c8c242a6e71bd81b16cfa2b0debdff759b312cb774b4bc4121a` |
@@ -45,9 +45,9 @@ libc matters; prefer a digest in production.
 move `latest` off the SemVer tag — pin the digest, not `latest`.
 
 ```bash
-docker pull pirlruc/ci-supply-chain:6.22.0
-docker pull pirlruc/ci-supply-chain:6.22.0-debian
-docker pull pirlruc/ci-supply-chain@sha256:464d8a20de5ec25e493d845eaca52a0fd25b98aedf349689a4e2ef36742a8e8d
+docker pull pirlruc/ci-supply-chain:6.36.0
+docker pull pirlruc/ci-supply-chain:6.36.0-debian
+docker pull pirlruc/ci-supply-chain@sha256:78f7818e77c224d4da6a993ca649d72763e8e033186e7e776bd376bac42072ff
 ```
 
 ## Quick start
@@ -90,12 +90,12 @@ Signatures and provenance are stored on GHCR only. Docker Hub carries the same
 digest, so verify it against `ghcr.io`:
 
 ```bash
-docker pull pirlruc/ci-supply-chain@sha256:464d8a20de5ec25e493d845eaca52a0fd25b98aedf349689a4e2ef36742a8e8d
+docker pull pirlruc/ci-supply-chain@sha256:78f7818e77c224d4da6a993ca649d72763e8e033186e7e776bd376bac42072ff
 
 cosign verify \
   --certificate-identity-regexp '^https://github.com/pirlruc/containerdevops/\.github/workflows/container-publish\.yml@' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  ghcr.io/pirlruc/ci-supply-chain@sha256:464d8a20de5ec25e493d845eaca52a0fd25b98aedf349689a4e2ef36742a8e8d
+  ghcr.io/pirlruc/ci-supply-chain@sha256:78f7818e77c224d4da6a993ca649d72763e8e033186e7e776bd376bac42072ff
 ```
 
 Signing runs only when the source repository is public.
