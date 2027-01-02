@@ -1814,8 +1814,12 @@ milestones:
           goal: >-
             A caller attaches tracked files and an optional SBOM to
             the signed release bundle without a staging job.
-        description: >-
-          Proposal only, not yet scheduled for implementation.
+        description: |-
+          - Add an optional `static_files` input to `common-release-sign.yml` so callers can include tracked repo files in the signed release bundle without a pre-staging job.
+          - Add an optional `generate_sbom` input (using `.syft.yaml` when present) to generate, checksum, and sign a repository SBOM on release.
+          - Reference: `SC-PROV-001`, `SC-SBOM-001`.
+
+          *Proposal only — not yet scheduled for implementation.*
         decision: >-
           In the context of releases that ship static repository
           files (such as OpenAPI specs or schemas) alongside build
@@ -1964,8 +1968,8 @@ milestones:
           goal: >-
             A reusable job runs first in a release workflow and
             stops on both causes.
-        description: >-
-          Proposal only. Not scheduled.
+        description: |-
+          *Proposal only. Not scheduled.*
         decision: >-
           In the context of releases that start from a tag, facing
           runs that fail after an image or a package is already
@@ -1995,8 +1999,8 @@ milestones:
             A reusable job compares a published release with the
             list of assets that the caller expects, and verifies
             them.
-        description: >-
-          Proposal only. Not scheduled.
+        description: |-
+          *Proposal only. Not scheduled.*
         decision: >-
           In the context of signed releases, facing a release without
           its checksums or signatures, we decided on a reusable check
@@ -2025,8 +2029,8 @@ milestones:
           goal: >-
             The reusable release workflows accept a rehearsal mode
             that runs every step and publishes nothing.
-        description: >-
-          Proposal only. Not scheduled.
+        description: |-
+          *Proposal only. Not scheduled.*
         decision: >-
           In the context of release workflows that only a tag starts,
           facing patch versions that only repair the workflow, we
@@ -2057,6 +2061,8 @@ milestones:
           goal: >-
             A composite action starts a local mock server, and checks
             afterwards that the action under test retried.
+        description: |-
+          *Proposal only. Not scheduled.*
         decision: >-
           In the context of repositories that publish composite
           actions, facing wiring and retry defects that unit tests do
@@ -2944,6 +2950,8 @@ milestones:
         - id: CMN-LOCALCACHE-001-T1
           status: open
           title: Share the download caches and remove the homes of finished jobs
+          description: |-
+            `run_ops_local.py` sets the home of a job to `CACHE / "home" / slug`. Point `TRIVY_CACHE_DIR`, `GRYPE_DB_CACHE_DIR`, `UV_CACHE_DIR`, and `PIP_CACHE_DIR` at shared folders below `CACHE`, fill each once before the parallel jobs start, and remove the home of a job when it ends.
           instructions:
             files:
             - scripts/run_ops_local.py
