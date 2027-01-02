@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import check_concurrency_groups as ccg
+import pytest
 
 
 def test_call_side_uses_the_last_format() -> None:
@@ -46,9 +47,39 @@ concurrency:
     assert ccg.main(["check", str(tmp_path)]) == 1
 
 
-def test_skips_a_caller_workflow() -> None:
-    """A workflow without workflow_call is not a reusable."""
-    assert ccg.problems("on:\n  push:\n", "caller.yml") == []
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("on: push\njobs: {a: {}}\n", "caller.yml: caller workflow has no concurrency group for: a"),
+        (
+            "on: [push]\njobs:\n  a: {concurrency: x}\n  b: {}\n",
+            "caller.yml: caller workflow has no concurrency group for: b",
+        ),
+        ("on: push\n", "caller.yml: caller workflow has no concurrency group"),
+        (
+            "on: push\nconcurrency: {group: 'a-${{ github.run_id }}'}\njobs: {a: {}}\n",
+            "caller.yml: concurrency group uses github.run_id",
+        ),
+        (
+            "on: push\njobs:\n  a: {concurrency: '${{ github.run_id }}'}\n",
+            "caller.yml: concurrency group uses github.run_id",
+        ),
+        ("on: push\njobs: [\n", "caller.yml: not YAML"),
+    ],
+)
+def test_a_caller_workflow_needs_a_group(text: str, found: str) -> None:
+    """CI-002 covers the workflows that no other one calls."""
+    [problem] = ccg.problems(text, "caller.yml")
+    assert problem.startswith(found)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["on: push\nconcurrency: ci-${{ github.ref }}\njobs: {a: {}}\n", "on: push\njobs:\n  a: {concurrency: x}\n"],
+)
+def test_a_caller_with_a_group_passes(text: str) -> None:
+    """One group for the run, or one for each job."""
+    assert ccg.problems(text, "caller.yml") == []
 
 
 def test_a_folder_without_workflows_fails(tmp_path: Path) -> None:

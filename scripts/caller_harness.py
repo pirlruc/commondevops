@@ -166,7 +166,10 @@ def caller_workflow(source: Source, sha: str) -> dict[str, Any]:
         "permissions": {},
         "steps": [{"name": "Compare", "env": {"NEEDS": "${{ toJSON(needs) }}"}, "run": VERDICT}],
     }
-    return {"name": "Caller harness", "on": {"push": {"branches": ["feature-harness-*"]}}, "permissions": {}, "jobs": jobs}
+    # Its own text, because a group that a called workflow also uses cancels the call (CI-058).
+    group = {"group": "caller-harness-${{ github.ref }}", "cancel-in-progress": True}
+    on = {"push": {"branches": ["feature-harness-*"]}}
+    return {"name": "Caller harness", "on": on, "permissions": {}, "concurrency": group, "jobs": jobs}
 
 
 def git(folder: Path, *args: str) -> str:

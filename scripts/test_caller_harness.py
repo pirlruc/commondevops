@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import caller_harness as ch
+import check_concurrency_groups
 import pytest
 
 SHA = "a" * 40
@@ -137,3 +138,9 @@ def test_a_missing_image_pin_is_an_error(monkeypatch: pytest.MonkeyPatch, tmp_pa
     monkeypatch.setattr(ch, "IAC_PAGE", page)
     with pytest.raises(ValueError, match="no ci-iac digest"):
         ch.iac_image()
+
+
+def test_the_rendered_caller_passes_the_concurrency_check(tmp_path: Path) -> None:
+    """The passing call of common-policy checks the caller-harness workflow itself (CI-002)."""
+    ch.render(SOURCE, tmp_path, SHA, "o/second")
+    assert check_concurrency_groups.main(["check", str(tmp_path / ".github" / "workflows")]) == 0

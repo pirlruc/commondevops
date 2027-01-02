@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """CI-058. A reusable workflow group names the caller workflow and the ref.
 
+CI-002. A caller workflow has a group, for the run or for each job.
+
 The call-side format is the last format() in the group. A dispatch-only
 format that mentions github.workflow does not satisfy the call path. A workflow
 that a caller can use for several targets also names an input in that format.
@@ -18,7 +20,9 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
+import yaml
 from concurrency_texts import FORMAT_RE, GROUP_RE, shared_groups
 
 NAME_RE = re.compile(r"(?m)^name:\s*(.+?)\s*$")
@@ -41,10 +45,37 @@ def call_side(group: str) -> str:
     return matches[-1].group(0)
 
 
+def _caller_groups(workflow: dict[Any, Any]) -> tuple[list[str], list[object]]:
+    """Return the jobs that no group covers, and every group of the workflow."""
+    jobs = workflow.get("jobs") or {}
+    own = {job: body["concurrency"] for job, body in jobs.items() if isinstance(body, dict) and "concurrency" in body}
+    if "concurrency" in workflow:
+        return [], [workflow["concurrency"], *own.values()]
+    return [str(job) for job in jobs if job not in own], list(own.values())
+
+
+def caller_problems(text: str, name: str) -> list[str]:
+    """Return CI-002 problems for a workflow that no other one calls.
+
+    It needs a group for the run, or one for each job.
+    """
+    try:
+        workflow = yaml.safe_load(text)
+    except yaml.YAMLError as error:
+        return [f"{name}: not YAML: {' '.join(str(error).split())}"]
+    bare, groups = _caller_groups(workflow if isinstance(workflow, dict) else {})
+    if bare or not groups:
+        named = f" for: {', '.join(bare)}" if bare else ""
+        return [f"{name}: caller workflow has no concurrency group{named}"]
+    if any("run_id" in str(group) for group in groups):
+        return [f"{name}: concurrency group uses github.run_id"]
+    return []
+
+
 def problems(text: str, name: str) -> list[str]:
-    """Return CI-058 problems for one workflow file."""
+    """Return CI-058 and CI-002 problems for one workflow file."""
     if "workflow_call:" not in text:
-        return []
+        return caller_problems(text, name)
     found = GROUP_RE.search(text)
     if found is None:
         return [f"{name}: reusable workflow has no concurrency group"]
