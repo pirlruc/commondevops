@@ -99,3 +99,18 @@ def test_scan_type_of_a_scanner_report(name: str, kind: str) -> None:
 )
 def test_a_file_of_another_name_is_not_sent(name: str) -> None:
     assert upload_scans.scan_type(Path(name)) == ""
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["a/sbom-cdx.json", "a/sbom.cdx.json", "a/app.cdx.json", "a/App-Release.CDX.JSON"],
+)
+def test_a_cyclonedx_sbom_is_sent(name: str) -> None:
+    assert upload_scans.scan_type(Path(name)) == "CycloneDX Scan"
+
+
+@pytest.mark.parametrize(
+    "name", ["a/sbom.spdx.json", "a/sbom-spdx.json", "a/cdx.json", "a/app.cdx.xml"]
+)
+def test_another_sbom_file_is_not_sent(name: str) -> None:
+    assert upload_scans.scan_type(Path(name)) == ""
