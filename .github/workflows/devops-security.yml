@@ -44,6 +44,24 @@ jobs:
       guardrails_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
       checkout_token: ${{ secrets.CONTAINERDEVOPS_READ_TOKEN }}
 
+  # Sends the gitleaks, semgrep and supply-chain reports to DefectDojo (CI-071).
+  # It runs while the repository variable DEFECTDOJO_URL is set.
+  upload-scans:
+    needs: security
+    if: >-
+      ${{ !cancelled() && vars.DEFECTDOJO_URL != '' }}
+    permissions:
+      contents: read
+      actions: read
+      id-token: write # The server checks the job's identity token.
+    uses: ./.github/workflows/common-scan-upload.yml
+    with:
+      url: ${{ vars.DEFECTDOJO_URL }}
+      runs_on: ${{ vars.CI_RUNS_ON || '"ubuntu-24.04"' }}
+    secrets:
+      cf_access_client_id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+      cf_access_client_secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+
   # One issue for each deviation that is close to its review date (CMN-REVIEWDUE-001).
   deviations:
     permissions:
