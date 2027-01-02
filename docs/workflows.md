@@ -990,7 +990,7 @@ Only a file with one of these names is sent, and the name picks the parser:
 |------|----------------------|
 | `grype.json` | Anchore Grype |
 | `trivy.sarif`, `zizmor.sarif` | SARIF |
-| `sbom-cdx.json` | CycloneDX Scan |
+| a name that ends in `.cdx.json` or `-cdx.json` | CycloneDX Scan |
 | `gitleaks.json` | Gitleaks Scan |
 | `semgrep.json` | Semgrep JSON Report |
 | `pip-audit.json`, `pip_audit.json` | pip-audit Scan |
