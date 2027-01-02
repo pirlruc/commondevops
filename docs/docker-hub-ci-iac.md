@@ -35,11 +35,11 @@ docker pull pirlruc/ci-iac@sha256:3c5a74fbd056eaad2c3df1302a1a61e31e55ad9c18ecea
 
 | Tool | Version |
 |------|---------|
-| OpenTofu | 1.13.12, rebuilt with Go 1.27.5 |
+| OpenTofu | 1.13.14, rebuilt with Go 1.27.5 |
 | tflint | 0.66.0 |
 | sops | 3.13.3, rebuilt with Go 1.27.5 |
-| age | 1.3.2, rebuilt with Go 1.27.5 |
-| ansible-lint | 26.11.0 |
+| age | 1.4.0, rebuilt with Go 1.27.5 |
+| ansible-lint | 26.11.1 |
 
 ## Quick start
 
@@ -55,3 +55,10 @@ The Age private key does not belong in this image or in CI. `sops` here
 checks that a file is encrypted. It does not decrypt.
 
 Source: <https://github.com/pirlruc/commondevops>
+
+## License
+
+Apache License 2.0 for the files of this repository: see
+<https://github.com/pirlruc/commondevops/blob/main/LICENSE> and
+<https://github.com/pirlruc/commondevops/blob/main/NOTICE>. Each tool in the
+image keeps its own licence.

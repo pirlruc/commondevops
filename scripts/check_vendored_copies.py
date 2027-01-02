@@ -5,10 +5,11 @@ A copy names its source in one of its first lines::
 
     # Vendored from pirlruc/<repo>@<tag> (<commit>).
 
-The commit has to be the one that the caller's workflows pin of that repository,
-and the rest of the file has to equal the same path at that commit. A path after
-the commit names another place in the source. A copy of a repository that no
-workflow pins is listed and not compared, because nothing says which version is right.
+The commit has to be the one that the caller pins of that repository, in a
+workflow or as a submodule gitlink, and the rest of the file has to equal the same
+path at that commit. A path after the commit names another place in the source. A
+copy of a repository that nothing pins is listed and not compared, because nothing
+says which version is right.
 """
 
 from __future__ import annotations
@@ -25,6 +26,8 @@ from check_nested_pins import pins_in
 
 _HEADER = re.compile(r"^# Vendored from ([\w.-]+/[\w.-]+)@([\w.-]+?)(?: \(([0-9a-f]{40})\))?(?:\.| (\S+/\S+))?$")
 _FIRST_LINES = 3
+_GITHUB_URL = re.compile(r"(?:https://github\.com/|(?:ssh://)?git@github\.com[:/])([\w.-]+/[\w.-]+?)(?:\.git)?/?")
+_GITLINK = "160000"
 Fetch = Callable[[str, str, str], str]
 
 
@@ -73,7 +76,7 @@ def judge(copy: Copy, pins: set[str], read: Fetch) -> str:
     """
     if copy.commit not in pins:
         pinned = ", ".join(sorted(pin[:12] for pin in pins))
-        return f"is {copy.repository}@{copy.tag} ({copy.commit[:12] or 'no commit'}), and the workflows pin {pinned}"
+        return f"is {copy.repository}@{copy.tag} ({copy.commit[:12] or 'no commit'}), and the workflows and submodules pin {pinned}"
     try:
         same = read(copy.repository, copy.source, copy.commit) == copy.body
     except subprocess.CalledProcessError as error:
@@ -90,6 +93,34 @@ def caller_pins(root: Path) -> dict[str, set[str]]:
     return pins
 
 
+def _git(root: Path, *args: str) -> str:
+    """Return the output of git in the caller."""
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True, timeout=60).stdout
+
+
+def _submodules(root: Path) -> list[dict[str, str]]:
+    """Return ``path`` and ``url`` of each section of ``.gitmodules``."""
+    if not (root / ".gitmodules").is_file():
+        return []
+    sections: dict[str, dict[str, str]] = {}
+    for line in _git(root, "config", "--file", ".gitmodules", "--list").splitlines():
+        key, _, value = line.partition("=")
+        section, _, field = key.rpartition(".")
+        sections.setdefault(section, {})[field] = value
+    return list(sections.values())
+
+
+def submodule_pins(root: Path) -> dict[str, set[str]]:
+    """Return the gitlink commits of the GitHub submodules, by repository."""
+    pins: dict[str, set[str]] = {}
+    for section in _submodules(root):
+        address = _GITHUB_URL.fullmatch(section.get("url", ""))
+        entry = _git(root, "ls-tree", "HEAD", "--", section.get("path", "")).split() if address else []
+        if address and entry[:1] == [_GITLINK]:
+            pins.setdefault(address.group(1), set()).add(entry[2])
+    return pins
+
+
 def compare(copies: list[Copy], pins: dict[str, set[str]], read: Fetch) -> list[str]:
     """Return one error for each copy that is not the file that the caller pins."""
     found = [(copy.path, judge(copy, pins[copy.repository], read)) for copy in copies]
@@ -97,8 +128,8 @@ def compare(copies: list[Copy], pins: dict[str, set[str]], read: Fetch) -> list[
 
 
 def copies_in(root: Path, folder: str) -> list[Copy]:
-    """Return the vendored scripts of one folder."""
-    files = sorted(path for path in (root / folder).glob("*") if path.suffix in (".py", ".sh"))
+    """Return the vendored scripts of one folder and its sub-folders."""
+    files = sorted(path for path in (root / folder).rglob("*") if path.suffix in (".py", ".sh") and path.is_file())
     return [copy for path in files if (copy := read_copy(root, path))]
 
 
@@ -110,10 +141,12 @@ def main(argv: list[str], read: Fetch = fetch) -> int:
     options = parser.parse_args(argv)
     copies = copies_in(options.root.resolve(), options.folder)
     pins = caller_pins(options.root)
+    for repository, commits in submodule_pins(options.root).items():
+        pins.setdefault(repository, set()).update(commits)
     known = [copy for copy in copies if copy.repository in pins]
     for copy in copies:
         if copy not in known:
-            print(f"not compared: {copy.path} is {copy.repository}@{copy.tag}, and no workflow pins that repository")
+            print(f"not compared: {copy.path} is {copy.repository}@{copy.tag}, and no workflow or submodule pins that repository")
     errors = compare(known, pins, read)
     print("\n".join(errors or [f"vendored copies ok ({len(known)} compared, {len(copies) - len(known)} listed)"]))
     return int(bool(errors))

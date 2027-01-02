@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Fail if SPDX SBOM contains a denied license (substring match, case-insensitive).
+"""Fail if SPDX SBOM contains a denied license (SPDX id match, case-insensitive).
+
+A deny entry matches a whole id, or the start of an id before a suffix: a deny of
+``AGPL-3.0`` covers ``AGPL-3.0-only``, and one of ``GPL`` does not cover
+``LGPL-2.1``. ``A OR B`` passes when one side has no hit. Text that is no SPDX
+expression is searched as a whole.
 
 Deny list resolution order:
 
@@ -21,10 +26,14 @@ from pathlib import Path
 from typing import Any
 
 UNKNOWN = ('NOASSERTION', 'NONE')
+_TOKEN = re.compile(r'[()]|[^\s()]+')
+_OPERATORS = ('(', ')', 'AND', 'OR', 'WITH')
+# A character of a glob, a regular expression, or a list. LICENSE_OWN_PACKAGE is one exact name.
+_NOT_IN_A_NAME = re.compile(r'[\s,*?\[\]{}()|^$\\]')
 
 
 def _parse_deny_list(raw: str) -> list[str]:
-    """Return normalized lowercase deny substrings from a JSON array string.
+    """Return normalized lowercase deny entries from a JSON array string.
 
     Only string entries are used; ``null``, numbers, and other types are skipped so malformed
     values cannot become accidental patterns (e.g. ``"none"`` from ``null``).
@@ -84,27 +93,90 @@ def _is_excluded(name: str) -> bool:
     return name in names
 
 
-def _package_license_text(pkg: object) -> tuple[str, str] | None:
-    """Extract ``(name, license_text)`` from an SPDX package mapping.
+def _matches(entry: str, text: str) -> bool:
+    """Return whether one deny entry names a license id of ``text``.
+
+    A ``LicenseRef-`` id is free text that joins words with "-", so an entry can
+    start after any of them.
+    """
+    inside = 'a-z0-9' if 'licenseref-' in text else 'a-z0-9.-'
+    return re.search(rf'(?<![{inside}]){re.escape(entry)}(?![a-z0-9])', text) is not None
+
+
+def _atom(tokens: list[str], deny_l: list[str]) -> set[str]:
+    """Read one id, with its exception, or a group in parentheses. Return its hits."""
+    token = tokens.pop(0)
+    if token == '(':
+        hits = _either(tokens, deny_l)
+        if tokens.pop(0) != ')':
+            raise ValueError('a group does not close')
+        return hits
+    if token in _OPERATORS:
+        raise ValueError(f'{token} is no license id')
+    text = token
+    if tokens[:1] == ['WITH']:
+        text = f'{token} {tokens.pop(0)} {tokens.pop(0)}'
+    return {entry for entry in deny_l if _matches(entry, text.lower())}
+
+
+def _both(tokens: list[str], deny_l: list[str]) -> set[str]:
+    """Read ``A AND B``. Every hit counts."""
+    hits = _atom(tokens, deny_l)
+    while tokens[:1] == ['AND']:
+        del tokens[0]
+        hits |= _atom(tokens, deny_l)
+    return hits
+
+
+def _either(tokens: list[str], deny_l: list[str]) -> set[str]:
+    """Read ``A OR B``. One side without a hit can be chosen, so there is none."""
+    sides = [_both(tokens, deny_l)]
+    while tokens[:1] == ['OR']:
+        del tokens[0]
+        sides.append(_both(tokens, deny_l))
+    return set().union(*sides) if all(sides) else set()
+
+
+def expression_hits(expression: str, deny_l: list[str]) -> set[str] | None:
+    """Return the deny entries that ``expression`` cannot avoid, or None when it is no SPDX expression."""
+    tokens = _TOKEN.findall(expression)
+    try:
+        hits = _either(tokens, deny_l)
+    except (IndexError, ValueError):
+        return None
+    return None if tokens else hits
+
+
+def denied(expression: str, deny_l: list[str]) -> set[str]:
+    """Return the lowercase deny entries that one license field cannot avoid."""
+    hits = expression_hits(expression, deny_l)
+    if hits is None:
+        # No SPDX expression, so no choice can be read from it.
+        return {entry for entry in deny_l if _matches(entry, expression.lower())}
+    return hits
+
+
+def _package_license_text(pkg: object) -> tuple[str, list[str]] | None:
+    """Extract ``(name, license_fields)`` from an SPDX package mapping.
 
     Args:
         pkg: Raw element from an SPDX ``packages`` list.
 
     Returns:
-        ``(name, license_text)`` when the package has a non-excluded license,
+        ``(name, license_fields)`` when the package has a non-excluded license,
         otherwise None.
     """
     if not isinstance(pkg, dict):
         return None
     # syft puts NOASSERTION in licenseConcluded and the license in licenseDeclared.
     fields = [pkg.get(key) for key in ('licenseConcluded', 'licenseDeclared')]
-    lic = ' / '.join(dict.fromkeys(str(value) for value in fields if value and value not in UNKNOWN))
-    if not lic:
+    known = list(dict.fromkeys(str(value) for value in fields if value and value not in UNKNOWN))
+    if not known:
         return None
     name = str(pkg.get('name', '?'))
     if _is_excluded(name):
         return None
-    return name, lic
+    return name, known
 
 
 def _package_license_hit(pkg: object, deny_l: list[str]) -> str | None:
@@ -112,7 +184,7 @@ def _package_license_hit(pkg: object, deny_l: list[str]) -> str | None:
 
     Args:
         pkg: Raw element from an SPDX ``packages`` list.
-        deny_l: Lowercase deny substrings.
+        deny_l: Lowercase deny entries.
 
     Returns:
         Human-readable finding string, or None when no deny pattern matches.
@@ -120,13 +192,13 @@ def _package_license_hit(pkg: object, deny_l: list[str]) -> str | None:
     extracted = _package_license_text(pkg)
     if extracted is None:
         return None
-    name, lic = extracted
-    lics = lic.lower()
-    matched = [d for d in deny_l if d and d in lics]
+    name, known = extracted
+    hits = set().union(*(denied(value, deny_l) for value in known))
+    matched = [d for d in deny_l if d in hits]
     if not matched:
         return None
     pat = ', '.join(f"'{m}'" for m in matched)
-    return f'{name}: {lic} (matched deny pattern(s) {pat})'
+    return f'{name}: {" / ".join(known)} (matched deny pattern(s) {pat})'
 
 
 def _find_license_hits(packages: list[Any], deny_l: list[str]) -> list[str]:
@@ -140,6 +212,38 @@ def _find_license_hits(packages: list[Any], deny_l: list[str]) -> list[str]:
         Formatted finding strings for every denied package.
     """
     return [hit for pkg in packages if (hit := _package_license_hit(pkg, deny_l)) is not None]
+
+
+def _own_package_name() -> str | None:
+    """Return LICENSE_OWN_PACKAGE, or None when it is a pattern and no exact name."""
+    own = os.environ.get('LICENSE_OWN_PACKAGE', '')
+    if _NOT_IN_A_NAME.search(own):
+        print(f'error: LICENSE_OWN_PACKAGE is one exact package name, not {own!r}', file=sys.stderr)
+        return None
+    return own
+
+
+def _load_config(thr: Path) -> tuple[list[str], str] | None:
+    """Return the deny list and the own package name, or None when either is invalid."""
+    deny_l = _load_deny_list(thr)
+    own = _own_package_name()
+    return None if deny_l is None or own is None else (deny_l, own)
+
+
+def _without_own_package(packages: list[Any], own: str) -> list[Any] | None:
+    """Return the packages without the caller's own one, or None when none has that name.
+
+    The name goes to the log and to the job summary (SC-LIC-005).
+    """
+    rest = [pkg for pkg in packages if not (isinstance(pkg, dict) and pkg.get('name') == own)]
+    if len(rest) == len(packages):
+        print(f'error: the own package {own!r} is not in the SBOM', file=sys.stderr)
+        return None
+    print(f'license_gate: left out the own package {own!r}')
+    if summary := os.environ.get('GITHUB_STEP_SUMMARY'):
+        with open(summary, 'a', encoding='utf-8') as out:
+            out.write(f'License gate left out the own package `{own}`.\n')
+    return rest
 
 
 def _load_deny_list(thr: Path) -> list[str] | None:
@@ -199,15 +303,18 @@ def main() -> int:
             'scripts/supply-chain.profile.thresholds.yml',
         )
     )
-    deny_l = _load_deny_list(thr)
-    if deny_l is None:
+    config = _load_config(thr)
+    if config is None:
         return 2
+    deny_l, own = config
     if not sbom.is_file():
         print(f'error: no SPDX SBOM at {sbom}, so no license was checked (CI-035)', file=sys.stderr)
         return 3
     packages = _load_sbom_packages(sbom)
     if packages is None:
         return 3
+    if own and (packages := _without_own_package(packages, own)) is None:
+        return 1
     hits = _find_license_hits(packages, deny_l)
     if hits:
         print('Denied licenses detected in SPDX SBOM:', file=sys.stderr)

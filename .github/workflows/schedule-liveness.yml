@@ -1,0 +1,39 @@
+name: Schedule liveness
+
+# Daily check that every schedule of this repository still starts (CI-072). It
+# fails and keeps one tracking issue open while one is silent. It is not part of
+# artifact-sweep.yml: that workflow has callers, and GitHub would ask each of
+# them for issues: write at startup.
+
+on:
+  schedule:
+    - cron: "43 4 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-24.04"') }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the schedules
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -m venv "${RUNNER_TEMP}/liveness"
+          "${RUNNER_TEMP}/liveness/bin/pip" install -q --require-hashes -r scripts/scaffold-requirements.txt
+          "${RUNNER_TEMP}/liveness/bin/python" scripts/check_schedule_liveness.py . --repo "${GITHUB_REPOSITORY}" --strict --issue

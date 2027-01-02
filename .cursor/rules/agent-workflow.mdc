@@ -32,6 +32,10 @@ alwaysApply: true
 When a task requires a gated action above, stop and ask, stating exactly what will be run.
 Approval is per action, not per session.
 
+## One writing session per checkout
+
+Before the first write, and after a restart, run `git status` and look for another session in this checkout. If one writes, stop writing or use your own worktree. Rerun a test that read files another session changed before you push.
+
 ## Branch naming
 
 Create branches as `feature-<purpose>`, lowercase, hyphen-separated:

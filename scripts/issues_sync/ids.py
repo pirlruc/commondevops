@@ -1,3 +1,4 @@
+# Vendored from pirlruc/github-scaffold@1.25.4 (dc4d338a0062671ee3e21fb945ca6c7edddd2408).
 """Duplicate and missing-id checks for an issues manifest."""
 
 from __future__ import annotations

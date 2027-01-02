@@ -1,10 +1,11 @@
+# Vendored from pirlruc/github-scaffold@1.25.4 (dc4d338a0062671ee3e21fb945ca6c7edddd2408).
 """Close, reject, or reopen a GitHub issue from its manifest status."""
 
 from __future__ import annotations
 
 from issues_sync.github import set_issue_state
 from issues_sync.index import get_issue_state
-from issues_sync.resolution import resolution_comment_exists
+from issues_sync.resolution import resolution_comment_listed
 
 _STATS = {"close": "closed", "close-rejected": "rejected", "reopen": "reopened"}
 
@@ -57,7 +58,7 @@ def _preview_resolution(repo: str, number: int, status: str, resolution: str | N
     """Print a dry-run line when the resolution comment is not on the issue yet."""
     if status != "rejected" or not resolution:
         return
-    if resolution_comment_exists(repo, number):
+    if resolution_comment_listed(repo, number):
         return
     print(f"[dry-run] comment resolution #{number}")
 
@@ -78,6 +79,9 @@ def apply_status(
     if dry_run:
         _preview_existing(repo, number, status, resolution, stats)
         return
-    result = set_issue_state(repo, number, status, resolution)
+    state = get_issue_state(repo, number)
+    if state is not None and _intended_action(state, status) is None and not resolution:
+        return
+    result = set_issue_state(repo, number, status, resolution, state)
     if result in {"closed", "reopened", "rejected"}:
         stats[result] += 1

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the jobs of every workflow: skipped needs (CI-071), ref inputs (CI-034),
 result names that parallel calls share (CI-058), and the needs of the job that
-stands for all others in the required checks (CI-044).
+stands for all others in the required checks (CI-044), whatever its name.
 
 A checkout of a caller's ``ref`` input falls back to ``github.sha`` when the
 input is empty. A job with a write scope, and a job that runs scripts of another
@@ -136,23 +136,45 @@ def ref_input_errors(workflow: dict[str, Any]) -> list[str]:
     ]
 
 
+def _stands_for_all(name: str, job: dict[str, Any]) -> bool:
+    """Return whether a job is the one that the required checks wait for.
+
+    It calls ``common-required-jobs`` with the results of jobs it needs. A call
+    with fixed results only tests the shared workflow.
+    """
+    if "/common-required-jobs.yml" not in str(job.get("uses", "")):
+        return False
+    return name == "required" or bool(_needs(job)) or "needs" in str((job.get("with") or {}).get("results", ""))
+
+
 def required_job_errors(jobs: dict[str, Any]) -> list[str]:
-    """Return the jobs that the job ``required`` does not need.
+    """Return the jobs that the aggregate job does not need, under any name.
 
     The list has to be direct. When a needed job depends on a failed one, it is
     skipped, and ``common-required-jobs`` accepts that. A job that only a schedule
-    starts never runs on a pull request, so it can be left out.
+    starts never runs on a pull request, so it can be left out. A workflow has one
+    aggregate.
 
     Args:
         jobs: The ``jobs`` of one workflow.
     """
-    job = jobs.get("required") or {}
-    if "/common-required-jobs.yml" not in str(job.get("uses", "")):
-        return []
-    listed = {"required", *_needs(job)}
-    missing = [name for name, other in jobs.items() if name not in listed and not _only_scheduled(other)]
-    text = "required: does not need {}, so a failure there does not count (CI-044)"
-    return [text.format(", ".join(sorted(missing)))] if missing else []
+    found = sorted(name for name, job in jobs.items() if _stands_for_all(name, job))
+    return _missing_needs(jobs, found[0]) if len(found) == 1 else _several(found)
+
+
+def _several(found: list[str]) -> list[str]:
+    """Return the problem of a workflow with more than one aggregate."""
+    if len(found) > 1:
+        return [f"{', '.join(found)}: more than one job stands for all others (CI-044)"]
+    return []
+
+
+def _missing_needs(jobs: dict[str, Any], name: str) -> list[str]:
+    """Return the problem of an aggregate that leaves a job out."""
+    listed = {name, *_needs(jobs[name])}
+    missing = [other for other, job in jobs.items() if other not in listed and not _only_scheduled(job)]
+    text = "{}: does not need {}, so a failure there does not count (CI-044)"
+    return [text.format(name, ", ".join(sorted(missing)))] if missing else []
 
 
 def _only_scheduled(job: dict[str, Any]) -> bool:

@@ -105,7 +105,6 @@ concurrency:
 
 jobs:
   verify:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 15
     permissions:
@@ -120,10 +119,13 @@ jobs:
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
           REPO: ${{ github.repository }}
+          JOB: ${{ toJSON(job) }}
         run: |
           ref="${SCRIPTS_REF}"
           if [ -z "${ref}" ]; then
-            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+            # REPO is the caller. The job context names the repository of this file.
+            self="$(printf '%s\n' "${JOB}" | sed -n 's/.*"workflow_repository": *"\([^"]*\)".*/\1/p')"
+            if [ "${REPO}" != "${self}" ]; then
               echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
               exit 1
             fi
@@ -157,14 +159,33 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Log in to GHCR
+        id: image
         if: inputs.host_mode != true
         env:
           GHCR_TOKEN: ${{ secrets.container_token || github.token }}
           GHCR_USER: ${{ inputs.container_username || github.actor }}
-        run: printf '%s' "${GHCR_TOKEN}" | docker login ghcr.io -u "${GHCR_USER}" --password-stdin
+          IMAGE: ${{ inputs.image }}
+          DEPENDABOT: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
+        run: |
+          set -eu
+          login() { printf '%s' "${GHCR_TOKEN}" | docker login ghcr.io -u "${GHCR_USER}" --password-stdin; }
+          if [ "${DEPENDABOT}" != "true" ]; then
+            login
+            exit 0
+          fi
+          # Dependabot has no Actions secrets (CI-024). The job token pulls a package
+          # that grants this repository read access.
+          if login && docker pull -q "${IMAGE}"; then
+            exit 0
+          fi
+          note="The SOPS check was left out: the image needs the secret container_token, which a Dependabot run does not have."
+          echo "::notice::${note}"
+          printf '%s\n' "${note}" >> "${GITHUB_STEP_SUMMARY}"
+          echo "ready=false" >> "${GITHUB_OUTPUT}"
 
       - name: SOPS ciphertext
         id: sops
+        if: steps.image.outputs.ready != 'false'
         continue-on-error: true
         env:
           IMAGE: ${{ inputs.image }}
@@ -188,8 +209,13 @@ jobs:
         env:
           ADVISORY: ${{ inputs.blocking == false }}
           OUTCOME: ${{ steps.sops.outcome }}
+          LEFT_OUT: ${{ steps.image.outputs.ready == 'false' }}
         run: |
           set -eu
+          if [ "${LEFT_OUT}" = "true" ]; then
+            echo "The SOPS check did not run: see the notice about container_token."
+            exit 0
+          fi
           if [ "${OUTCOME}" = "success" ]; then
             echo "SOPS gates passed."
             exit 0

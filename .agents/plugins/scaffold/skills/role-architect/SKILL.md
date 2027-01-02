@@ -5,7 +5,7 @@ description: Act as the architect role. Read-only design for a routine Python, K
 
 <!-- Generated from .cursor/ by scripts/render-agent-instructions.py. Edit the source under .cursor/, then re-run that script. -->
 
-Antigravity cannot start this role as a subagent. Load this skill in the conversation that does the role, or open a second agent with it.
+Antigravity can start this role as the `architect` subagent of the scaffold plugin. Load this skill instead to do the role in the current conversation.
 
 This role is read-only: do not edit files while acting as it.
 

@@ -2860,10 +2860,40 @@ milestones:
             verification:
               - The image builds install the same versions with hashes
               - A Dependabot run for both folders does not fail
+      - id: CMN-SUPPLOCAL-001
+        status: done
+        title: Check uncommitted files for suppressions in a local run
+        decision: In the context of local CI before a push, facing a suppression check that compares
+          commits only and passes a file that is not committed yet, we decided to compare the working
+          tree and the new files with the merge base, to achieve the same answer before the commit as
+          on the pull request, accepting that a scratch file outside .gitignore is read too.
+        overview:
+          problem: check_suppressions.py reads git diff base...HEAD. A local run before the first
+            commit printed "suppression check passed" for a new script with an uncited suppression,
+            and the pull request then failed (CI-008, CI-035).
+          goal: A local run reports each suppression that the next commit would add.
+        acceptance_criteria:
+          - A staged, an unstaged and an untracked file with a new suppression are findings
+          - A nested checkout, an ignored file and a binary file are not read
+          - A clean checkout gives the same result as before
+        guardrail_refs:
+          - CI-008
+          - CI-035
+          - CI-067
+        tasks:
+          - id: CMN-SUPPLOCAL-001-T1
+            status: done
+            title: Compare the working tree with the merge base
+            instructions:
+              files:
+                - scripts/suppression_diff.py
+                - scripts/test_check_suppressions_local.py
+            verification:
+              - The new tests fail on the previous checker
       # Adopted 2026-12-30 (docs_repos_wave_8, D1): open issues that other waves
       # filed from their own plan folders, outside this manifest.
       - id: CMN-DEPLICENSE-001
-        status: open
+        status: done
         title: Tell an or-later licence from an only licence in the dependency review
         decision: In the context of callers that deny licences which cannot join their own, facing a match that treats
           or-later as only, we decided to compare the two forms apart in the shared workflow, to achieve a deny list that
@@ -2883,7 +2913,7 @@ milestones:
         - SC-LIC-005
         tasks:
         - id: CMN-DEPLICENSE-001-T1
-          status: open
+          status: done
           title: Add the comparison and its fixtures
           instructions:
             files:
@@ -3162,7 +3192,7 @@ milestones:
           - APP-HTTP-005
           - SC-DEP-001
       - id: CMN-OASMAJOR-001
-        status: open
+        status: done
         title: Accept a breaking OpenAPI change when the major version rises
         decision: In the context of the shared OpenAPI breaking-change check, facing an intended breaking release that
           fails a required check, we decided that the check reads info.version of both documents and reports breaking
@@ -3183,7 +3213,7 @@ milestones:
         - APP-HTTP-004
         tasks:
         - id: CMN-OASMAJOR-001-T1
-          status: open
+          status: done
           title: Compare the major versions in the OpenAPI diff script and workflow
           instructions:
             files:
@@ -3226,7 +3256,7 @@ milestones:
           verification:
           - Tests with a local server cover a pass, a missing header, a double header, and no answer
       - id: CMN-OWNPKG-001
-        status: open
+        status: done
         title: Let the license gate leave out the caller's own package by exact name
         decision: In the context of copyleft repositories that use the deny list, facing a gate that rejects the project's
           own licence, we decided to propose an input with the exact name of the own package, to achieve the full deny
@@ -3252,6 +3282,21 @@ milestones:
         guardrail_refs:
         - SC-LIC-004
         - SC-LIC-005
+        tasks:
+        - id: CMN-OWNPKG-001-T1
+          status: done
+          title: Add an input with the exact name of the caller's own package
+          instructions:
+            files:
+            - .github/workflows/common-supply-chain.yml
+            - scripts/license_gate.py
+          verification:
+          - A pattern is refused, and a name that is not in the SBOM fails
+          - A third-party package with the same licence still fails
+          - The job summary names the package that was left out, and an empty input behaves as today
+          guardrail_refs:
+          - SC-LIC-004
+          - SC-LIC-005
       - id: CMN-BOTCHECKS-001
         status: open
         title: Run the parts of a check that need no token on Dependabot pull requests
@@ -3309,7 +3354,7 @@ milestones:
           verification:
           - The harness passes with an unreachable index
       - id: CMN-REQNAME-001
-        status: open
+        status: done
         title: Find the aggregate job by the workflow that it calls
         overview:
           problem: '`check_workflow_jobs.py` checks that the aggregate job needs all other jobs. It looks for a job with
@@ -3327,7 +3372,7 @@ milestones:
         - CI-044
         tasks:
         - id: CMN-REQNAME-001-T1
-          status: open
+          status: done
           title: Change the lookup and add the fixture
           instructions:
             files:
@@ -3399,7 +3444,7 @@ milestones:
           verification:
           - A release tag in a test repository is reported, and the run of a branch push sends nothing
       - id: CMN-LINKCONV-001
-        status: open
+        status: done
         title: Resolve relative links like the canonical link linter
         overview:
           problem: Three link linters behave differently. methodologies has the canonical copy, github-scaffold has
@@ -3413,13 +3458,13 @@ milestones:
         acceptance_criteria:
         - A relative link resolves from the folder of its file; only an `.mdc` rule falls back to the repository
           root
-        - Links inside code fences and inline code are not checked
+        - Code fences and inline code are read as the canonical linter of the pinned github-scaffold reads them; apart from its "Vendored from" line, the copy is byte for byte the same
         - The fork passes the fixture set of the canonical linter, copied with its version
         guardrail_refs:
         - DOC-LINT-001
         tasks:
         - id: CMN-LINKCONV-001-T1
-          status: open
+          status: done
           title: Run the canonical fixtures against doc_links_* and fix the differences
           instructions:
             files:
@@ -3526,7 +3571,7 @@ milestones:
           verification:
           - A caller test creates a release from a fixture changelog, and one with an empty section fails
       - id: CMN-PRIVSUB-001
-        status: open
+        status: done
         title: Let common-doc-verify read a private scaffold submodule
         overview:
           problem: '`common-doc-verify` checks out the caller with `github.token`, which cannot read a private
@@ -3550,7 +3595,7 @@ milestones:
         - SC-DEP-004
         tasks:
         - id: CMN-PRIVSUB-001-T1
-          status: open
+          status: done
           title: Add the optional secret and the scaffold checkout
           instructions:
             files:
@@ -3559,18 +3604,18 @@ milestones:
           verification:
           - A caller test with a private submodule passes with the secret and is skipped as above without it
       - id: CMN-ISSUESVENDOR-001
-        status: open
-        title: Re-vendor issues_sync from github-scaffold 1.24.0 so a Task description validates
+        status: done
+        title: Re-vendor issues_sync from the pinned github-scaffold so a Task description validates
         overview:
           problem: '`common-scaffold-verify` validates a caller manifest with the vendored `scripts/issues_sync`,
             whose `shape.py` accepts only `files` under a Task''s `instructions`. github-scaffold 1.24.0 adds an
             optional Task `description` (GS-TASKTEXT-001), and the scaffold''s own pull request failed here when a
             Task used it. The scaffold''s local parity runs its own validator, not this copy, so it did not see the
             failure before the push.'
-          goal: The vendored package equals github-scaffold 1.24.0, so every field the scaffold schema allows
+          goal: The vendored package equals the pinned github-scaffold (1.25.4), so every field the scaffold schema allows
             validates in `common-scaffold-verify`, and a difference between the two copies fails a check.
         decision: In the context of a manifest validated by two copies of issues_sync, facing a copy that refuses
-          a field the scaffold schema allows, we decided to re-vendor the package from github-scaffold 1.24.0 and
+          a field the scaffold schema allows, we decided to re-vendor the package from the pinned github-scaffold and
           compare it with the pinned scaffold in CI, to achieve one schema for both copies, accepting a re-vendor
           each time the scaffold schema changes.
         acceptance_criteria:
@@ -3583,7 +3628,7 @@ milestones:
         - CI-080
         tasks:
         - id: CMN-ISSUESVENDOR-001-T1
-          status: open
+          status: done
           title: Re-vendor the package and add the comparison check
           instructions:
             files:
@@ -3696,42 +3741,49 @@ milestones:
           - A fixture with `allow` on another ecosystem, with `registries` set to `"*"`, or without a comment fails
       # docs_repos_wave_10 findings.
       - id: CMN-MAINHEALTH-001
-        status: open
+        status: done
         title: Report a failed run of the default branch and hold a release until it is green
         decision: >-
           In the context of releases of the documentation repositories, facing a failed run on the default branch that
-          nobody sees, we decided on a reusable that opens or updates one issue and on a require_green_main input of
-          common-version-preflight, to achieve a failure that is reported and a release that waits for it, accepting
-          that a release waits for a fix of any workflow.
+          nobody sees, we decided on a reusable that opens or updates one issue and on a second reusable,
+          common-green-main, that a release calls before it tags, to achieve a failure that is reported and a release
+          that waits for it, accepting that a release waits for a fix of any workflow. (Changed 2027-01-02: an input of
+          common-version-preflight needs actions: read, and its callers that grant only contents: read would stop
+          starting.)
         overview:
           problem: A run that fails on the default branch, such as a scheduled one, opens no issue and does not stop a
             release. The release workflow of guardrails, the tag check of methodologies, and the release workflow of
             github-scaffold each carry their own inline step.
-          goal: Each caller uses one reusable for the issue and one input for the release check.
+          goal: Each caller uses one reusable for the issue and one for the release check.
         acceptance_criteria:
         - A reusable opens one issue when a run on the default branch fails, and updates it on the next failure (CI-084)
-        - With `require_green_main`, `common-version-preflight` fails when the latest default-branch run of any
-          workflow failed, and names the run (REL-PUB-001)
-        - The input is off by default, and an answer that cannot be read fails (CI-022)
-        - The new reusable and the input have harness cases or tests, each with a pass and a fail
+        - '`common-green-main` fails when the latest default-branch run of any workflow failed, and names the run
+          (REL-PUB-001)'
+        - '`common-version-preflight` is unchanged for its callers, and an answer that cannot be read fails (CI-022)'
+        - The two new reusables have harness cases or tests, each with a pass and a fail
         guardrail_refs:
         - CI-084
         - REL-PUB-001
         - CI-022
         tasks:
         - id: CMN-MAINHEALTH-001-T1
-          status: open
-          title: Add the failure reporter and the require_green_main input
+          status: done
+          title: Add the failure reporter and the green-main check
+          description: >-
+            The green-main check is its own reusable, common-green-main.yml, not an
+            input of common-version-preflight. Reading workflow runs needs actions:
+            read, and GitHub checks job permissions at startup, so the preflight
+            callers that grant only contents: read would stop starting.
           instructions:
             files:
-            - .github/workflows/
-            - .github/workflows/common-version-preflight.yml
+            - .github/workflows/common-main-health.yml
+            - .github/workflows/common-green-main.yml
             - scripts/tracking_issues.py
             - fixtures/harness/cases.yml
             - docs/workflows.md
           verification:
           - Two failed runs give one issue
-          - A failed latest run of one workflow fails the preflight, and a later green run of it passes
+          - A failed latest run of one workflow fails common-green-main, and a later green run of it passes
           guardrail_refs:
           - CI-084
           - REL-PUB-001
@@ -6775,7 +6827,7 @@ milestones:
         verification:
         - sh scripts/check-ci-local.sh
     - id: CMN-JOBSHA-001
-      status: open
+      status: done
       title: Read the script revision from the job context
       decision: >-
         In the context of reusable workflows that check out their own scripts,
@@ -6800,7 +6852,7 @@ milestones:
       - CI-034
       tasks:
       - id: CMN-JOBSHA-001-T1
-        status: open
+        status: done
         title: Remove the deviation after the rule ships
         instructions:
           files:
@@ -7036,7 +7088,9 @@ milestones:
       title: Read only the containers of the job in the leak check
       decision: In the context of a machine that runs several jobs, facing logs of other jobs, we decided to compare
         with the containers that existed before the start command, to achieve a result that depends only on the job,
-        accepting one more step.
+        accepting one more step, and that a container another job starts while the test command runs counts as one of
+        this job (Docker does not record who started a container), so its removal fails the check, never hides a
+        leak.
       overview:
         problem: '`common-secret-leak.yml` reads the logs of every container that `docker ps -a` lists. With
           `run-ops-local` or on a self-hosted runner it also reads containers of other jobs. A container that another
@@ -7044,7 +7098,7 @@ milestones:
         goal: The check reads the logs of the stack that the job started, and nothing else.
       acceptance_criteria:
       - Containers that existed before the start command are not read
-      - A container that is gone by the time of the read does not fail the check, unless the job started it
+      - A container that existed before the start command and is gone by the time of the read does not fail the check
       - A hosted runner gives the same result as before
       guardrail_refs:
       - CI-034
@@ -7057,8 +7111,8 @@ milestones:
         verification:
         - A run with a foreign container whose log has a marked value passes
         - A run with a marked value in a container of the job fails
-        status: open
-      status: open
+        status: done
+      status: done
     - id: CMN-PKGTOKEN-001
       title: Audit the token that reads packages
       decision: In the context of callers with private packages, facing a token without an input, we decided to add
@@ -7136,3 +7190,341 @@ milestones:
         - PY-SEC-004
         status: open
       status: open
+    - id: CMN-PIN-020
+      status: open
+      title: Pin guardrails 1.25.3 and github-scaffold 1.25.4
+      decision: >-
+        In the context of the guardrails 1.24 and 1.25 releases, facing a
+        deviation schema that rejects a key without its values and stricter
+        gates across CI, supply chain and releases, we decided to move both
+        pins in one change and to meet each new rule in this repository, to
+        achieve a deviation file with no entry that can be retired, accepting
+        a larger release.
+      overview:
+        problem: >-
+          The repository pins guardrails and github-scaffold 1.23.0. guardrails
+          1.24.0 requires key, org_default and repo_value together, and the
+          CI-034 entry has only key. The scaffold 1.25.4 pin check reads
+          .github/submodule-pins.txt and checks every submodule.
+        goal: Both pins move, the deviation file validates against the 1.25.3 schema, and every check passes.
+      acceptance_criteria:
+      - .github/submodule-pins.txt names guardrails 1.25.3 and github-scaffold 1.25.4, and check-submodule-pins.sh passes
+      - export_index.py --validate-deviations of guardrails 1.25.3 accepts docs/guardrail-deviations.yml
+      - The restore test that the infra archetype seeds is recorded as not applicable, because the repository keeps no data
+      guardrail_refs:
+      - SC-DEP-004
+      - CI-067
+      - INFRA-DR-003
+      tasks:
+      - id: CMN-PIN-020-T1
+        status: open
+        title: Move both pins and sync the scaffold
+        instructions:
+          files:
+          - .github/submodule-pins.txt
+          - scripts/check-submodule-pins.sh
+          - docs/guardrail-not-applicable.yml
+        verification:
+        - sh scripts/check-submodule-pins.sh
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - SC-DEP-004
+    - id: CMN-AUDIT22-001
+      status: open
+      title: Fix the verified findings of the 2026-12-27 audit
+      decision: >-
+        In the context of an external audit with 21 findings, facing claims that
+        mix real defects with wrong places, we decided to check each claim
+        against the code, fix the confirmed part with a test that fails before
+        the fix, and record the wrong part, to achieve gates that cannot be
+        passed by accident, accepting one epic for many small fixes.
+      overview:
+        problem: >-
+          The audit of 2026-12-27 found that several gates pass on input they
+          should refuse: a hunk line read as a file header, a deviation entry
+          with a comment, a SOPS file with a plaintext value, an aggregate whose
+          jobs all skipped, and an image signature from another repository.
+        goal: Each confirmed finding is fixed with a test, and the verdicts are recorded in the wave report.
+      acceptance_criteria:
+      - Each task has a test that fails on the old code
+      - Wrong claims are recorded with the evidence in the wave report
+      guardrail_refs:
+      - CI-035
+      - CI-067
+      - CI-073
+      tasks:
+      - id: CMN-AUDIT22-001-T1
+        status: done
+        title: Read diff hunks and inline comments correctly in the suppression checker
+        instructions:
+          files:
+          - scripts/suppression_diff.py
+          - scripts/suppression_parse.py
+        verification:
+        - A hunk line that starts with '++ ' or '-- ' followed by a suppression is reported (CMN-BUG-01)
+        - "An entry with an inline comment after its id is read and leaves the entry above it unchanged (CMN-BUG-02)"
+        guardrail_refs:
+        - CI-067
+      - id: CMN-AUDIT22-001-T2
+        status: done
+        title: Fix the dates, the creator and the excluded folders of the reminders
+        instructions:
+          files:
+          - scripts/tracking_issues.py
+          - scripts/deviation_reminder.py
+          - scripts/check_ignore_horizon.py
+        verification:
+        - A quoted review date gives a reminder; the scan skips submodules and virtual environments (CMN-BUG-04)
+        - An open issue of another creator is updated, not duplicated (CMN-BUG-03)
+        - The horizon check uses the UTC date and names the file of an unreadable date (CMN-BUG-10)
+        guardrail_refs:
+        - CI-067
+        - CI-035
+      - id: CMN-AUDIT22-001-T3
+        status: done
+        title: Fail closed in the threshold readers
+        instructions:
+          files:
+          - scripts/check_threshold_drift.py
+          - scripts/read-thresholds.sh
+        verification:
+        - A key with an empty value and a comment fails in read-thresholds.sh (CMN-BUG-05)
+        - An extra key that the pack defines with another value is reported (CMN-BUG-05)
+        guardrail_refs:
+        - CI-022
+        - CI-035
+      - id: CMN-AUDIT22-001-T4
+        status: done
+        title: Page the release list and read each job of a nested pin
+        instructions:
+          files:
+          - scripts/newest_release_digest.py
+          - scripts/check_nested_pins.py
+        verification:
+        - A digest on the 55th release is found (CMN-BUG-06)
+        - A local job's scripts_ref is not attributed to the job above it, and a comment is not a pin (CMN-BUG-07)
+        guardrail_refs:
+        - CI-018
+        - CI-029
+      - id: CMN-AUDIT22-001-T5
+        status: done
+        title: Match licence identifiers whole and evaluate OR
+        instructions:
+          files:
+          - scripts/license_gate.py
+        verification:
+        - A deny of GPL-2.0-only does not hit LGPL-2.0-only, and MIT OR GPL-3.0-only passes (CMN-BUG-08)
+        guardrail_refs:
+        - SC-LIC-001
+      - id: CMN-AUDIT22-001-T6
+        status: done
+        title: Keep the base commit of the caller harness
+        instructions:
+          files:
+          - scripts/caller_harness.py
+        verification:
+        - After render, origin/main is the first commit, and a quoted "on" key is read (CMN-BUG-09)
+        guardrail_refs:
+        - CI-063
+      - id: CMN-AUDIT22-001-T7
+        status: done
+        title: Refuse a SOPS file with a plaintext value and an aggregate with no job run
+        instructions:
+          files:
+          - scripts/check-sops-ciphertext.sh
+          - .github/workflows/common-required-jobs.yml
+        verification:
+        - A SOPS file with one plaintext leaf fails (CMN-BUG-11)
+        - An aggregate whose needed jobs all skipped fails unless the caller allows it (CMN-BUG-11, CI-073)
+        guardrail_refs:
+        - SOPS-SEC-001
+        - CI-032
+        - CI-073
+      - id: CMN-AUDIT22-001-T8
+        status: done
+        title: Give the scripts checkout a token and use or drop the unused ref
+        instructions:
+          files:
+          - .github/workflows/common-python-scripts-test.yml
+          - .github/workflows/common-ansible-verify.yml
+        verification:
+        - The commondevops checkout of common-python-scripts-test takes checkout_token (CMN-BUG-12)
+        - common-ansible-verify checks out scripts_ref, or ignores it with a warning until the next major removes it, because a caller that passes an input the workflow no longer declares fails (CMN-BUG-12)
+        guardrail_refs:
+        - CI-034
+      - id: CMN-AUDIT22-001-T9
+        status: done
+        title: Check the concurrency of caller workflows
+        instructions:
+          files:
+          - scripts/check_concurrency_groups.py
+        verification:
+        - A caller workflow without a concurrency group fails (CMN-BUG-14, CI-002)
+        guardrail_refs:
+        - CI-002
+      - id: CMN-AUDIT22-001-T10
+        status: done
+        title: Bind the image signature check to the signing repository
+        instructions:
+          files:
+          - scripts/release_verify.py
+        verification:
+        - The cosign arguments include --certificate-github-workflow-repository (CMN-BUG-16)
+        guardrail_refs:
+        - SC-SIGN-004
+      - id: CMN-AUDIT22-001-T11
+        status: done
+        title: Bound every download in time and read encoded secrets
+        instructions:
+          files:
+          - scripts/fetch-verified.sh
+          - scripts/check_secret_leak.py
+        verification:
+        - curl has --connect-timeout and --max-time, and the Python fallback a timeout and https only (CMN-SEC-01)
+        - A percent-encoded secret in a log is found (CMN-SEC-01)
+        guardrail_refs:
+        - CI-003
+        - SC-DEP-008
+      - id: CMN-AUDIT22-001-T12
+        status: done
+        title: Compare vendored copies in sub-folders and stop the mock server cleanly
+        instructions:
+          files:
+          - scripts/check_vendored_copies.py
+          - .github/actions/mock-api/action.yml
+        verification:
+        - A changed copy in scripts/issues_sync/ fails (CMN-BUG-10)
+        guardrail_refs:
+        - CI-080
+      - id: CMN-AUDIT22-001-T13
+        status: done
+        title: Check the Dependabot policy of the caller in the doc lint
+        description: >-
+          github-scaffold 1.25.4 ships check-dependabot-from.py, and no
+          reusable workflow runs it, so ignores without a review date and
+          entries without their own cooldown went unseen in four ops
+          repositories. The new input is off by default in this minor
+          release, because a caller that fails the policy would turn red.
+        instructions:
+          files:
+          - .github/workflows/common-doc-verify.yml
+          - .github/workflows/ops-repo-ci.yml
+          - .github/workflows/devops-ci.yml
+        verification:
+        - With run_dependabot_policy true, an ignore without a Guardrail ID and a review date fails the job (SC-DEP-003)
+        - Without the script in scripts/ or .github/scaffold/scripts/, the step fails, or is left out when the scaffold was left out (CI-035, CI-024)
+        - commondevops's own caller turns it on and passes
+        guardrail_refs:
+        - SC-DEP-001
+        - SC-DEP-003
+        - SC-DEP-006
+    - id: CMN-SCHEDLIVE-001
+      status: open
+      title: Notice a scheduled workflow that stops starting
+      decision: >-
+        In the context of weekly security runs and monthly image rebuilds,
+        facing schedules that stopped starting for two months while the fleet
+        check lived inside one of them, we decided to check every schedule of
+        the repository from the daily artifact sweep, to achieve an alert one
+        day after a missed run, accepting one more API call each day.
+      overview:
+        problem: >-
+          devops-security.yml has not started since 2026-10-26, and the monthly
+          ci-lint, ci-iac and ci-supply-chain rebuilds since 2026-09-15. The
+          daily artifact sweep kept running. common-fleet-liveness runs inside
+          devops-security.yml, so nothing reported the stop.
+        goal: A workflow whose schedule has not produced a run in its interval plus a day fails a check that runs every day.
+      acceptance_criteria:
+      - The check reads every cron of the default branch and the newest scheduled run of each workflow
+      - A missed run fails and names the workflow; a fixture of a missed weekly run fails
+      - The check runs from a workflow other than the ones it watches
+      guardrail_refs:
+      - CI-072
+      - CI-029
+      - CI-073
+      tasks:
+      - id: CMN-SCHEDLIVE-001-T1
+        status: open
+        title: Check the schedules every day from their own workflow, with fixtures
+        description: >-
+          scripts/check_schedule_liveness.py already found every silent schedule,
+          but the ops-repo-ci job runs it without --strict, so it only wrote
+          warnings and passed. A new daily workflow, schedule-liveness.yml, calls
+          the check with --strict and opens or updates one tracking issue, and
+          closes it when the schedules run again. It is not a job of the daily
+          sweep, because artifact-sweep.yml is also called from other
+          repositories, and an issues: write job would stop those callers from
+          starting.
+        instructions:
+          files:
+          - .github/workflows/schedule-liveness.yml
+          - scripts/check_schedule_liveness.py
+          - scripts/tracking_issues.py
+        verification:
+        - A fixture with a weekly cron and a last run 9 days ago gives exit 1 with --strict
+        - The daily run opens one tracking issue for a silent schedule and does not open a second one
+        - The daily run of this repository passes once the schedules start again
+        guardrail_refs:
+        - CI-072
+    - id: CMN-NJORD-001
+      status: open
+      title: Prepare the move to NjordLabs
+      decision: >-
+        In the context of moving the shared workflow repositories to the
+        NjordLabs organisation under Apache-2.0, facing callers that must keep
+        working before and after the move, we decided to ship the licence, the
+        runner input and the guarded Docker Hub push now, and to keep the
+        owner rewrite on a local branch until the transfer, to achieve a move
+        that changes no caller's result, accepting one more release after the
+        transfer.
+      overview:
+        problem: >-
+          The repository is MIT, its reusable jobs fix the runner label, Docker
+          Hub is pushed whenever the image workflows run, and the signer
+          identity and the self-repository guards name the old owner.
+        goal: The licence is Apache-2.0 with a NOTICE, every reusable job takes runs_on, Docker Hub is skipped without its secrets, and a local branch holds the owner rewrite.
+      acceptance_criteria:
+      - LICENSE is the verbatim Apache License 2.0 and NOTICE names the holder and the vendored copies
+      - Every reusable Linux job reads runs_on with the default ubuntu-24.04
+      - The image workflows skip Docker Hub without its secrets or when DOCKERHUB_PUBLISH is false, and push as before otherwise
+      guardrail_refs:
+      - SC-LIC-003
+      - CI-018
+      - REL-PUB-002
+      tasks:
+      - id: CMN-NJORD-001-T1
+        status: done
+        title: Move the licence to Apache-2.0
+        instructions:
+          files:
+          - LICENSE
+          - NOTICE
+          - README.md
+        verification:
+        - cmp LICENSE /usr/share/common-licenses/Apache-2.0
+        guardrail_refs:
+        - SC-LIC-003
+      - id: CMN-NJORD-001-T2
+        status: done
+        title: Add runs_on to every reusable Linux job
+        instructions:
+          files:
+          - .github/workflows/
+        verification:
+        - No reusable Linux job has a literal runs-on label
+        guardrail_refs:
+        - CI-018
+      - id: CMN-NJORD-001-T3
+        status: open
+        title: Push to Docker Hub only with its secrets and unless DOCKERHUB_PUBLISH is false
+        instructions:
+          files:
+          - .github/workflows/ci-lint-image.yml
+          - .github/workflows/ci-iac-image.yml
+          - .github/workflows/ci-supply-chain-image.yml
+          - .github/workflows/hub-description.yml
+        verification:
+        - With DOCKERHUB_PUBLISH false or without the Docker Hub secrets no job logs in to Docker Hub, and nothing fails
+        - With the variable unset and the secrets set, the images are pushed as before
+        guardrail_refs:
+        - REL-PUB-002

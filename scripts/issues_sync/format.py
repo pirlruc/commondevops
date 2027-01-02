@@ -1,3 +1,4 @@
+# Vendored from pirlruc/github-scaffold@1.25.4 (dc4d338a0062671ee3e21fb945ca6c7edddd2408).
 """Issue body formatters for issues-sync."""
 
 from __future__ import annotations
@@ -73,7 +74,9 @@ def format_task_body(task: dict[str, Any]) -> str:
     instr = task.get("instructions") or {}
     files = instr.get("files") or []
     ver = task.get("verification") or []
-    lines = ["## Instructions", "", "**Files:**", ""]
+    description = task.get("description")
+    lines = ["## Description", "", str(description).rstrip(), ""] if description else []
+    lines.extend(["## Instructions", "", "**Files:**", ""])
     for path in files:
         lines.append(f"- `{path}`")
     lines.extend(["", "## Verification", ""])

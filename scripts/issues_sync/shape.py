@@ -1,3 +1,4 @@
+# Vendored from pirlruc/github-scaffold@1.25.4 (dc4d338a0062671ee3e21fb945ca6c7edddd2408).
 """Reject keys docs/issues-schema.md does not list.
 
 A nested ``milestones:`` under a milestone is an unknown key. issues-sync used
@@ -28,7 +29,16 @@ _EPIC = frozenset(
     }
 )
 _TASK = frozenset(
-    {"id", "title", "status", "resolution", "instructions", "verification", "guardrail_refs"}
+    {
+        "id",
+        "title",
+        "status",
+        "resolution",
+        "description",
+        "instructions",
+        "verification",
+        "guardrail_refs",
+    }
 )
 _OVERVIEW = frozenset({"problem", "goal"})
 _ARCH = frozenset({"target", "modules"})

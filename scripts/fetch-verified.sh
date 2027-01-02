@@ -19,9 +19,20 @@ verify_sha256() {
 # The CI images have Python and no curl.
 download() {
 	if command -v curl >/dev/null 2>&1; then
-		curl --retry 2 --retry-delay 2 --retry-all-errors --fail --silent --show-error --location --output "$2" "$1"
+		curl --proto '=https' --connect-timeout 15 --max-time 300 --retry 2 --retry-delay 2 --retry-all-errors --fail --silent --show-error --location --output "$2" "$1"
 	else
-		python3 -c 'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' "$1" "$2"
+		python3 -c 'import sys, urllib.request
+url, target = sys.argv[1:3]
+refused = "error: only https:// URLs are downloaded: " + url
+if not url.startswith("https://"):
+    sys.exit(refused)
+with urllib.request.urlopen(url, timeout=60) as answer:
+    # A redirect can leave https. read() without a size fails on a cut transfer.
+    if not answer.geturl().startswith("https://"):
+        sys.exit(refused)
+    data = answer.read()
+with open(target, "wb") as out:
+    out.write(data)' "$1" "$2"
 	fi
 }
 

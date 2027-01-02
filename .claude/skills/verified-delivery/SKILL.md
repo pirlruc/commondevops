@@ -19,6 +19,6 @@ Paste this block when the slice is finished.
 
 - Commands run:
 - Outputs:
-- `python3 scripts/check_suppressions.py --base origin/main`:
+- `sh .github/scaffold/scripts/run-suppressions-local.sh` (the checker that CI runs):
 - `git diff` review (no weakened assertion, skipped test, or lowered gate):
 - iOS remote CI (run URL, or "unverified locally"):

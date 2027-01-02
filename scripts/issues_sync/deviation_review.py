@@ -1,3 +1,4 @@
+# Vendored from pirlruc/github-scaffold@1.25.4 (dc4d338a0062671ee3e21fb945ca6c7edddd2408).
 """Review-date checks for docs/guardrail-deviations.yml (S6, PY-TEST-007).
 
 Every guardrail deviation entry carries a `review:` ISO-8601 date. Past-due
@@ -51,7 +52,8 @@ def check_review_dates(
 
     Pass ``today`` in unit tests to keep checks deterministic (PY-TEST-007).
     """
-    cutoff = today or dt.date.today()
+    # The tracker compares review dates in UTC; so does this check (CI-067, GS-BUG-08).
+    cutoff = today or dt.datetime.now(dt.UTC).date()
     errors: list[str] = []
     for entry in load_deviation_entries(deviations_path):
         gid = str(entry.get("id") or "<no id>")

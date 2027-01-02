@@ -18,6 +18,7 @@ from typing import Any
 import yaml
 from actions_render import condition, render
 from actions_tokens import ExpressionError
+from ops_local_action import NO_TOKEN
 from ops_local_job import Job, Result
 from ops_local_rules import unsupported
 from ops_local_tree import git
@@ -94,7 +95,27 @@ class Planner:
                 return {"workflow_repository": repository, "workflow_sha": git(base, "rev-parse", "HEAD")}
         return {"workflow_repository": self.github["repository"], "workflow_sha": self.github["sha"]}
 
-    def jobs(self, path: Path, base: Path, inputs: dict[str, Any], prefix: str = "") -> Iterator[Job]:
+    def secrets(self, spec: dict[str, Any], contexts: dict[str, Any]) -> dict[str, Any]:
+        """Return the secrets that a call passes to the called workflow.
+
+        A local run has no repository secret, but CI has each one that the top
+        caller names, so the host's token stands in for it. A called workflow
+        only forwards what it got.
+
+        Args:
+            spec: The calling job.
+            contexts: Expression contexts of its workflow.
+        """
+        given = spec.get("secrets")
+        if not isinstance(given, dict):
+            return {}
+        stand_in = "" if contexts["called"] else self.github.get("token") or NO_TOKEN
+        return {name: render(value, contexts) or stand_in for name, value in given.items()}
+
+    def jobs(
+        self, path: Path, base: Path, inputs: dict[str, Any], prefix: str = "",
+        secrets: dict[str, Any] | None = None,
+    ) -> Iterator[Job]:
         """Yield each job that can run here. Record the others with a reason.
 
         A job whose condition is false is recorded in ``off``. CI does not run it either.
@@ -104,10 +125,12 @@ class Planner:
             base: Repository that holds it.
             inputs: Rendered inputs of the workflow.
             prefix: Names of the calling jobs.
+            secrets: Secrets of the call. None for the caller's own workflow.
         """
         workflow = load(path)
         contexts = {
-            "github": self.github, "inputs": inputs, "secrets": {}, "env": {}, "job": self.job_context(base),
+            "github": self.github, "inputs": inputs, "secrets": secrets or {}, "env": {}, "job": self.job_context(base),
+            "called": secrets is not None,
         }
         for name, spec in workflow.get("jobs", {}).items():
             label = f"{prefix}{name}"
@@ -144,7 +167,8 @@ class Planner:
             self.not_run.append(f"{label}: calls {spec['uses'].split('@')[0]}")
             return
         given = {key: render(value, contexts) for key, value in (spec.get("with") or {}).items()}
-        yield from self.jobs(*target, call_inputs(load(target[0]), given), f"{label} / ")
+        inputs = call_inputs(load(target[0]), given)
+        yield from self.jobs(*target, inputs, f"{label} / ", self.secrets(spec, contexts))
 
     def release(self, results: list[Result], left_out: list[str]) -> list[Job]:
         """Return the jobs of each waiting call whose needs all ran here.

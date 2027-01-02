@@ -20,20 +20,40 @@ from tracking_issues import Reminder, sync
 MARKER = "<!-- deviation-review:{} -->"
 HEAD = MARKER.split("{}", maxsplit=1)[0]
 _IGNORE_FILES = ("**/.trivyignore*", "**/.grype.yaml", "**/.semgrepignore", "**/.hadolint.yaml")
+# Other repositories, installed packages, and git itself. Their ignores are not ours.
+_SKIPPED_FOLDERS = ("/.git/", "/.venv/", "/node_modules/")
+_SUBMODULES = ("docs/guardrails/", ".github/scaffold/")
 
 
 def _date(entry: dict[str, Any]) -> dt.date:
     """Return the review date of one entry."""
     value = entry.get("review")
+    # A datetime is also a date, and it does not compare with one.
+    if isinstance(value, dt.datetime):
+        raise TypeError(f"{entry.get('id')}: review is a date and a time, write YYYY-MM-DD")
     if isinstance(value, dt.date):
         return value
-    raise ValueError(f"{entry.get('id')} has no review date")
+    try:
+        return dt.date.fromisoformat(str(value))
+    except ValueError:
+        raise ValueError(f"{entry.get('id')} has no review date") from None
+
+
+def _is_own(path: str) -> bool:
+    """Return whether a repo-relative path belongs to the repository."""
+    return not path.startswith(_SUBMODULES) and not any(folder in f"/{path}" for folder in _SKIPPED_FOLDERS)
+
+
+def _ignore_files(root: Path) -> list[Path]:
+    """Return the scanner ignore files of the repository."""
+    found = {path for pattern in _IGNORE_FILES for path in root.glob(pattern)}
+    return sorted(path for path in found if _is_own(path.relative_to(root).as_posix()))
 
 
 def ignore_lines(root: Path, ident: str) -> list[str]:
     """Return ``file:line: id`` for each scanner ignore that cites a deviation."""
     found: list[str] = []
-    for path in sorted({path for pattern in _IGNORE_FILES for path in root.glob(pattern)}):
+    for path in _ignore_files(root):
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if ident in line and ("- id:" in line or path.name == ".trivyignore"):
                 found.append(f"{path.relative_to(root)}:{number}: {line.split('#')[0].strip()}")

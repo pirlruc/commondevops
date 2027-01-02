@@ -23,7 +23,9 @@ Do not apply and do not run a mutating play.
 Review `git diff` for a weakened assertion. Then run:
 
 ```sh
-python3 scripts/check_suppressions.py --base origin/main
+sh .github/scaffold/scripts/run-suppressions-local.sh
 ```
+
+It runs the checker that the suppression-diff job runs: the one at the commondevops pin with `pinned_script: true`, else the vendored copy (GS-VERIFYPIN-001). The local parity script runs it too.
 
 Paste both outputs (CI-067).

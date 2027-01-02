@@ -1,0 +1,119 @@
+name: Common Guardrails Report (reusable)
+
+# Reports docs/guardrail-deviations.yml of the caller to Forseti with the
+# pinned report action (CMN-REPORT-001, REL-PUB-007, REL-VER-004).
+#
+# Only a run on a tag sends a report, so a branch sends nothing. The caller's
+# trigger holds the tag glob: use the glob of its release tags. An address that
+# does not answer gives a warning; a refused report fails the job.
+#
+# Callers grant contents: read and id-token: write. Pass the Cloudflare Access
+# service token when Forseti sits behind Cloudflare Access.
+
+on:
+  workflow_call:
+    inputs:
+      forseti_url:
+        description: https address of Forseti. Empty sends nothing
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+    secrets:
+      cf_access_client_id:
+        description: Cloudflare Access service token id. Pass it together with the secret, or neither
+        required: false
+      cf_access_client_secret:
+        description: Cloudflare Access service token secret
+        required: false
+
+  # A manual run reads CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET from the
+  # repository secrets, because secret names are not case sensitive.
+  workflow_dispatch:
+    inputs:
+      forseti_url:
+        description: https address of Forseti. Empty sends nothing
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+# Never cancelled: a cancelled report leaves the release without one (CI-002).
+concurrency:
+  group: call-guardrails-report-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # Forseti checks this token instead of a stored key.
+    steps:
+      - name: Decide whether this run reports
+        id: server
+        env:
+          URL: ${{ inputs.forseti_url }}
+          REF_TYPE: ${{ github.ref_type }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.cf_access_client_id }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.cf_access_client_secret }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${URL}" ]]; then
+            echo "::notice::forseti_url is empty, so no report is sent"
+            exit 0
+          fi
+          if [[ ! "${URL}" =~ ^https://[^[:space:]]+$ ]]; then
+            echo "::error::forseti_url must be an https address"
+            exit 1
+          fi
+          if [[ "${REF_TYPE}" != tag ]]; then
+            echo "::notice::only a run on a release tag sends a report"
+            exit 0
+          fi
+          # The action fails alike for both, so ask first whether the address answers.
+          code="$(
+            if [[ -n "${CF_ACCESS_CLIENT_ID}" && -n "${CF_ACCESS_CLIENT_SECRET}" ]]; then
+              printf 'CF-Access-Client-Id: %s\nCF-Access-Client-Secret: %s\n' \
+                "${CF_ACCESS_CLIENT_ID}" "${CF_ACCESS_CLIENT_SECRET}"
+            fi | curl --silent --output /dev/null --write-out '%{http_code}' \
+              --max-time 20 --retry 2 --header @- -- "${URL}"
+          )" || code=000
+          case "${code}" in
+            000 | 502 | 503 | 504 | 52? | 530)
+              echo "::warning::forseti_url does not answer (HTTP ${code}), so no report is sent"
+              ;;
+            *) echo "send=true" >> "${GITHUB_OUTPUT}" ;;
+          esac
+
+      - name: Checkout the deviations and the guardrails commit
+        if: steps.server.outputs.send == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Report deviations to Forseti
+        if: steps.server.outputs.send == 'true'
+        uses: NjordLabs/forseti-report-action@ad4d563d73c969f5cf8e6a395e0d9fa7f53caad3 # v1.1.0
+        with:
+          url: ${{ inputs.forseti_url }}
+          fail-on-error: "true"
+          cf_access_client_id: ${{ secrets.cf_access_client_id }}
+          cf_access_client_secret: ${{ secrets.cf_access_client_secret }}

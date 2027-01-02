@@ -9,6 +9,11 @@ pass and one that must fail, or the reason why not (CI-035). A workflow with mod
 has ``modes``: one such pair per named mode. The commit under test
 has to be on GitHub for ``push``.
 
+A pair can name an ``actor``, such as ``dependabot[bot]``, and ``open_issues``:
+one list of issue titles for ``pass`` and one for ``fail``, which a stand-in
+``gh`` answers with. GitHub cannot fake either, so ``local`` runs such calls,
+one runner per actor and list, and ``push`` leaves them out.
+
 The default is this repository. Another one passes ``--source owner/name --root .``
 and keeps its own case file.
 """
@@ -17,11 +22,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -45,6 +52,16 @@ print("\\n".join(wrong) or f"{len(needs)} calls ended as expected")
 raise SystemExit(bool(wrong))
 PY
 """
+# The actor and the open issues of a call. None of either is a run of the pusher.
+Group = tuple[str, "tuple[str, ...] | None"]
+HERE: Group = ("", None)
+GH = """#!/bin/sh
+case "$1 $2" in
+"auth token") ;;
+"api repos/"*"/issues?state=all"*) cat "$(dirname "$0")/issues.json" ;;
+*) echo "the gh of the harness has no answer for: $*" >&2; exit 1 ;;
+esac
+"""
 
 
 @dataclass
@@ -64,10 +81,15 @@ class Source:
         path = self.root / ".github" / "workflows" / f"{name}.yml"
         return dict(yaml.safe_load(path.read_text(encoding="utf-8")))
 
+    def triggers(self, name: str) -> dict[str, Any]:
+        """Return the ``on`` of a workflow. YAML reads a bare ``on`` key as True."""
+        workflow = self.workflow(name)
+        return dict(workflow.get("on", workflow.get(True)))
+
     def interface(self, name: str) -> tuple[set[str], dict[str, str]]:
         """Return the inputs of a reusable workflow and the permissions of its jobs."""
         workflow = self.workflow(name)
-        inputs = set((workflow[True].get("workflow_call") or {}).get("inputs") or {})
+        inputs = set((self.triggers(name).get("workflow_call") or {}).get("inputs") or {})
         permissions: dict[str, str] = {}
         for job in workflow["jobs"].values():
             for scope, level in (job.get("permissions") or {}).items():
@@ -77,7 +99,7 @@ class Source:
     def reusable(self) -> set[str]:
         """Return the names of the workflows that another repository can call."""
         names = (path.stem for path in (self.root / ".github" / "workflows").glob("*.yml"))
-        return {name for name in names if "workflow_call" in self.workflow(name)[True]}
+        return {name for name in names if "workflow_call" in self.triggers(name)}
 
     def gaps(self) -> list[str]:
         """Return one line for each reusable workflow without its cases, and each case without a workflow."""
@@ -136,24 +158,40 @@ def call(source: Source, name: str, values: dict[str, Any], sha: str) -> dict[st
     return {"permissions": permissions, "uses": uses, **({"with": given} if given else {})}
 
 
-def caller_workflow(source: Source, sha: str) -> dict[str, Any]:
+def group_of(pair: dict[str, Any], expected: str) -> Group:
+    """Return the actor and the open issues of the ``expected`` call of a pair."""
+    titles = (pair.get("open_issues") or {}).get(expected)
+    return pair.get("actor", ""), None if titles is None else tuple(titles)
+
+
+def calls(source: Source) -> Iterator[tuple[str, str, dict[str, Any], str]]:
+    """Yield the job name, workflow, pair, and expected result of each call."""
+    for name, case in source.data()["cases"].items():
+        for suffix, pair in pairs(case):
+            for expected in ("pass", "fail"):
+                if expected in pair:
+                    yield f"{name.removeprefix('common-')}{suffix}-{expected}", name, pair, expected
+
+
+def groups(source: Source) -> list[Group]:
+    """Return each actor and issue list of the calls, the pusher first."""
+    return list(dict.fromkeys([HERE, *(group_of(pair, expected) for _, _, pair, expected in calls(source))]))
+
+
+def caller_workflow(source: Source, sha: str, group: Group = HERE) -> dict[str, Any]:
     """Return the workflow with one job per call and a verdict over all of them.
 
     Args:
         source: Repository under test.
         sha: Commit under test.
+        group: Actor and open issues whose calls the workflow holds.
     """
-    jobs = {
-        f"{name.removeprefix('common-')}{suffix}-{expected}": call(source, name, pair[expected], sha)
-        for name, case in source.data()["cases"].items()
-        for suffix, pair in pairs(case)
-        for expected in ("pass", "fail")
-        if expected in pair
-    }
-    for name, case in source.data()["cases"].items():
-        for suffix, pair in pairs(case):
-            if "needs" in pair:
-                jobs[f"{name.removeprefix('common-')}{suffix}-pass"]["needs"] = pair["needs"]
+    jobs = {}
+    for job, name, pair, expected in calls(source):
+        if group_of(pair, expected) == group:
+            jobs[job] = call(source, name, pair[expected], sha)
+            if "needs" in pair and expected == "pass":
+                jobs[job]["needs"] = pair["needs"]
     jobs["verdict"] = {
         "if": "always()",
         "needs": list(jobs),
@@ -161,7 +199,10 @@ def caller_workflow(source: Source, sha: str) -> dict[str, Any]:
         "permissions": {},
         "steps": [{"name": "Compare", "env": {"NEEDS": "${{ toJSON(needs) }}"}, "run": VERDICT}],
     }
-    return {"name": "Caller harness", "on": {"push": {"branches": ["feature-harness-*"]}}, "permissions": {}, "jobs": jobs}
+    # Its own text, because a group that a called workflow also uses cancels the call (CI-058).
+    group = {"group": "caller-harness-${{ github.ref }}", "cancel-in-progress": True}
+    on = {"push": {"branches": ["feature-harness-*"]}}
+    return {"name": "Caller harness", "on": on, "permissions": {}, "concurrency": group, "jobs": jobs}
 
 
 def git(folder: Path, *args: str) -> str:
@@ -186,33 +227,77 @@ def render(source: Source, folder: Path, sha: str, repository: str) -> None:
     git(folder, "remote", "add", "origin", f"https://github.com/{repository}.git")
     for target, origin in (data.get("copy") or {}).items():
         copy_files(source.root / origin, folder / target, [])
-    for files in ({**data["files"], ".github/workflows/caller-harness.yml": workflow}, data.get("changes") or {}):
+    commits = ({**data["files"], ".github/workflows/caller-harness.yml": workflow}, data.get("changes") or {})
+    for number, files in enumerate(commits):
         for name, text in files.items():
             path = folder / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
         git(folder, "add", "-A")
         git(folder, *IDENTITY, "commit", "-q", "--allow-empty", "-m", "test: caller harness")
-        git(folder, "update-ref", "refs/remotes/origin/main", "HEAD")
+        # Only the first commit is the base, so the changes show in a comparison with it.
+        if number == 0:
+            git(folder, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+
+def write_gh(folder: Path, titles: tuple[str, ...]) -> None:
+    """Write a ``gh`` that answers the issue list with these titles, and nothing else."""
+    issues = [{"number": number, "title": title, "state": "open"} for number, title in enumerate(titles, 1)]
+    (folder / "issues.json").write_text(json.dumps(issues), encoding="utf-8")
+    (folder / "gh").write_text(GH, encoding="utf-8")
+    (folder / "gh").chmod(0o755)
+
+
+def left_out(source: Source) -> list[str]:
+    """Return the ``--skip`` names of the calls that only GitHub can run."""
+    return [
+        f"{name.removeprefix('common-')}{suffix}-{kind}"
+        for name, case in source.data()["cases"].items()
+        for suffix, pair in pairs(case)
+        for kind in pair.get("github_only", [])
+    ]
+
+
+def run_group(source: Source, folder: Path, group: Group, scratch: Path) -> list[tuple[str, str]]:
+    """Run the calls of one actor and issue list. Return each state and job name.
+
+    Args:
+        source: Repository under test.
+        folder: Rendered caller.
+        group: Actor and open issues.
+        scratch: Empty folder for the caller workflow and the stand-in ``gh``.
+    """
+    actor, titles = group
+    workflow = ".github/workflows/caller-harness.yml"
+    if group != HERE:
+        # Outside the caller, so no check of the caller reads it.
+        workflow = str(scratch / "caller.yml")
+        sha = git(source.root, "rev-parse", "HEAD")
+        Path(workflow).write_text(yaml.safe_dump(caller_workflow(source, sha, group), width=1000), encoding="utf-8")
+    env = None
+    if titles is not None:
+        write_gh(scratch, titles)
+        env = {**os.environ, "PATH": f"{scratch}{os.pathsep}{os.environ['PATH']}"}
+    command = [sys.executable, str(ROOT / "scripts" / "run_ops_local.py"), workflow]
+    options = ["--root", str(folder), "--source", source.repository, str(source.root), "--skip", *left_out(source)]
+    options += ["--actor", actor] if actor else []
+    done = subprocess.run([*command, *options], capture_output=True, text=True, check=False, env=env)
+    print(done.stdout + done.stderr)
+    return re.findall(r"^(ok|FAILED): ([\w-]+) /", done.stdout, re.MULTILINE)
 
 
 def run_local(source: Source, folder: Path) -> int:
     """Run every call with the local runner and compare the results."""
-    cases = source.data()["cases"]
-    skip = [
-        f"{name.removeprefix('common-')}{suffix}-{kind}"
-        for name, case in cases.items()
-        for suffix, pair in pairs(case)
-        for kind in pair.get("github_only", [])
-    ]
-    command = [sys.executable, str(ROOT / "scripts" / "run_ops_local.py"), ".github/workflows/caller-harness.yml"]
-    options = ["--root", str(folder), "--source", source.repository, str(source.root), "--skip", *skip]
-    done = subprocess.run([*command, *options], capture_output=True, text=True, check=False)
-    print(done.stdout + done.stderr)
-    results = re.findall(r"^(ok|FAILED): ([\w-]+) /", done.stdout, re.MULTILINE)
+    results: list[tuple[str, str]] = []
+    silent = 0
+    for group in groups(source):
+        with tempfile.TemporaryDirectory(prefix="harness-group-") as scratch:
+            found = run_group(source, folder, group, Path(scratch))
+        silent += not found
+        results += found
     wrong = [name for state, name in results if (state == "ok") is not name.endswith("-pass")]
     print(f"{len(results)} calls ran, {len(wrong)} with another result than expected", *wrong, sep="\n  ")
-    return int(bool(wrong) or not results)
+    return int(bool(wrong) or bool(silent))
 
 
 def run_remote(folder: Path, repository: str, minutes: int) -> int:
@@ -265,6 +350,8 @@ def main(argv: list[str]) -> int:
         render(source, folder, sha, options.repository)
         if options.mode == "local":
             return run_local(source, folder)
+        only_local = sum(group_of(pair, expected) != HERE for _, _, pair, expected in calls(source))
+        print(f"left out: {only_local} calls with another actor or a stand-in gh run only locally")
         return run_remote(folder, options.repository, options.minutes)
 
 

@@ -1,33 +1,68 @@
 #!/bin/sh
-# SC-DEP-004: gitlink SHA must equal the peeled annotated tag named in this file.
-# Fail closed when either gitlink drifts from the documented bootstrap ref.
+# SC-DEP-004: the gitlink of every submodule equals the commit that .github/submodule-pins.txt
+# names for it (GS-PINALL-001). A submodule without a pin fails and is named, and so does a pin
+# for a path that is not a submodule. Token-free, so a Dependabot gitsubmodule pull request
+# fails closed on an untagged tip. sync-templates.sh refreshes this file and never the pins.
 set -eu
 
-ROOT="$(git rev-parse --show-toplevel)"
+ROOT="${CONSUMING_REPO_ROOT:-$(git rev-parse --show-toplevel)}"
 cd "${ROOT}"
+PINS=".github/submodule-pins.txt"
 
-# Peeled commits for annotated tags guardrails 1.23.0 and github-scaffold 1.23.0.
-# methodologies is not a submodule here; decision links cite methodologies 1.19.0.
-GR_TAG="1.23.0"
-GR_EXPECT="dbf920f7bdf22f763221895a05be995aa1bb6bc5"
-SC_TAG="1.23.0"
-SC_EXPECT="6147210a9d803e4d94833f325843cd50dc27fa9b"
-
-gr="$(git rev-parse 'HEAD:docs/guardrails')"
-sc="$(git rev-parse 'HEAD:.github/scaffold')"
-
-status=0
-if [ "${gr}" != "${GR_EXPECT}" ]; then
-	echo "SC-DEP-004: docs/guardrails gitlink ${gr} != ${GR_TAG} ${GR_EXPECT}" >&2
-	status=1
+work="$(mktemp -d)"
+trap 'rm -rf "${work}"' EXIT
+if [ -f .gitmodules ]; then
+	git config --file .gitmodules --get-regexp '^submodule\..*\.path$' | awk '{ print $2 }' | sort >"${work}/paths"
+else
+	: >"${work}/paths"
 fi
-if [ "${sc}" != "${SC_EXPECT}" ]; then
-	echo "SC-DEP-004: .github/scaffold gitlink ${sc} != ${SC_TAG} ${SC_EXPECT}" >&2
-	status=1
+if [ ! -s "${work}/paths" ]; then
+	echo "SC-DEP-004: no submodules"
+	exit 0
 fi
-if [ "${status}" -ne 0 ]; then
+if [ ! -f "${PINS}" ]; then
+	echo "SC-DEP-004: ${PINS} is missing; add one 'path tag sha' line per submodule" >&2
 	exit 1
 fi
+sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "${PINS}" >"${work}/pins"
 
-echo "SC-DEP-004: docs/guardrails @ ${GR_TAG} (${GR_EXPECT})"
-echo "SC-DEP-004: .github/scaffold @ ${SC_TAG} (${SC_EXPECT})"
+status=0
+while read -r path tag sha extra; do
+	if [ -n "${extra:-}" ] || [ -z "${sha:-}" ] || ! printf '%s\n' "${sha}" | grep -qx '[0-9a-f]\{40\}'; then
+		echo "SC-DEP-004: ${PINS}: '${path} ${tag:-} ${sha:-}' is not 'path tag sha'" >&2
+		status=1
+		continue
+	fi
+	if ! grep -qxF -- "${path}" "${work}/paths"; then
+		echo "SC-DEP-004: ${PINS} pins ${path}, which is not a submodule" >&2
+		status=1
+	fi
+done <"${work}/pins"
+
+while read -r path; do
+	pin="$(awk -v p="${path}" '$1 == p { print $2 " " $3 }' "${work}/pins")"
+	if [ -z "${pin}" ]; then
+		echo "SC-DEP-004: submodule ${path} has no pin in ${PINS}" >&2
+		status=1
+		continue
+	fi
+	tag="${pin% *}"
+	expect="${pin#* }"
+	link="$(git rev-parse "HEAD:${path}" 2>/dev/null || echo none)"
+	if [ "${link}" != "${expect}" ]; then
+		echo "SC-DEP-004: ${path} gitlink ${link} != ${tag} ${expect}" >&2
+		status=1
+		continue
+	fi
+	echo "SC-DEP-004: ${path} @ ${tag} (${expect})"
+	if [ "${path}" = docs/guardrails ] && [ -f scripts/setup-library-submodules.sh ]; then
+		default="$(grep -E '^GUARDRAILS_REF=' scripts/setup-library-submodules.sh | sed 's/.*:-\([^}]*\)}.*/\1/')"
+		if [ "${default}" != "${tag}" ]; then
+			echo "SC-DEP-004: GUARDRAILS_REF default ${default} != ${tag}" >&2
+			status=1
+		else
+			echo "SC-DEP-004: GUARDRAILS_REF default ${default}"
+		fi
+	fi
+done <"${work}/paths"
+exit "${status}"

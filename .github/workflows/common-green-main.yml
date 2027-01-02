@@ -1,0 +1,127 @@
+name: Common Green Main (reusable)
+
+# Fails unless the default branch is green at the released commit (CI-084,
+# REL-PUB-001, CMN-MAINHEALTH-001). Put it in front of the tag or publish job of
+# a release. For each workflow it takes the newest completed run on the default
+# branch whose commit is the released one or an ancestor of it; that run has to
+# be a success. Runs of pull requests and skipped runs are passed over. An
+# answer that cannot be read, and a run that cannot be found, fail (CI-035).
+# Callers grant contents: read and actions: read.
+
+on:
+  workflow_call:
+    inputs:
+      workflows:
+        description: >-
+          File names of the workflows that have to be green, such as ci.yml,
+          separated by spaces or lines. Empty means every active workflow with a
+          run on the default branch.
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+  workflow_dispatch:
+    inputs:
+      workflows:
+        description: >-
+          File names of the workflows that have to be green, such as ci.yml,
+          separated by spaces or lines. Empty means every active workflow with a
+          run on the default branch.
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        description: >-
+          JSON value for runs-on. The default is the GitHub-hosted
+          ubuntu-24.04 label. A caller passes a JSON array of labels
+          to select a self-hosted runner.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
+
+permissions: {}
+
+concurrency:
+  group: call-green-main-${{ github.workflow }}-${{ github.ref }}-${{ inputs.workflows }}
+  cancel-in-progress: false
+
+jobs:
+  green:
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      # The whole history, to tell an ancestor of the released commit from a later one.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Require a green default branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          WORKFLOWS: ${{ inputs.workflows }}
+        run: |
+          set -euo pipefail
+          read -r -d '' -a names <<< "${WORKFLOWS}" || true
+          for name in "${names[@]}"; do
+            if [[ ! "${name}" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*\.ya?ml$ ]]; then
+              echo "::error::workflows takes file names such as ci.yml, not '${name}'"
+              exit 1
+            fi
+          done
+          branch="$(gh api "repos/${REPO}" --jq .default_branch)"
+          ancestors="$(git rev-list "${SHA}")"
+          named=true
+          if [[ "${#names[@]}" -eq 0 ]]; then
+            named=false
+            listed="$(gh api --paginate "repos/${REPO}/actions/workflows?per_page=100" \
+              --jq '.workflows[] | select(.state == "active" and (.path | startswith(".github/workflows/")))
+                | .path | ltrimstr(".github/workflows/")')"
+            mapfile -t names <<< "${listed}"
+          fi
+          judged=0
+          failed=0
+          for name in "${names[@]}"; do
+            [[ -n "${name}" ]] || continue
+            # Newest first.
+            runs="$(gh api "repos/${REPO}/actions/workflows/${name}/runs?branch=${branch}&status=completed&per_page=100" \
+              --jq '.workflow_runs[]
+                | select(.event != "dynamic" and (.event | startswith("pull_request") | not))
+                | select(.conclusion != "skipped")
+                | "\(.head_sha) \(.conclusion) \(.html_url)"')"
+            # A workflow that never ran on the branch, such as a tag workflow, counts only when it is named.
+            if [[ -z "${runs}" && "${named}" == false ]]; then
+              continue
+            fi
+            found=""
+            while read -r sha conclusion url; do
+              if [[ -n "${sha}" ]] && grep -qxF -- "${sha}" <<< "${ancestors}"; then
+                found="${conclusion} ${url}"
+                break
+              fi
+            done <<< "${runs}"
+            judged=$((judged + 1))
+            if [[ "${found}" != "success "* ]]; then
+              echo "::error::${name} on ${branch} is not green at ${SHA}: ${found:-no run of this commit or an ancestor}"
+              failed=1
+            else
+              echo "${name}: ${found}"
+            fi
+          done
+          if [[ "${judged}" -eq 0 ]]; then
+            echo "::error::no workflow has a run on ${branch}, so nothing was checked"
+            exit 1
+          fi
+          exit "${failed}"

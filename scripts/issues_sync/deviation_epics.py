@@ -1,3 +1,4 @@
+# Vendored from pirlruc/github-scaffold@1.25.4 (dc4d338a0062671ee3e21fb945ca6c7edddd2408).
 """Epic-existence checks for docs/guardrail-deviations.yml (S6).
 
 Every deviation entry references an authorizing Epic ID (`epic:`). If that

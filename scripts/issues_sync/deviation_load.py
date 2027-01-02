@@ -1,3 +1,4 @@
+# Vendored from pirlruc/github-scaffold@1.25.4 (dc4d338a0062671ee3e21fb945ca6c7edddd2408).
 """Load docs/guardrail-deviations.yml and require an authorizing epic."""
 
 from __future__ import annotations

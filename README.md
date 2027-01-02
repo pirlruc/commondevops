@@ -1,5 +1,7 @@
 # commondevops
 
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 Reusable GitHub Actions and CI images for lint, SAST, supply chain, and releases.
 
 The images are `ci-lint`, `ci-supply-chain`, and `ci-iac`. Workflows also cover
@@ -31,6 +33,7 @@ private `ghcr.io/pirlruc` image with `container.credentials`.
 | [`common-release.yml`](.github/workflows/common-release.yml) | Tag validation and GitHub Release. Optional artifact and checksums. `runs_on` selects the runner. |
 | [`common-release-sign.yml`](.github/workflows/common-release-sign.yml) | The same release, plus keyless signature and provenance. Callers grant `id-token` and `attestations`. |
 | [`artifact-sweep.yml`](.github/workflows/artifact-sweep.yml) | Scheduled delete of leftover `container-image*` artifacts |
+| [`schedule-liveness.yml`](.github/workflows/schedule-liveness.yml) | Daily check that every schedule of this repository still starts; one tracking issue while one is silent |
 | [`common-ansible-verify.yml`](.github/workflows/common-ansible-verify.yml) | yamllint, ansible-lint, the caller guardrail script, and Molecule |
 | [`common-token-audit.yml`](.github/workflows/common-token-audit.yml) | Expiry check for the PATs the caller passes |
 | [`common-tofu-verify.yml`](.github/workflows/common-tofu-verify.yml) | `tofu fmt`, `tofu validate`, and tflint from `ci-iac` |
@@ -42,7 +45,10 @@ private `ghcr.io/pirlruc` image with `container.credentials`.
 | [`common-threshold-drift.yml`](.github/workflows/common-threshold-drift.yml) | Vendored threshold keys against the guardrails pin |
 | [`common-policy.yml`](.github/workflows/common-policy.yml) | Dates of scanner ignores, workflow policy, and silent schedules in one job |
 | [`common-deviation-reminder.yml`](.github/workflows/common-deviation-reminder.yml) | One issue for each deviation that is close to its review date |
+| [`common-main-health.yml`](.github/workflows/common-main-health.yml) | One issue while a workflow fails on the default branch |
+| [`common-green-main.yml`](.github/workflows/common-green-main.yml) | Hold a release until the default branch is green at its commit |
 | [`common-scan-upload.yml`](.github/workflows/common-scan-upload.yml) | Send the scan reports of the default branch to a findings server with the job's identity token |
+| [`common-guardrails-report.yml`](.github/workflows/common-guardrails-report.yml) | Report the guardrail deviations of a release tag to Forseti |
 | [`common-eol-watch.yml`](.github/workflows/common-eol-watch.yml) | One issue for each version in use that is close to its end of life |
 | [`common-version-preflight.yml`](.github/workflows/common-version-preflight.yml) | Version sources against each other and against the release tag |
 | [`common-release-rehearsal.yml`](.github/workflows/common-release-rehearsal.yml) | The build side of a release on a pull request. Publishes nothing |
@@ -57,7 +63,7 @@ private `ghcr.io/pirlruc` image with `container.credentials`.
 | [`common-python-scripts-test.yml`](.github/workflows/common-python-scripts-test.yml) | Tests, coverage, and ruff for a few Python helper scripts |
 | [`common-config-lint.yml`](.github/workflows/common-config-lint.yml) | YAML, JSON, TOML, JSON Schema, nginx, Caddy, and systemd files |
 | [`common-suppression-diff.yml`](.github/workflows/common-suppression-diff.yml) | Fail a diff that adds a suppression or lowers a gate |
-| [`common-required-jobs.yml`](.github/workflows/common-required-jobs.yml) | Fail unless every needed job succeeded or was skipped |
+| [`common-required-jobs.yml`](.github/workflows/common-required-jobs.yml) | Fail unless every needed job succeeded or was skipped, and at least one ran |
 
 See [docs/workflows.md](docs/workflows.md) for inputs, secrets, the caller-permission
 matrix, and examples.
@@ -115,3 +121,7 @@ unsuffixed `ci-supply-chain` tags. `ci-iac` is Debian only.
 git submodule update --init --recursive
 bash .github/scaffold/scripts/sync-templates.sh
 ```
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

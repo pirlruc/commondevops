@@ -4,7 +4,7 @@
 The caller enters unique made-up values in an end-to-end test and lists them,
 one ``name=value`` per line. Each source is a file or a folder: a database dump,
 container logs, captured mail. The search knows the plain value, its hexadecimal
-form, its base64 forms, and gzip files. It finds no other encoding, so a pass is
+form, its base64 forms, its percent-encoded forms, and gzip files. It finds no other encoding, so a pass is
 not proof for a value that the server encrypts, splits, or compresses otherwise.
 """
 
@@ -18,6 +18,7 @@ import sys
 import zlib
 from collections.abc import Iterator
 from pathlib import Path
+from urllib.parse import quote, quote_plus
 
 SHORTEST = 8
 
@@ -38,11 +39,17 @@ def forms(value: str) -> dict[str, re.Pattern[bytes]]:
     either = b"|".join(re.escape(part) for part in encoded)
     # The URL-safe alphabet has - and _ where the standard one has + and /.
     either = either.replace(rb"\+", b"[+-]").replace(b"/", b"[/_]")
-    return {
+    patterns = {
         "plain": re.compile(re.escape(data), re.IGNORECASE),
         "hexadecimal": re.compile(data.hex().encode(), re.IGNORECASE),
         "base64": re.compile(either),
     }
+    # Clients differ in what they leave as it is: a path keeps "/", JavaScript keeps !*'(),
+    # and a form writes a space as "+".
+    written = {quote(value, safe=""), quote(value), quote(value, safe="!*'()"), quote_plus(value, safe=""), quote_plus(value, safe="*")}
+    if encoded_forms := b"|".join(re.escape(text.encode()) for text in sorted(written - {value})):
+        patterns["percent-encoded"] = re.compile(encoded_forms, re.IGNORECASE)
+    return patterns
 
 
 def read_markers(path: Path) -> dict[str, str]:
@@ -114,6 +121,7 @@ def self_test() -> list[str]:
         "plain": value.lower().encode(),
         "hexadecimal": value.encode().hex().upper().encode(),
         "base64": b" ".join(base64.b64encode(b"x" * n + value.encode() + b"tail") for n in range(3)),
+        "percent-encoded": quote(value, safe="").encode(),
     }
     patterns = forms(value)
     missed = [form for form, text in planted.items() if not patterns[form].search(b"a " + text + b" z")]

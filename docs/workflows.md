@@ -19,9 +19,16 @@ Shared inputs:
 | `runs_on` | string | `"ubuntu-24.04"` | JSON value for `runs-on`. A JSON array selects a self-hosted runner. The hosted default stays a versioned label (CI-043). |
 | `checkout_token` (secret) | string | — | PAT with `contents:read` on `pirlruc/commondevops` for private cross-repo callers |
 
-## Dependabot pull requests (secrets-sast and infra lint)
+## Dependabot pull requests
 
-`common-secrets-sast` and `common-infra-lint` also run on a Dependabot pull
+`common-policy`, `common-tofu-verify` and `common-sops-verify` run on a
+Dependabot pull request and leave out only the step whose secret is missing,
+with a notice and a line in the job summary (CI-024). `common-policy` leaves out
+the scanner ignore dates without `guardrails_token`. The tofu and SOPS checks
+are left out only when the job token cannot pull the `ci-iac` image, which then
+needs `container_token`; `host_mode` SOPS needs no secret.
+
+`common-secrets-sast`, `common-infra-lint` and `common-supply-chain` also run on a Dependabot pull
 request (CMN-DEPBOTSKIP-001), so most callers need no `if:` for the author.
 Dependabot gets no Actions secrets, so on such a run:
 
@@ -69,8 +76,11 @@ or the reusable job fails at startup with no useful callee message.
 | `common-threshold-drift.yml` | `contents: read` |
 | `common-policy.yml` | `contents: read`, `actions: read` |
 | `common-deviation-reminder.yml` | `contents: read`, `issues: write` |
+| `common-main-health.yml` | `contents: read`, `issues: write` |
+| `common-green-main.yml` | `contents: read`, `actions: read` |
 | `common-eol-watch.yml` | `contents: read`, `issues: write` |
 | `common-scan-upload.yml` | `contents: read`, `actions: read`, `id-token: write` |
+| `common-guardrails-report.yml` | `contents: read`, `id-token: write` |
 | `common-fleet-liveness.yml` | `contents: read` |
 | `common-image-guard.yml` | `pull-requests: read` |
 | `common-version-preflight.yml` | `contents: read` |
@@ -113,6 +123,10 @@ commands inside `ghcr.io/pirlruc/ci-lint` for version lockstep.
 | `run_yamllint` | `false` | Run `yamllint` on `yamllint_paths` |
 | `yamllint_paths` | `"."` | Space-separated paths for `yamllint` |
 
+The zizmor report is kept for one day (CI-041) as `zizmor.sarif` in the artifact
+`common-infra-lint-results`, also when zizmor has a finding. `concurrency_suffix`
+is added to the name: pass it when one run calls this workflow twice.
+
 ---
 
 ## `common-doc-verify.yml`
@@ -121,14 +135,21 @@ Documentation-repo checks on `ubuntu-24.04`. Inline steps are POSIX `sh`.
 Needs `contents: read`. Cross-repo callers pass `checkout_token` and matching
 `scripts_ref` (same contract as `common-infra-lint.yml`).
 
-YAML parse and link lint use **caller-vendored** scripts
-(`scripts/validate-yaml.py`, `scripts/lint-doc-links.py`). A missing script
-fails the job (CI-035). This workflow does not clone sibling repos.
+`blocking` is `false` by default, so findings do not fail the job. A call with
+`blocking: false` or without the input prints a warning. The next major release
+blocks by default, so set `blocking` in each call (CMN-BLOCKDEF-001).
+This workflow needs no job image.
+
+YAML parse, link lint and the Dependabot policy use **the caller's** scripts
+(`validate-yaml.py`, `lint-doc-links.py`, `check-dependabot-from.py`), vendored
+or from its `.github/scaffold` submodule. A missing script fails the job
+(CI-035). This workflow does not clone sibling repos.
 
 Ruff is installed in a job-local venv from `python_requirements` when that input
 is set, otherwise from this repo's hash-locked `scripts/requirements.txt`.
 Empty path inputs skip that tool. `scripts_dir` is the caller directory that
-holds `validate-yaml.py` and `lint-doc-links.py`. Empty keeps the `scripts/`
+holds `validate-yaml.py`, `lint-doc-links.py` and `check-dependabot-from.py`.
+Empty keeps the `scripts/`
 then `.github/scaffold/scripts/` search.
 
 | Input | Default | Notes |
@@ -143,8 +164,33 @@ then `.github/scaffold/scripts/` search.
 | `hygiene_owners` | `""` | Comma-separated GitHub owners whose links are policed |
 | `hygiene_allowed_repos` | `""` | Comma-separated `owner/repo` globs that may be linked |
 | `hygiene_exclude` | changelog, issues, handoff, `docs/guardrails/**` | Paths the hygiene check skips |
-| `scripts_dir` | `""` | Directory of the caller's YAML and link scripts |
-| `python_requirements` | `""` | Hash-locked requirements used for ruff and YAML parse |
+| `run_dependabot_policy` | `false` | Check `.github/dependabot.yml` with `check-dependabot-from.py`. The next major release defaults to `true` |
+| `scripts_dir` | `""` | Directory of the caller's YAML, link and Dependabot scripts |
+| `python_requirements` | `""` | Hash-locked requirements used for ruff, YAML parse and the Dependabot policy |
+
+With `run_dependabot_policy: true` the job runs `check-dependabot-from.py` on the
+caller root (SC-DEP-001, SC-DEP-003, SC-DEP-006). It takes the first copy in
+`scripts_dir`, `scripts/`, and then `.github/scaffold/scripts/`, which needs
+`scaffold_token` when the submodule is private. `dependabot_registries.py` next to
+that copy runs too: with `.gitmodules`, every entry attaches a git registry
+(SC-DEP-005, GS-DEP-REGPIP-001). Without that file the log says so in a notice.
+Both scripts import the other `dependabot_*.py` modules next to them and need
+PyYAML, so a `python_requirements` file has to pin it. A caller without
+`.github/dependabot.yml` gets a notice.
+
+The cooldown floor is `dependency_update_cooldown_days` of
+`docs/guardrails/supply-chain/profile.thresholds.yml`. This job does not check
+the guardrails out, so without that file it copies in commondevops's
+`scripts/supply-chain.profile.thresholds.yml` and says so in a notice.
+
+github-scaffold 1.25.4 reads `exclude-newer` only from the root `pyproject.toml`.
+A `uv` entry of a sub-folder therefore does not have to wait a day longer than
+the `exclude-newer` of that folder.
+
+The linter of this repository is the github-scaffold one (DOC-LINT-001): a link of
+a `.md` file resolves from the folder of its file, and only an `.mdc` rule falls
+back to the repository root. A link that leaves the repository or names an
+absolute path fails. Code fences are skipped, inline code is not.
 
 With `pinned_link_lint: true` the caller needs no copy of `lint-doc-links.py`.
 Run the same linter locally from a checkout of commondevops at the pinned
@@ -153,6 +199,13 @@ revision:
 ```bash
 python3 <commondevops>/scripts/lint-doc-links.py --root .
 ```
+
+A caller whose scripts live in a private `.github/scaffold` submodule passes the
+secret `scaffold_token` (contents read on `pirlruc/github-scaffold`). The job then
+checks the scaffold out at the commit that the caller pins, and the hygiene check
+leaves it out. Without the secret, a step that needs a scaffold script fails and
+names the secret. Dependabot runs read only the Dependabot secrets: without it there,
+only the steps that need a scaffold script are left out, with a notice (CI-024).
 
 Doc repos still need `COMMONDEVOPS_READ_TOKEN` to fetch this private reusable
 and its `scripts/`. Ship the workflow first; wire callers after the token exists.
@@ -171,6 +224,11 @@ Needs `contents: read`. Fetches tags so `git describe` works on PRs.
 | `python3 scripts/issues-sync.py --yaml docs/issues.yml --validate-only` | `scripts/issues-sync.py` and `docs/issues.yml` exist |
 | `SCAFFOLD_REF` default equals `git describe --tags --abbrev=0` | `scripts/setup-library-submodules.sh` exists |
 
+`orphans` (`warn` by default, `fail` in the next major release) sets what an
+open Epic or Task issue that `docs/issues.yml` does not own does. `fail` needs
+an `issues-sync.py` with `--fail-on-orphans`, else it gives a notice and the
+warning; like every gate it follows `blocking`. Reminder issues carry no Epic
+or Task id and are not orphans.
 `sync_wait_minutes` (default 10, at most 20) is the time that a push to the
 default branch waits for `issues-sync.py`. An item that `docs/issues.yml` marks
 as done and that is still open on GitHub after that time fails the job.
@@ -182,7 +240,17 @@ Pin `uses:` and `scripts_ref` to the same commit (CI-018).
 ## `common-secrets-sast.yml`
 
 | Step | Tool |
-|------|------|
+|`blocking` is `false` by default, so findings do not fail the job. A call with
+`blocking: false` or without the input prints a warning. The next major release
+blocks by default, so set `blocking` in each call (CMN-BLOCKDEF-001).
+
+The job image is the private package `ghcr.io/pirlruc/ci-lint`. The runner pulls it
+with `container_token` (`read:packages`), or with the job token when the package
+grants the calling repository read access; without either the job stops with
+`manifest unknown`. To run the same image locally, use the `docker pull` line of
+[docker-hub-ci-lint.md](docker-hub-ci-lint.md), which needs no login.
+
+------|------|
 | Secrets | gitleaks (`--config .gitleaks.toml` when present) |
 | SAST | semgrep `1.178.0` (`--config auto`, plus `.semgrep.yml` when present) |
 
@@ -207,6 +275,7 @@ for gitleaks ranges. Prefer `ghcr.io/pirlruc/ci-lint` for the same toolset.
 | `sbom_artifact` | `""` | Artifact of an earlier job of the same run that has the file |
 | `license_deny_list` | `"[]"` | JSON array string for `spdx-deny` |
 | `license_engine` | `grant` | `grant` or `spdx-deny`. `spdx-deny` reads the concluded and the declared license of each package, and fails without an SBOM |
+| `license_own_package` | `""` | Exact name of the caller's own package, which `spdx-deny` leaves out (SC-LIC-005). The job summary names it. A pattern, or a name that is not in the SBOM, fails |
 | `license_allow_list` | vendored | Grant patterns in `scripts/supply-chain.profile.thresholds.yml` (SC-LIC-001) |
 
 A directory scan does not see what Gradle, Cargo, or vcpkg resolved. Let the build
@@ -228,6 +297,16 @@ when it is not CycloneDX JSON, or when no component has a package URL (CI-035). 
 library without one is named in a warning, because no scanner can match it. The caller
 answers for the completeness of the file.
 
+`blocking` is `false` by default, so findings do not fail the job. A call with
+`blocking: false` or without the input prints a warning. The next major release
+blocks by default, so set `blocking` in each call (CMN-BLOCKDEF-001).
+
+The job image is the private package `ghcr.io/pirlruc/ci-supply-chain`. The runner pulls it
+with `container_token` (`read:packages`), or with the job token when the package
+grants the calling repository read access; without either the job stops with
+`manifest unknown`. To run the same image locally, use the `docker pull` line of
+[docker-hub-ci-supply-chain.md](docker-hub-ci-supply-chain.md), which needs no login.
+
 Thresholds are **vendored** at `scripts/supply-chain.profile.thresholds.yml`
 (not `docs/guardrails/…` — the submodule is often deinitialized for consumers).
 
@@ -239,7 +318,9 @@ Prefer `ghcr.io/pirlruc/ci-supply-chain` for the scanner binaries.
 ## `common-codeql.yml`
 
 CodeQL for the languages the caller names. `runs_on` defaults to `ubuntu-24.04`.
-Set `run_codeql` false when the repository has no code scanning.
+Set `run_codeql` false when the repository has no code scanning. It also runs on a
+Dependabot pull request: it needs no secret, and code scanning accepts the results
+of a `pull_request` run.
 
 | Input | Default |
 |-------|---------|
@@ -486,6 +567,12 @@ calls are named `<workflow>-<mode>-pass` and `<workflow>-<mode>-fail`, and a mod
 without both calls and without `why` stops the harness (CMN-HARNESSMODE-001).
 `needs` in a pair names a call that ends before its passing call starts.
 
+`actor` in a pair runs its calls as that actor, such as `dependabot[bot]`, who
+is also the author of the pull request. `open_issues` gives each call, `pass`
+and `fail`, the titles that a stand-in `gh` lists as open issues. `local` runs
+these calls in one runner per actor and list. `push` leaves them out, because
+GitHub cannot fake either.
+
 ## Local parity via `scripts_ref` (CMN-WF-004)
 
 Consumers should not copy `check-ci-docker.sh`. Pin this repo, sparse-checkout
@@ -555,6 +642,7 @@ These jobs do not replace a Kotlin or Android gate:
 - `common-supply-chain` Syft-on-directory does not see a Gradle graph, so it is
   not the Android CycloneDX grype gate (KT-SEC-004).
 - `common-release` and `artifact-sweep` are for image publishers. `artifact-sweep.yml` is also `workflow_call`, so another repository can run the same sweep.
+- `schedule-liveness.yml` is not reusable. It checks the schedules of this repository each day and keeps one tracking issue open while one is silent (CI-072).
 
 `common-doc-verify` looks in `scripts/` and then `.github/scaffold/scripts/`
 for the YAML and link checkers, and fails closed when neither copy exists.
@@ -567,7 +655,9 @@ closed. `run_shfmt: true` runs `shfmt --diff` (off by default on infra lint).
 `common-doc-verify` runs `shfmt` and `markdownlint-cli2` unless the caller
 turns them off, and runs `lychee` when that input is true. `common-ansible-verify` runs yamllint, ansible-lint, the caller's
 guardrail script, and Molecule. `playbooks` syntax-checks each named
-playbook. `public_submodules` inits those paths before the lint. `results_retention_days` on
+playbook. `public_submodules` inits those paths before the lint. Its
+`scripts_ref` input is deprecated and ignored, with a warning (CI-070), because
+the workflow checks out no commondevops script. `results_retention_days` on
 `common-supply-chain` defaults to 1. `common-secrets-sast` uploads redacted
 gitleaks and semgrep JSON when `upload_results` is true, kept for
 `results_retention_days` (default 1, CI-041).
@@ -585,9 +675,16 @@ request `security-events: write` because they upload SARIF. Publish stays on
 `common-release.yml`, `common-release-sign.yml`, `common-release-digests.yml`,
 and the image workflows.
 
-`common-doc-verify`, `common-infra-lint`, `common-secrets-sast`,
-`common-pins-verify`, and `common-token-audit` accept `runs_on`
-(CMN-RUN-001). The default is the hosted `ubuntu-24.04` label.
+Every reusable workflow with a Linux job accepts `runs_on` (CMN-RUN-001), a
+JSON value for `runs-on`. The default is the hosted `ubuntu-24.04` label.
+`ops-repo-ci.yml` and `devops-security-orchestrator.yml` pass it on to the
+workflows of this repository that they call, not to the containerdevops rescans
+of the orchestrator. macOS jobs keep their own label.
+
+`common-token-audit` takes `scorecard_token`, `guardrails_token`,
+`containerdevops_token`, `checkout_token`, `packages_token` (a token that only
+reads packages) and `release_token`, all optional, and names each with its end
+date.
 
 ## `common-tofu-verify.yml`
 
@@ -595,7 +692,8 @@ Runs `scripts/check-tofu.sh` inside the caller-supplied `ci-iac` image:
 `tofu fmt -check -recursive`, `tflint --recursive`, and `tofu init
 -backend=false` plus `tofu validate` in every directory that commits a
 `.terraform.lock.hcl`. `test_directory` and newline-separated `test_directories`
-also run `tofu test` there. `concurrency_suffix` distinguishes parallel calls. The
+also run `tofu test` there; the step fails when they name no directory.
+`concurrency_suffix` distinguishes parallel calls. The
 job does not plan or apply. Pass `image` as a digest. `container_username`
 and `container_token` log in to GHCR; empty values use `github.actor` and
 `github.token`. `blocking` defaults to true. A repository with no `.tf`
@@ -606,7 +704,11 @@ files succeeds.
 Runs `scripts/check-sops-ciphertext.sh`. A `*.sops.*` file must contain
 SOPS metadata (`sops:` YAML, `"sops":` JSON, `[sops]` INI, or `sops_` dotenv)
 and `ENC[AES256_GCM` ciphertext, and must not contain a
-private key block. `.sops.yaml` must name a real Age recipient. Paths under
+private key block. Every value outside `sops:` must be `ENC[AES256_GCM,…]`.
+Empty and null values pass, and so does a value that the metadata of the file
+leaves in plain text (`unencrypted_suffix`, by default `_unencrypted`,
+`unencrypted_regex`, `encrypted_suffix` or `encrypted_regex`). YAML files
+need PyYAML, which the hosted image and `ci-iac` have. `.sops.yaml` must name a real Age recipient. Paths under
 `vendor/`, `docs/guardrails/`, and `.github/scaffold/` are skipped.
 `host_mode: true` runs the script on the runner and does not pull an image.
 Otherwise the job uses the `ci-iac` image. `container_username` and
@@ -619,7 +721,25 @@ succeeds. `concurrency_suffix` distinguishes parallel calls.
 
 Runs `actions/dependency-review-action` on a pull request. `fail_on_severity`
 defaults to `high`. `deny_licenses` and `allow_licenses` are optional SPDX
-lists. The job is skipped when the caller event is not a pull request.
+lists, and only one of them can be set. The job is skipped when the caller
+event is not a pull request.
+
+The action does not get `deny_licenses`, because it reads `X-or-later` as a
+match of a denied `X-only`. `scripts/dependency_licenses.py` reads the same
+comparison of the dependency graph and matches as `license_gate.py` does: each
+form is denied by its own name, and a bare `GPL-2.0` covers both. Of
+`A OR B` one side without a hit is enough, and `A AND B` needs both. A licence
+that is no SPDX expression fails. A `deny_licenses` entry that is no SPDX id
+fails too, against `scripts/spdx-license-ids.txt`, the list of the pinned
+action; the deprecated names, `id+` and `LicenseRef-` pass, a family such as
+`GPL` or `CC-BY-NC` does not. A package without a licence is named and
+passes. No input leaves a package out.
+
+The three files come from the commit of this workflow through the contents
+API, not from a second checkout: CodeQL reads a checkout with a `ref` in a
+pull request job as the head of the pull request
+(`actions/untrusted-checkout/medium`). The caller token must read this
+repository, as it must for a checkout.
 
 ## `common-buf.yml`
 
@@ -665,7 +785,11 @@ checkout, so the caller does not vendor it.
 ## `common-openapi-diff.yml`
 
 Compares an OpenAPI document with the same path at the pull request base
-using oasdiff 1.42.0. A breaking change fails. A `spec` that does not exist
+using oasdiff 1.42.0. A breaking change fails, unless the major version of
+`info.version` is higher than in the base document (APP-HTTP-004): the job then
+passes and lists the changes in the job summary. A missing or unreadable version
+does not allow a break. With `blocking: false` the check is green and the summary
+holds the findings; an error of the tool still fails. A `spec` that does not exist
 fails (CI-035) unless the caller passes `allow_missing: true`. A document that
 is new in the pull request passes. A `base_ref` that does not resolve fails.
 A push compares with the commit before the push. A run that has no base, such
@@ -683,8 +807,10 @@ The script comes from the `scripts_ref` checkout.
 
 The caller job sets `if: always()`, lists every blocking job in `needs`,
 and passes `results: ${{ toJSON(needs) }}`. The reusable fails when any
-result is not `success` or `skipped`. It does not set `if: always()`
-itself. `runs_on` defaults to `ubuntu-24.04`. No checkout and no token.
+result is not `success` or `skipped`, and when every result is `skipped`,
+because then nothing ran (CI-073). `allow_all_skipped: true` accepts that
+case. It does not set `if: always()` itself. `runs_on` defaults to
+`ubuntu-24.04`. No checkout and no token.
 
 ## `common-suppression-diff.yml`
 
@@ -769,7 +895,7 @@ they cannot read Actions secrets.
 
 ## `common-policy.yml`
 
-Checks that read the caller repository and build nothing, in one job. The four
+Checks that read the caller repository and build nothing, in one job. The five
 parts are on by default, and a call with every part off fails (CI-035). The
 scripts come from the commit of the called workflow, so there is no
 `scripts_ref`. An ops repository gets the same checks from `ops-repo-ci.yml`.
@@ -780,6 +906,7 @@ scripts come from the commit of the called workflow, so there is no
 | `run_workflow_policy` | `true` | Fail on a concurrency group or a top-level permission that breaks the policy (CI-025, CI-058) |
 | `run_workflow_jobs` | `true` | Fail on a job skipped through its `needs`, a branch as the ref of a privileged job, or a shared result name (CI-034, CI-058, CI-071) |
 | `run_schedule_liveness` | `true` | Warn when a schedule has not run for two periods plus 24 hours (CI-072) |
+| `run_tag_format` | `true` | Fail when an `on.push.tags` filter, read as GitHub reads it, does not select the newest release tag, also selects the other tag shape, or is a regular expression (REL-VER-004). The shape comes from `release-please-config.json`, else from the newest tag |
 | `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
 
 ```yaml
@@ -832,6 +959,65 @@ it from a schedule.
 | `days` | `8` | A weekly schedule needs at least 8, so no date falls between two runs |
 | `dry_run` | `false` | Print the changes and write no issue |
 
+## `common-main-health.yml`
+
+Keeps one issue open while a workflow fails on the default branch (CI-084), so a
+failed scheduled run is seen. Each workflow has its own issue, titled
+`<workflow> fails on <branch>`. The next failure updates it, and a run without a
+failed or cancelled job closes it. A cancelled run and any other branch change
+nothing. Call it as the last job:
+
+```yaml
+  main-health:
+    if: always()
+    needs: [tests, docs]
+    permissions:
+      contents: read
+      issues: write
+    uses: pirlruc/commondevops/.github/workflows/common-main-health.yml@<sha> # <tag>
+    with:
+      results: ${{ toJSON(needs) }}
+```
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `results` | required | `toJSON(needs)`. A value without a job fails |
+| `dry_run` | `false` | Print the changes and write no issue |
+
+## `common-green-main.yml`
+
+Holds a release until the default branch is green at the released commit (CI-084,
+REL-PUB-001). For each workflow it takes the newest completed run on the default
+branch whose commit is the released one or an ancestor of it, and that run has to
+be a success. A later run, a run of a pull request and a skipped run are passed
+over, and any other conclusion, also `cancelled`, fails. A workflow that is named
+and has no such run fails, as does an answer that cannot be read (CI-035). A run
+of the released commit that is still going is not waited for.
+
+Put it in front of the job that tags or publishes:
+
+```yaml
+jobs:
+  green-main:
+    permissions:
+      contents: read
+      actions: read
+    uses: pirlruc/commondevops/.github/workflows/common-green-main.yml@<sha> # <tag>
+    with:
+      workflows: ci.yml
+
+  publish:
+    needs: [green-main]
+    # the job that creates the release
+```
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `workflows` | `""` | File names below `.github/workflows`, separated by spaces or lines. Empty means every active workflow that has a run on the default branch |
+
+`common-version-preflight.yml` does not do this check, because the extra
+`actions: read` would stop every caller that does not grant it.
+
 ## `common-scan-upload.yml`
 
 Sends the scan reports of the run to a findings server such as DefectDojo
@@ -845,6 +1031,21 @@ Only a push, a schedule, or a manual run on the default branch uploads. Any othe
 event, such as a pull request, ends with a notice, so a pull request cannot close
 findings. An address that does not answer warns and passes; a refused report, a
 report over 20 MiB, and a run without a report fail.
+
+Only a file with one of these names is sent, and the name picks the parser:
+
+| File | DefectDojo scan type |
+|------|----------------------|
+| `grype.json` | Anchore Grype |
+| `trivy.sarif`, `zizmor.sarif` | SARIF |
+| a name that ends in `.cdx.json` or `-cdx.json` | CycloneDX Scan |
+| `gitleaks.json` | Gitleaks Scan |
+| `semgrep.json` | Semgrep JSON Report |
+| `pip-audit.json`, `pip_audit.json` | pip-audit Scan |
+| `bandit.json` | Bandit Scan |
+| `mobsf.json` | Mobsfscan Scan |
+| `dockle.json` | Dockle Scan |
+| `results.json` in a folder with `kics` in its name | KICS Scan |
 
 The caller's `if:` names the result of each job it needs (CI-071): a scan job that
 fails still sends its reports, and one that was skipped has none to send.
@@ -880,6 +1081,47 @@ Secrets `cf_access_client_id` and `cf_access_client_secret` are optional, and go
 together. A manual run (`workflow_dispatch`) reads them from the repository
 secrets `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. The script reads every header from its environment and hands it to curl
 on standard input, so no token is in an argument or in the log.
+
+## `common-guardrails-report.yml`
+
+Reports `docs/guardrail-deviations.yml` of the caller to Forseti with
+`NjordLabs/forseti-report-action`, pinned by commit (REL-PUB-007). The job proves
+itself with its GitHub identity token, so the caller stores no API key. It replaces
+a copied `guardrails-report.yml`, and a new release of the action changes this file only.
+
+Only a run on a tag sends a report, so a branch push sends nothing. The caller holds
+the tag glob: use the glob of its release tags, so every release tag is reported.
+An address that does not answer (no connection, or HTTP 502, 503, 504 or 52x) warns
+and passes. A refused report fails the job, as does a job without `id-token: write`.
+
+```yaml
+on:
+  push:
+    tags:
+      - "v[0-9]*.[0-9]*.[0-9]*"
+
+permissions: {}
+
+jobs:
+  report:
+    permissions:
+      contents: read
+      id-token: write
+    uses: pirlruc/commondevops/.github/workflows/common-guardrails-report.yml@<sha> # <tag>
+    with:
+      forseti_url: ${{ vars.FORSETI_URL }}
+    secrets:
+      cf_access_client_id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+      cf_access_client_secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+```
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `forseti_url` | `""` | https address of Forseti. Empty sends nothing, with a notice |
+
+Secrets `cf_access_client_id` and `cf_access_client_secret` are optional, and go
+together. A manual run reads them from the repository secrets `CF_ACCESS_CLIENT_ID`
+and `CF_ACCESS_CLIENT_SECRET`.
 
 ## `common-eol-watch.yml`
 
@@ -1006,6 +1248,11 @@ commit of the workflow, so the token needs no access to the scaffold. The genera
 needs no secret, except for a private `generator_image`: see
 [Private images](#private-images-in-a-caller-stack).
 
+A Dependabot pull request has no Actions secrets. Without `contract_token`, the
+job only compares the files with the lock and leaves out the release comparison
+and the newest-release check. Without `container_token`, it leaves out the
+generation when `generator_image` cannot be pulled. The job summary says so.
+
 | Input | Default | Notes |
 |-------|---------|-------|
 | `lock` | `""` | Path of the contract lock. Empty skips the lock checks. |
@@ -1119,7 +1366,7 @@ before the search.
 | `test_command` | required | Command that starts the stack, enters the marked values, and writes the marker file, the database dump, and the mail. The containers stay. |
 | `markers` | required | File with one name=value per line. Each value is unique, made up, and has 8 characters or more. |
 | `sources` | required | Files and folders to search, one per line. An empty one fails. |
-| `container_logs` | `true` | Also search the logs of every container on this runner. No container fails. |
+| `container_logs` | `true` | Also search the logs of the containers that `test_command` started. Containers that existed before it are not read. No container fails. |
 | `timeout_minutes` | `30` | Time limit of the job |
 | `concurrency_suffix` | `""` | Distinguishes parallel calls of this workflow in one run |
 | `container_registry` | `ghcr.io` | Registry for the optional login |
@@ -1214,7 +1461,8 @@ request rate is only passed to the command, which has to keep it.
 
 For a repository that has some Python helper scripts and is not a Python package.
 No test at all is a failure. The tools come from the hash-locked requirements of
-this repository.
+this repository. The secret `checkout_token` (`contents:read` on
+`pirlruc/commondevops`) is optional while this repository is public.
 
 It runs the tests, branch coverage and, if asked, ruff check. It does not run
 mypy, the docstring gates, vulture, deptry, bandit, the complexity and
@@ -1319,12 +1567,19 @@ permissions).
 | `check_schedule_liveness` | `false` | Warn when a scheduled workflow has not run for two periods plus 24 hours (advisory, CI-063). Requires `actions: read` on the caller job |
 | `check_workflow_policy` | `false` | Fail on reusable concurrency-group (CI-058) or top-level permissions (CI-025) policy violations, and on an `upload-artifact` step without `retention-days` or above `actions_artifact_retention_days` (CI-041). A recorded CI-041 deviation with that key sets the limit. A reusable with a target input names an input in its group, and a dispatch branch compares `github.workflow` with its own name. Requires `contents: read` on the caller job |
 | `check_workflow_jobs` | `false` | Fail when a job depends on a skippable job without a status function and the named results (CI-071), when an optional ref input has no `github.sha` fallback, when a job with a write scope, or one that checks out another repository at its ref input, accepts a branch there (CI-034), or when the job `required` calls `common-required-jobs` and does not need every other job of its workflow (CI-044). A job that only a schedule starts can be left out |
-| `check_rescan_parity` | `false` | Fail when a `rescans` entry of the security orchestrator uses other `dockle_ignore`, `dockle_accept_files`, or `ignorefile` values than the `container-image-pipeline` build of the same image in this repository, or when no entry was compared. A scheduled rescan then fails only on news, such as a new advisory, and not on rules that drifted from the build (CI-047, CI-035) |
-| `check_vendored_copies` | `false` | Fail when a script with a `Vendored from <repository> <tag>` header differs from its source, or names another revision than the commit that the workflows pin of that repository (CI-034). A copy from a repository that no workflow pins is listed, not compared |
+| `check_rescan_parity` | `false` | Fail when a `rescans` entry of the security orchestrator uses other `dockle_ignore`, `dockle_accept_files`, or `ignorefile` values than the build of the same image in this repository (a `container-image-pipeline` call, or else a `container-build` call with a literal `image_name`), or when no entry was compared. A scheduled rescan then fails only on news, such as a new advisory, and not on rules that drifted from the build (CI-047, CI-035) |
+| `check_vendored_copies` | `false` | Fail when a script with a `Vendored from <repository> <tag>` header differs from its source, or names another revision than the commit that the workflows or a submodule gitlink pin of that repository (CI-034). A copy from a repository that nothing pins is listed, not compared |
 | `pinned_link_lint` | `false` | Run the link linter of the pinned commondevops revision (see `common-doc-verify.yml`) |
+| `run_dependabot_policy` | `false` | Check `.github/dependabot.yml` (see `common-doc-verify.yml`). The next major release defaults to `true` |
 | `ruff_paths` | `""` | Paths for the doc-verify ruff check |
 | `yaml_files` | `""` | YAML files for the doc-verify parser |
 | `yaml_globs` | `""` | YAML globs for the doc-verify parser |
+
+| Secret | Required | Notes |
+|--------|----------|-------|
+| `repo_token` | no | Scorecard token. Empty uses `github.token` |
+| `guardrails_token` | no | Reads the private guardrails pin for the ignore horizon check |
+| `scaffold_token` | no | Contents read on `pirlruc/github-scaffold`. The doc lint checks `.github/scaffold` out with it, so pass it only when the caller has that submodule or its vendored copies need it. `check_vendored_copies` reads the sources with it; without it the job token is used, and a source that this token cannot read fails |
 
 ## `devops-security-orchestrator.yml`
 

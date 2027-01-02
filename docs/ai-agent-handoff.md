@@ -72,16 +72,18 @@ public, so `checkout_token` is optional.
 | CMN-RESCANPR-001, CMN-HARNESSMODE-001, CMN-SWEEP-001 | Done (`6.31.0`). The sweep lists only; a deletion needs `delete: true` and the maintainer's decision |
 | CMN-LEAKLOGIN-001, CMN-REFGUARD-001, CMN-RETAINPOL-001, CMN-VENDORPIN-001, CMN-LOCALNEEDS-001, CMN-SKIPLIST-001, CMN-SBOMIN-001, CMN-TENANTIDS-001, CMN-EOLWATCH-001, CMN-DRPARITY-001 | Done (`6.33.0`) |
 | CMN-DEPBOTSKIP-001 | Done (`6.35.0`). `common-secrets-sast` and `common-infra-lint` scan Dependabot pull requests with the job token |
-| CMN-DEPACTIONS-001 | Open. T1 (Dependabot reads the composite actions) is done. T2 moves the ci-lint and ci-iac pip locks to uv projects with the next image release |
-| CMN-JOBSHA-001 | Open. CI-034 deviation until 2027-03-31, waits for guardrails GR-JOBSHA-001 |
+| CMN-DEPACTIONS-001 | Open. T1 is done; T2 (ci-lint and ci-iac as uv projects) is built in wave 22 and waits for a Dependabot run of both uv entries on GitHub |
+| CMN-JOBSHA-001 | Done 2027-01-02. CI-034 deviation retired with the guardrails 1.25.3 pin (GR-JOBSHA-001) |
 | CMN-IMGVERIFY-001 | Done in containerdevops 6.22.0 as `verify_prefixes` of `container-compose-rescan.yml` |
+| Wave 22 (v6.36.0, prepared on `feature-wave22`): CMN-OASMAJOR-001, CMN-OWNPKG-001, CMN-REQNAME-001, CMN-LINKCONV-001, CMN-PRIVSUB-001, CMN-MAINHEALTH-001, CMN-SYNCRACE-001, CMN-PKGTOKEN-001, CMN-DEPLICENSE-001, CMN-LEAKSCOPE-001, CMN-ISSUESVENDOR-001 | Done. CMN-AUDIT22-001 T1–T13 done |
+| Wave 22, open after the release | CMN-REPORT-001, CMN-TAGGLOB-001, CMN-SCANUPLOAD-002-T1, CMN-SCHEDLIVE-001, CMN-PIN-020 wait for a run on GitHub; CMN-BOTCHECKS-001 (whole-job skips write no summary, no real Dependabot PR yet); CMN-ORPHAN-001 (the reminder author check belongs to github-scaffold); CMN-BLOCKDEF-001 (default true in the next major); CMN-NJORD-001-T3 (image push guard, needs containerdevops 6.28.0) |
 
 ## Pins
 
 | Component | Ref |
 |-----------|-----|
-| guardrails submodule | tag **1.23.0** → `dbf920f7bdf22f763221895a05be995aa1bb6bc5` |
-| github-scaffold submodule | tag **1.23.0** → `6147210a9d803e4d94833f325843cd50dc27fa9b` |
+| guardrails submodule | tag **1.25.3** → `766ecdc1ba800c2e387363c84f0e68f74ece227e` |
+| github-scaffold submodule | tag **1.25.4** → `dc4d338a0062671ee3e21fb945ca6c7edddd2408` |
 | methodologies (links only; not a submodule) | tag **1.19.0** |
 | containerdevops (all `uses:` and `scripts_ref`) | tag **6.27.0** → `ddad4e921bbc52089d9b18ca6f1886cf6a3065ef` |
 | actions/checkout | `3d3c42e…` (v7.0.1) |
@@ -90,7 +92,7 @@ public, so `checkout_token` is optional.
 | `ghcr.io/pirlruc/ci-supply-chain` (alpine, unsuffixed) | `6.22.0` index `sha256:6b451aebd6111ee1481f8deb1d5ee115e807befa4365a05ba40b18400f1ab118`. Actions amd64 `sha256:464d8a20de5ec25e493d845eaca52a0fd25b98aedf349689a4e2ef36742a8e8d`. |
 | `ghcr.io/pirlruc/ci-supply-chain` (debian) | `6.22.0-debian` index `sha256:c73961a206f7125d6e8f36b194f0a7b05cd75be85b4e861cf8bfd7749525b0ff`. Actions amd64 `sha256:9fd6f9e490cd81c60a4e8f71d31467f461ae3b075bda9c19f5eb05212e72fe47`. |
 | `ghcr.io/pirlruc/ci-iac` | `6.22.0` index `sha256:42a96fe97bb38792bf26b89597743c89333440ff65d821a6f2e43e3c614cb231`. Actions amd64 `sha256:3c5a74fbd056eaad2c3df1302a1a61e31e55ad9c18eceaaaedaa9ad538ea001b`. |
-| Release (reusables) | **v6.34.0**. Read the commit with `git rev-list -n1 v6.34.0`. |
+| Release (reusables) | **v6.35.0**; v6.36.0 is prepared on `feature-wave22`. Read the commit with `git rev-list -n1 <tag>`. |
 | Release (images) | ci-lint, ci-supply-chain, and ci-iac **6.22.0**. All signed with cosign 3. |
 
 ## Local image sizes / posture (2026-08-12, `du -sxm /`)
@@ -125,13 +127,19 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Known pitfalls
 
+- **Dependabot policy:** the checker is the caller's, from `scripts/` or the private `.github/scaffold`. **Open until the first GitHub run:** it must show that `GUARDRAILS_READ_TOKEN` reads `pirlruc/github-scaffold`. If it cannot, the scaffold checkouts of `docs / verify` and `script-tests` and the vendored-copies check of `workflow-policy` fail. A Dependabot run needs the token as a Dependabot secret, or it leaves the policy check out with a notice. The checker reads `exclude-newer` only from the root `pyproject.toml`.
 - **Dependabot and a job image:** `secrets-sast` and infra lint log in with the job token on a Dependabot run. An image that only `container_token` can pull would fail there, so the job's own `if:` still skips a Dependabot run whose `container_image` starts with `ghcr.io/pirlruc/` (the default included); a public image gets the scans. A fallback to the runner (`image: ''`) was not taken: it edits the `image:` line, and the suppression check then asks for a cited deviation for its `zizmor` comment. The harness runs on a push, so `scripts/test_dependabot_scans.py` covers the author. No real Dependabot run of 6.35.0 is observed yet.
+- **Dependabot and a job-level skip:** `common-release`, `common-release-sign` and `common-scorecard` keep it. `common-codeql` and `common-client-contract` run; `scripts/test_dependabot_jobs.py` covers the author. No real Dependabot run of either is observed yet.
+- **Leak check and other jobs:** containers that exist before the test command are never read. One that another job creates during the command counts as this job's, because Docker does not record who started it.
 - **Missing event field:** a GitHub expression turns null and false into 0, so `github.event.repository.private == false` is true when the field is missing. Read the visibility from the API (`gh api repos/<repo> --jq .visibility`) and treat an error as not public.
 - **Hash-lock resolution:** pip ignores `--python-version` for environment markers. `check_hash_locks.py` makes an empty uv venv of the target Python and runs `uv pip install --dry-run --require-hashes` against it. A lock compiled with `--override` and installed with `--no-deps` does not resolve this way, so `scripts/requirements.txt` is not listed.
 - **Commit of a called workflow:** `github.workflow_sha` is the caller. `job.workflow_sha` is the called file. actionlint 1.7.12 does not know that key, so the workflows read it from `toJSON(job)` into the step output `pin`. With `sha`, `head`, `commit`, or `ref` in the name, also in a `fromJSON` path, CodeQL reports an untrusted checkout. To see its findings before a push, unpack the `codeql-bundle-linux64` release of github/codeql-action into a cache folder, then run `codeql database create` with `--language=actions` and analyze with `actions-security-extended.qls` (about 15 seconds).
 - **Own action in a reusable:** actionlint rejects `$/path`, and zizmor rejects `./path`. Pin the action by commit. After a change to an action, commit it first and then move the pins in the workflows.
 - **A reusable with only `workflow_call`:** CodeQL knows no trigger event for it, so it treats every expression as untrusted and reports the self checkout at `steps.self.outputs.pin` (`actions/untrusted-checkout/medium`). Declare `workflow_dispatch` too, as `docs/workflows.md` requires. The CMN-SCANUPLOAD-001 PR hit this.
 - **Local jobs and a private image:** each local job has its own home, and the credential helper of Docker Desktop does not work there. Mark such a harness call `github_only`.
+- **Harness actor and issues:** `actor` and `open_issues` in a case run only in `caller_harness.py local`. The harness caller has its own `docs/issues.yml` and a small `docs/guardrails` pack, and its deviation has a far review date, because validating the manifest fails on a past one.
+- **Dependabot and scaffold verify:** a Dependabot run of `common-scaffold-verify` does not check `docs/guardrails` out, and `issues-sync.py` then fails with "no guardrails.md" in a caller that has `docs/guardrail-deviations.yml` (seen in the code, not in a real run). It belongs to CMN-BOTCHECKS-001.
+- **Maintainability average:** `check-python-profile.sh` is at 60.03 against the floor 60 (2027-01-02). A new script or test module that scores low turns the gate red, also through a merge of two branches that each pass.
 - **Harness inputs:** give one call of each reusable a value with a slash. The 6.24.0 harness used plain words only and missed a wrong artifact name.
 - **New job in `devops-ci.yml`:** add it to `needs` of `required`, or `check_workflow_jobs` fails.
 - **Shared issue code:** `scripts/tracking_issues.py` opens, updates, and closes the issues of a scheduled job by a marker in the first line. `deviation_reminder.py` and `check_eol.py` use it.
@@ -143,7 +151,8 @@ python3 .github/scaffold/scripts/issues-sync.py \
 - **A new job permission breaks callers:** GitHub checks every job at startup, also a skipped one. That is why the dismissed-alert check is in the orchestrator and not in `common-suppression-diff`.
 - **Scaffold sync** overwrites `scripts/check-submodule-pins.sh` with a version that does not check the scaffold pin. Restore this repository's version and edit the pins.
 - **Suppression checker:** callers vendor exactly seven modules. Do not add an eighth.
-- **Vendored copies:** `check_vendored_copies` compares copies of repositories that the workflows pin. The scaffold is private, so `check-ci-local.sh` compares `scripts/contract_lock.py` with it, and CI does not.
+- **Average maintainability index (PY-CPLX-002):** the margin over 60 is small (60.24 on wave 22). The gate measures test files with production files: tests average about 56 and the rest about 65. Radon gives much weight to the share of comment lines, so a shorter test changes its score little, and a three-line docstring changes it a lot. Share setup through `scripts/script_testing.py`.
+- **Vendored copies:** `check_vendored_copies` compares copies of repositories that the workflows pin. The scaffold is private, so CI compares its copies with the `scaffold_token` secret.
 - **`scripts_ref` guard:** the step "Require an immutable scripts_ref (CI-034)" is POSIX sh, because some job images have no bash. `scripts/test_scripts_ref_guard.py` keeps every copy equal. The caller harness sets `scripts_ref` itself, so it has no case with a branch name.
 
 - **Reusable `github.sha`:** inside a called workflow, `github.sha` is the caller commit. A cross-repo caller passes `scripts_ref` equal to the `uses` pin (CI-034). The cosign verify container does not see the host docker login. Pass `REGISTRY_TOKEN`. Verify the signature after sign, and the attestation only after the provenance push.
@@ -243,12 +252,16 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Suggested next work
 
-1. From 2026-12-25: move the tool pins of the images in one image release (v6.33.0), once each upstream release is 7 days old, and pin containerdevops 6.26.0 (its sweep lists with a read-only token). Then write the digests back (v6.32.1).
-2. The weekly fleet check runs with `FLEET_LIVENESS_TOKEN`. Its 8-day window holds merged pull requests from the Actions outage of 2026-12-21 until 2026-12-29, so the run of 2026-12-28 fails on them; the run of 2027-01-04 should pass.
-3. androiddevops still pins v6.12.0; its adoption is AND-IMGGUARD-001 there.
+1. Merge `feature-wave22` and release v6.36.0 with the image rebuild, then the digest write-back release. The first GitHub run must show that `GUARDRAILS_READ_TOKEN` reads github-scaffold (`docs / verify`, `script-tests` and `workflow-policy` fail otherwise), and it is also needed as a Dependabot secret.
+2. After the release: sync the issues, then review the stale issue bodies (57 in the wave 22 dry run) and sync them with `--update`.
+3. Pin containerdevops 6.28.0 when it is released, for the Docker Hub push guard of the image workflows (CMN-NJORD-001-T3).
+4. The scheduled workflows stopped starting in autumn 2026; `schedule-liveness.yml` now reports it. Re-registering them needs the owner.
+5. Keep an eye on PY-CPLX-002: the average MI of `scripts/` was close to the floor of 60 during wave 22.
 
 ## Recent history
 
+- 2027-01-02: **v6.36.0** prepared on `feature-wave22` (ops wave 22): Apache-2.0 licence, `runs_on` on every reusable Linux job, guardrails 1.25.3 and scaffold 1.25.4, the 2026-12-27 audit fixes (CMN-AUDIT22-001), the DefectDojo reports of zizmor, pip-audit, bandit, mobsfscan, dockle and CycloneDX, `common-guardrails-report`, `common-main-health`, `common-green-main`, `schedule-liveness.yml`, the Dependabot policy check, and the image refresh with uv locks.
+- 2027-01-02: `feature-wave22-deppolicy` adds `run_dependabot_policy` to `common-doc-verify` and `ops-repo-ci`, turns it on here with a `scaffold_token`, and gives the vendored-copies check that token (CMN-AUDIT22-001-T13). Not released, and not yet run on GitHub.
 - 2027-01-01: **6.35.0** prepared on `feature-depbotskip` (docs_repos_wave_10): Dependabot pull requests run `secrets-sast` and infra lint (CMN-DEPBOTSKIP-001), and three new Epics and three amendments are in `docs/issues.yml`. Not tagged yet, and the issues are not synced.
 - 2026-12-30: **v6.34.0** (docs_repos_wave_8) adds `common-scan-upload`, which sends the report artifacts of a default-branch run to DefectDojo with the job's identity token (CMN-SCANUPLOAD-001). It adopts 19 orphan Epics that other waves had filed into this repository without the manifest. No image was republished.
 - 2026-12-23: **v6.33.0** (ops wave 21) refuses a branch name as `scripts_ref` in every reusable, adds `common-eol-watch` and `common-restore-check`, an SBOM input, tenant identities, `check_vendored_copies`, an artifact retention rule, and local runs of calls with `needs`. Pins containerdevops 6.27.0. No image was republished.
@@ -377,4 +390,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2027-01-01 — 6.35.0 prepared (Dependabot runs are scanned); after the merge, sync the issues and tag. One deviation is open (CI-034, review 2027-03-31).*
+*Last updated: 2027-01-02 — v6.36.0 prepared on `feature-wave22`; the first GitHub run must show GUARDRAILS_READ_TOKEN reading github-scaffold. No deviation is open.*

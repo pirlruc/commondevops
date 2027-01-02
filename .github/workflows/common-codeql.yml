@@ -55,9 +55,9 @@ concurrency:
 
 jobs:
   analyze:
-    if: >-
-      inputs.run_codeql &&
-      github.event.pull_request.user.login != 'dependabot[bot]'
+    # Dependabot runs it too. It needs no secret, and code scanning accepts the
+    # results of a pull_request run with a read-only token (CI-024).
+    if: inputs.run_codeql
     name: CodeQL
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 30

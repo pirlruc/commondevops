@@ -1,0 +1,5 @@
+# SC-DEP-004: one line per submodule: its path, the annotated tag, and the commit that
+# the tag peels to. check-submodule-pins.sh compares each gitlink with this file and fails
+# for a submodule without a line. A sync of github-scaffold never overwrites this file.
+.github/scaffold 1.25.4 dc4d338a0062671ee3e21fb945ca6c7edddd2408
+docs/guardrails 1.25.3 766ecdc1ba800c2e387363c84f0e68f74ece227e

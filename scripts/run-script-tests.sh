@@ -41,6 +41,7 @@ concurrency_texts
 config_lint
 contract_lock
 cron_schedule
+dependency_licenses
 deviation_reminder
 upload_scans
 backup_stores
@@ -49,9 +50,13 @@ check_caller_sbom
 check_eol
 eol_table
 tracking_issues
-doc_links_fences
-doc_links_parse
-doc_links_root
+doc_links.check
+doc_links.dest
+doc_links.fences
+doc_links.parse
+doc_links.root
+doc_links.scan
+doc_links.title
 issues_sync.deviation_check
 license_gate
 migration_roundtrip
@@ -65,6 +70,7 @@ ops_local_tree
 ops_local_wait
 release_files
 release_verify
+report_main_health
 run_ops_local
 suppression_diff
 suppression_gates
@@ -72,6 +78,7 @@ suppression_markers
 suppression_parse
 suppression_patterns
 suppression_rules
+tag_glob
 tenant_proof
 tenant_seeds
 version_preflight

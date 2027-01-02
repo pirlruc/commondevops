@@ -2,6 +2,9 @@ name: Common Dependency Review (reusable)
 
 # CI-046: review dependency changes on a pull request.
 # The job is skipped when the caller event is not a pull request.
+# The action reads GPL-2.0-or-later as a match of a denied GPL-2.0-only, so it
+# gets no deny list. scripts/dependency_licenses.py compares the same changes
+# (CMN-DEPLICENSE-001). No input leaves a package out.
 
 on:
   workflow_call:
@@ -12,7 +15,10 @@ on:
         type: string
         default: high
       deny_licenses:
-        description: SPDX licenses that fail the review. Empty skips the license deny list.
+        description: >-
+          Comma-separated SPDX ids that fail the review. Each form of a license
+          is denied by its own name. An unknown id fails the step. Empty skips
+          the license deny list.
         required: false
         type: string
         default: ""
@@ -21,6 +27,11 @@ on:
         required: false
         type: string
         default: ""
+      runs_on:
+        description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
 
 permissions: {}
 
@@ -32,7 +43,7 @@ concurrency:
 jobs:
   review:
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -42,10 +53,58 @@ jobs:
         with:
           persist-credentials: false
 
+      # github.workflow_sha is the caller. The job context has the commit of this file.
+      - name: Read the commit of this workflow (CI-034)
+        id: self
+        if: inputs.deny_licenses != ''
+        env:
+          JOB: ${{ toJSON(job) }}
+        run: |
+          set -euo pipefail
+          pin="$(jq -r '.workflow_sha // ""' <<< "${JOB}")"
+          if [[ ! "${pin}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not name the commit of this workflow"
+            exit 1
+          fi
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
+
+      # A fetch at the commit, not a second checkout: CodeQL reads any checkout
+      # with a ref in a pull request job as the head of the pull request.
+      - name: Fetch the scripts of this workflow
+        if: inputs.deny_licenses != ''
+        env:
+          JOB: ${{ toJSON(job) }}
+          PIN: ${{ steps.self.outputs.pin }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source="$(jq -r '.workflow_repository // ""' <<< "${JOB}")"
+          if [[ ! "${source}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+            echo "::error::GitHub did not name the repository of this workflow"
+            exit 1
+          fi
+          mkdir -p _commondevops/scripts
+          for name in dependency_licenses.py license_gate.py spdx-license-ids.txt; do
+            gh api -H "Accept: application/vnd.github.raw+json" \
+              "repos/${source}/contents/scripts/${name}?ref=${PIN}" > "_commondevops/scripts/${name}"
+          done
+
       - name: Dependency review
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: ${{ inputs.fail_on_severity }}
-          deny-licenses: ${{ inputs.deny_licenses }}
           allow-licenses: ${{ inputs.allow_licenses }}
           comment-summary-in-pr: false
+
+      # Also after a vulnerability finding, so one run names both.
+      - name: Denied licenses
+        if: ${{ !cancelled() && inputs.deny_licenses != '' }}
+        env:
+          DENY_LICENSES: ${{ inputs.deny_licenses }}
+          ALLOW_LICENSES: ${{ inputs.allow_licenses }}
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          python3 _commondevops/scripts/dependency_licenses.py
+          --repository "${GITHUB_REPOSITORY}" --base "${BASE}" --head "${HEAD}"

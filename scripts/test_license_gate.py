@@ -93,3 +93,32 @@ def test_an_empty_input_uses_the_thresholds(
         path.write_text(text)
     monkeypatch.setenv("THRESHOLDS_PATH", str(path))
     assert gate(package("NOASSERTION", "AGPL-3.0-only"), deny="[]") == code
+
+
+@pytest.mark.parametrize(
+    ("expression", "deny", "code"),
+    [
+        ("LGPL-2.0-only", '["GPL-2.0-only"]', 0),
+        ("MIT OR GPL-3.0-only", '["GPL-3.0-only"]', 0),
+        ("MIT OR AGPL-3.0-only", '["AGPL-3.0"]', 0),
+        ("(MIT OR Apache-2.0) AND BSD-3-Clause", '["GPL"]', 0),
+        ("MIT AND GPL-3.0-only", '["GPL"]', 1),
+        ("GPL-2.0-only OR GPL-3.0-only", '["GPL"]', 1),
+        ("MIT AND (Apache-2.0 OR GPL-3.0-only)", '["GPL"]', 0),
+        ("GPL-3.0-only AND (MIT OR Apache-2.0)", '["GPL"]', 1),
+        ("GPL-2.0-only WITH Classpath-exception-2.0", '["GPL-2.0-only"]', 1),
+        # A family entry of the pack covers the ids that add a suffix.
+        ("AGPL-3.0-or-later", '["AGPL-3.0"]', 1),
+        ("CC-BY-NC-SA-4.0", '["CC-BY-NC"]', 1),
+        ("LicenseRef-Commons-Clause", '["Commons-Clause"]', 1),
+        ("LicenseRef-GNU-GPL-v2", '["GPL"]', 1),
+        # Text that is no SPDX expression is searched as a whole, with no OR.
+        ("GPL-2.0 or later", '["GPL"]', 1),
+        ("GPL version 2 OR later", '["GPL"]', 1),
+        ("(MIT OR GPL-3.0-only", '["GPL"]', 1),
+        ("MIT) OR (GPL-3.0-only", '["GPL"]', 1),
+    ],
+)
+def test_ids_match_whole_and_or_is_a_choice(gate: Any, expression: str, deny: str, code: int) -> None:
+    """An id is not found inside another one, and one clean side of OR is enough."""
+    assert gate(package("NOASSERTION", expression), deny=deny) == code

@@ -196,10 +196,13 @@ jobs:
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
           REPO: ${{ github.repository }}
+          JOB: ${{ toJSON(job) }}
         run: |
           ref="${SCRIPTS_REF}"
           if [ -z "${ref}" ]; then
-            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+            # REPO is the caller. The job context names the repository of this file.
+            self="$(printf '%s\n' "${JOB}" | sed -n 's/.*"workflow_repository": *"\([^"]*\)".*/\1/p')"
+            if [ "${REPO}" != "${self}" ]; then
               echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
               exit 1
             fi
@@ -356,10 +359,38 @@ jobs:
             # Informational findings (e.g. superfluous-actions) must not fail blocking CI.
             CFG=()
             [[ -f .github/config/zizmor.yml ]] && CFG=(-c .github/config/zizmor.yml)
+            # With --format=sarif a finding does not change the exit status, so the
+            # report is written first and the second run decides (CI-088).
+            mkdir -p _lint-results
+            zizmor --format=sarif --min-severity=low "${CFG[@]}" .github/workflows > _lint-results/zizmor.sarif \
+              || rm _lint-results/zizmor.sarif
             zizmor --min-severity=low "${CFG[@]}" .github/workflows
           else
             echo "No workflows for zizmor"
           fi
+
+      # An artifact name cannot hold a slash, and a caller can pass a path (CI-058).
+      - name: Name the results
+        id: names
+        if: always()
+        working-directory: ${{ github.workspace }}
+        env:
+          SUFFIX: ${{ inputs.concurrency_suffix }}
+        run: |
+          set -euo pipefail
+          suffix="$(printf '%s' "${SUFFIX}" | tr -c 'A-Za-z0-9._-' '-')"
+          echo "artifact=common-infra-lint-results${suffix:+-${suffix}}" >> "${GITHUB_OUTPUT}"
+
+      # Two calls without a suffix share a name. The later one replaces it and neither fails.
+      - name: Upload the zizmor report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.names.outputs.artifact }}
+          path: _lint-results/
+          retention-days: 1 # CI-041
+          overwrite: true
+          if-no-files-found: ignore
 
       - name: yamllint
         id: yamllint

@@ -84,10 +84,13 @@ jobs:
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
           REPO: ${{ github.repository }}
+          JOB: ${{ toJSON(job) }}
         run: |
           ref="${SCRIPTS_REF}"
           if [ -z "${ref}" ]; then
-            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+            # REPO is the caller. The job context names the repository of this file.
+            self="$(printf '%s\n' "${JOB}" | sed -n 's/.*"workflow_repository": *"\([^"]*\)".*/\1/p')"
+            if [ "${REPO}" != "${self}" ]; then
               echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
               exit 1
             fi
@@ -121,7 +124,7 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Checkout guardrails at the pinned commit
-        uses: pirlruc/commondevops/.github/actions/checkout-guardrails@bf852baecb93bb55c0f3c3dddf4125f2a8700333 # the commit that added it
+        uses: pirlruc/commondevops/.github/actions/checkout-guardrails@23a49d1abb1e097001c4b668bbe3e39a64c21e72 # v6.35.0
         with:
           token: ${{ secrets.checkout_token }}
 

@@ -13,12 +13,15 @@ import json
 import re
 import subprocess
 import sys
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, NamedTuple
 
-_USES = re.compile(r"uses:\s*([\w.-]+/[\w.-]+)/\.github/\S+@([0-9a-f]{40})\b")
-_REF = re.compile(r"scripts_ref:\s*[\"']?([0-9a-f]{40})\b")
+import yaml
+
+_USES = re.compile(r"([\w.-]+/[\w.-]+)/\.github/\S+@([0-9a-f]{40})")
+_SHA = re.compile(r"[0-9a-f]{40}")
 
 
 class Release(NamedTuple):
@@ -35,6 +38,15 @@ def gh_json(*args: str) -> Any:
     return json.loads(subprocess.check_output(["gh", "api", *args], text=True, timeout=60))
 
 
+def _mappings(workflow: Any) -> Iterator[dict[str, Any]]:
+    """Yield each job of a workflow and each step of a job."""
+    jobs = workflow.get("jobs") if isinstance(workflow, dict) else None
+    for job in jobs.values() if isinstance(jobs, dict) else ():
+        if isinstance(job, dict):
+            yield job
+            yield from (step for step in job.get("steps") or () if isinstance(step, dict))
+
+
 def pins_in(text: str) -> set[tuple[str, str]]:
     """Return the ``(repository, commit)`` pins of one workflow file.
 
@@ -42,16 +54,27 @@ def pins_in(text: str) -> set[tuple[str, str]]:
         text: Content of the file.
 
     Returns:
-        Each pin once. A ``scripts_ref`` belongs to the ``uses`` line above it.
+        Each pin once. A ``scripts_ref`` belongs to the ``uses`` of its own job
+        or step, so one of a local ``./`` call belongs to no repository.
+
+    Raises:
+        ValueError: The file is not YAML.
     """
+    try:
+        workflow = yaml.safe_load(text)
+    except yaml.YAMLError as error:
+        raise ValueError(f"not YAML: {error}") from error
     found: set[tuple[str, str]] = set()
-    repository = ""
-    for line in text.splitlines():
-        if uses := _USES.search(line):
-            repository = uses.group(1)
-            found.add((repository, uses.group(2)))
-        elif (ref := _REF.search(line)) and repository:
-            found.add((repository, ref.group(1)))
+    for item in _mappings(workflow):
+        uses = _USES.fullmatch(str(item.get("uses", "")))
+        if not uses:
+            continue
+        repository = uses.group(1)
+        found.add((repository, uses.group(2)))
+        given = item.get("with")
+        ref = str(given.get("scripts_ref", "")) if isinstance(given, dict) else ""
+        if _SHA.fullmatch(ref):
+            found.add((repository, ref))
     return found
 
 
@@ -116,9 +139,15 @@ def read_pins(folder: Path, wanted: set[str]) -> set[tuple[str, str]]:
         Each pin once.
 
     Raises:
-        ValueError: One of the repositories has no pin, so the check would compare nothing.
+        ValueError: A file is not YAML, or one of the repositories has no pin, so
+            the check would compare nothing.
     """
-    found = {pin for path in sorted(folder.glob("*.y*ml")) for pin in pins_in(path.read_text("utf-8"))}
+    found: set[tuple[str, str]] = set()
+    for path in sorted(folder.glob("*.y*ml")):
+        try:
+            found |= pins_in(path.read_text("utf-8"))
+        except ValueError as error:
+            raise ValueError(f"{path.name}: {error}") from error
     if unused := wanted - {repository for repository, _ in found}:
         raise ValueError(f"no pin of {', '.join(sorted(unused))} in {folder}")
     return {pin for pin in found if pin[0] in wanted}

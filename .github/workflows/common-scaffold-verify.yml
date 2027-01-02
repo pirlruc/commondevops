@@ -25,6 +25,14 @@ on:
         required: false
         type: number
         default: 10
+      orphans:
+        description: >-
+          fail or warn: what an open Epic or Task issue that docs/issues.yml does
+          not own does. fail follows blocking. The default becomes fail in the
+          next major release.
+        required: false
+        type: string
+        default: warn
       runs_on:
         description: >-
           JSON value for runs-on. The default is the GitHub-hosted
@@ -51,6 +59,9 @@ on:
       sync_wait_minutes:
         type: number
         default: 10
+      orphans:
+        type: string
+        default: warn
 
       runs_on:
         description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
@@ -93,10 +104,13 @@ jobs:
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
           REPO: ${{ github.repository }}
+          JOB: ${{ toJSON(job) }}
         run: |
           ref="${SCRIPTS_REF}"
           if [ -z "${ref}" ]; then
-            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+            # REPO is the caller. The job context names the repository of this file.
+            self="$(printf '%s\n' "${JOB}" | sed -n 's/.*"workflow_repository": *"\([^"]*\)".*/\1/p')"
+            if [ "${REPO}" != "${self}" ]; then
               echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
               exit 1
             fi
@@ -133,6 +147,13 @@ jobs:
             scripts/issues_sync/**
           sparse-checkout-cone-mode: false
 
+      - name: Say what a Dependabot run leaves out
+        if: github.event.pull_request.user.login == 'dependabot[bot]'
+        run: |
+          note="docs/guardrails was not checked out, so the deviation file was not compared with the pack and the language pack check was not run: they need the secret packs_token, which a Dependabot run does not have."
+          echo "::notice::${note}"
+          echo "${note}" >> "${GITHUB_STEP_SUMMARY}"
+
       - name: Clear the guardrails gitlink
         if: github.event.pull_request.user.login != 'dependabot[bot]'
         run: rm -rf docs/guardrails
@@ -162,7 +183,12 @@ jobs:
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
           GH_TOKEN: ${{ github.token }}
+          ORPHANS: ${{ inputs.orphans }}
         run: |
+          if [ "${ORPHANS}" != "fail" ] && [ "${ORPHANS}" != "warn" ]; then
+            echo "error: orphans is fail or warn, not '${ORPHANS}'" >&2
+            exit 1
+          fi
           if [ -n "${SCRIPTS_REF}" ]; then
             echo "scripts_ref=${SCRIPTS_REF} (must match caller uses: pin)"
           fi
@@ -177,7 +203,15 @@ jobs:
           fi
           python3 -m venv .ci-venv
           .ci-venv/bin/pip install -q --require-hashes -r _commondevops/scripts/scaffold-requirements.txt
-          .ci-venv/bin/python "${sync}" --yaml docs/issues.yml --validate-only
+          set -- --yaml docs/issues.yml --validate-only
+          if [ "${ORPHANS}" = "fail" ]; then
+            if .ci-venv/bin/python "${sync}" --help | grep -q -- --fail-on-orphans; then
+              set -- "$@" --fail-on-orphans --repo "${GITHUB_REPOSITORY}"
+            else
+              echo "::notice::this issues-sync.py has no --fail-on-orphans, so orphans are only listed"
+            fi
+          fi
+          .ci-venv/bin/python "${sync}" "$@"
 
       - name: Gitlink pins match the recorded tags
         id: scaffold_ref

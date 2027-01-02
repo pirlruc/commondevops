@@ -29,19 +29,24 @@ class Issues:
         monkeypatch.setattr(subprocess, "run", self.run)
 
     def run(self, command: list[str], **options: Any) -> SimpleNamespace:
-        """List, create, update, or comment."""
+        """List, create, update, or comment. A job token has no user."""
+        if command[2] == "user":
+            raise subprocess.CalledProcessError(1, command)
         target = next(part for part in command if part.startswith("repos/"))
         if "?" in target:
             opened = [item for item in self.items.values() if item["state"] == "open"]
             return SimpleNamespace(stdout=json.dumps([opened]))
         self.writes.append(target)
-        values = json.loads(options["input"])
+        self.change(command, target, json.loads(options["input"]))
+        return SimpleNamespace(stdout="{}")
+
+    def change(self, command: list[str], target: str, values: dict[str, Any]) -> None:
+        """Create or update one issue. A comment changes nothing."""
         if target.endswith("/issues"):
             number = len(self.items) + 1
             self.items[number] = {"number": number, "state": "open", **values}
         elif "--method" in command:
             self.items[int(target.rsplit("/", 1)[1])] |= values
-        return SimpleNamespace(stdout="{}")
 
 
 @pytest.fixture
@@ -101,3 +106,33 @@ def test_an_entry_without_a_date_fails(tmp_path: Path, issues: Issues, entries: 
 def test_a_missing_file_fails(tmp_path: Path) -> None:
     """The caller asked for a reminder of nothing (CI-035)."""
     assert dr.main([str(tmp_path), "--repository", "o/r"]) == 1
+
+
+def test_a_quoted_review_date_gives_a_reminder(tmp_path: Path, issues: Issues) -> None:
+    """The schema says that the date is a string."""
+    assert remind(tmp_path, ENTRY.replace("2026-12-24", '"2026-12-24"')) == 0
+    assert "on **2026-12-24**" in issues.items[1]["body"]
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [("2026-12-24T00:00:00Z", "a date and a time"), ("soon", "has no review date")],
+)
+def test_another_value_is_named(
+    tmp_path: Path, issues: Issues, capsys: pytest.CaptureFixture[str], value: str, message: str
+) -> None:
+    """The message says what is wrong."""
+    assert remind(tmp_path, ENTRY.replace("2026-12-24", value)) == 1
+    assert message in capsys.readouterr().out
+    assert not issues.writes
+
+
+def test_ignore_files_of_other_repositories_are_skipped(tmp_path: Path, issues: Issues) -> None:
+    """Submodules, virtual environments, and packages are not ours."""
+    folders = (".git", "docs/guardrails", ".github/scaffold", "web/.venv", "web/node_modules", "own")
+    for folder in folders:
+        (tmp_path / folder).mkdir(parents=True)
+        (tmp_path / folder / ".trivyignore").write_text("CVE-1 # DOCKER-SEC-001\n")
+    assert remind(tmp_path, ENTRY) == 0
+    body = issues.items[1]["body"]
+    assert [line for line in body.splitlines() if "trivyignore" in line] == ["- `own/.trivyignore:1: CVE-1`"]

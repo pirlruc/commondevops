@@ -1,10 +1,14 @@
 name: Common Supply Chain (reusable)
 
+# blocking is false by default, so findings do not fail the job. A call with
+# blocking false or without it gets a warning; the next major release blocks by
+# default (CMN-BLOCKDEF-001, CI-067).
+
 on:
   workflow_call:
     inputs:
       blocking:
-        description: When false, failures are advisory only
+        description: When false, failures are advisory only. The next major release defaults to true
         required: false
         type: boolean
         default: false
@@ -28,6 +32,13 @@ on:
         required: false
         type: string
         default: "[]"
+      license_own_package:
+        description: >-
+          Exact name of the caller's own package, which the spdx-deny gate leaves
+          out (SC-LIC-005). A name that is not in the SBOM fails.
+        required: false
+        type: string
+        default: ""
       license_engine:
         description: "License evaluator: grant (default) or spdx-deny (license_gate.py)"
         required: false
@@ -109,6 +120,9 @@ on:
       license_deny_list:
         type: string
         default: "[]"
+      license_own_package:
+        type: string
+        default: ""
       license_engine:
         type: string
         default: grant
@@ -146,8 +160,12 @@ env:
 
 jobs:
   supply-chain:
-    # CI-024
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    # CI-024: a Dependabot run gets no Actions secrets. The registry login and the scripts
+    # checkout use the job token then. Only a private image of this organization, which
+    # needs container_token, keeps the job from starting.
+    if: >-
+      github.event.pull_request.user.login != 'dependabot[bot]' ||
+      !startsWith(inputs.container_image, 'ghcr.io/pirlruc/')
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     # Private package. Debian ci-supply-chain 5.3.3 (CI-028). The SARIF job stays on the runner.
     container:
@@ -190,15 +208,31 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Say which token a Dependabot run uses
+        if: github.event.pull_request.user.login == 'dependabot[bot]'
+        working-directory: ${{ github.workspace }}
+        run: |
+          echo "Dependabot pull request: no Actions secrets (CI-024). The job token replaced container_token and checkout_token." \
+            >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Warn that findings do not fail this job
+        if: inputs.blocking == false
+        working-directory: ${{ github.workspace }}
+        run: |
+          echo "::warning::blocking is false, so findings do not fail this job. The next major release blocks by default: set blocking."
+
       - name: Require an immutable scripts_ref (CI-034)
         working-directory: ${{ github.workspace }}
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
           REPO: ${{ github.repository }}
+          JOB: ${{ toJSON(job) }}
         run: |
           ref="${SCRIPTS_REF}"
           if [ -z "${ref}" ]; then
-            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+            # REPO is the caller. The job context names the repository of this file.
+            self="$(printf '%s\n' "${JOB}" | sed -n 's/.*"workflow_repository": *"\([^"]*\)".*/\1/p')"
+            if [ "${REPO}" != "${self}" ]; then
               echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
               exit 1
             fi
@@ -357,6 +391,7 @@ jobs:
         env:
           SPDX_SBOM_PATH: scan-results/sbom-spdx.json
           LICENSE_DENY_LIST: ${{ inputs.license_deny_list }}
+          LICENSE_OWN_PACKAGE: ${{ inputs.license_own_package }}
           THRESHOLDS_PATH: ${{ env.THRESHOLDS_PATH }}
         run: python3 "${COMMONDEVOPS_SCRIPTS}/license_gate.py"
 

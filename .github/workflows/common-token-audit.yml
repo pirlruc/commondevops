@@ -33,6 +33,12 @@ on:
       checkout_token:
         description: Token that can read pirlruc/commondevops when the caller is another repo
         required: false
+      packages_token:
+        description: Token that only reads packages, such as the container_token of the other workflows
+        required: false
+      release_token:
+        description: Token that creates releases, as passed to common-release
+        required: false
   workflow_dispatch:
     inputs:
       runs_on:
@@ -59,10 +65,13 @@ jobs:
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
           REPO: ${{ github.repository }}
+          JOB: ${{ toJSON(job) }}
         run: |
           ref="${SCRIPTS_REF}"
           if [ -z "${ref}" ]; then
-            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+            # REPO is the caller. The job context names the repository of this file.
+            self="$(printf '%s\n' "${JOB}" | sed -n 's/.*"workflow_repository": *"\([^"]*\)".*/\1/p')"
+            if [ "${REPO}" != "${self}" ]; then
               echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
               exit 1
             fi
@@ -98,6 +107,8 @@ jobs:
           GUARDRAILS_TOKEN: ${{ secrets.guardrails_token }}
           CONTAINERDEVOPS_TOKEN: ${{ secrets.containerdevops_token }}
           CHECKOUT_TOKEN: ${{ secrets.checkout_token }}
+          PACKAGES_TOKEN: ${{ secrets.packages_token }}
+          RELEASE_TOKEN: ${{ secrets.release_token }}
           MAX_DAYS: "90"
           WARN_DAYS: "7"
         run: sh scripts/check-token-expiry.sh

@@ -242,3 +242,40 @@ def test_main_fails_on_invalid_yaml(tmp_path: Path, capsys: pytest.CaptureFixtur
     (tmp_path / "bad.yml").write_text("jobs: [unclosed", encoding="utf-8")
     assert crp.main([str(tmp_path)]) == 1
     assert "failed to parse a workflow" in capsys.readouterr().out
+
+
+DIRECT_USES = "o/containerdevops/.github/workflows/container-build.yml@abc"
+
+
+def _direct(name: str, **inputs: str) -> dict[str, object]:
+    """Return a workflow whose build job calls ``container-build.yml``."""
+    return {"jobs": {"build": {"uses": DIRECT_USES, "with": {"image_name": name, **inputs}}}}
+
+
+def test_a_direct_build_job_is_compared() -> None:
+    """A caller need not build through the pipeline; its image name carries a tag."""
+    build = _direct("ci-tool:ci", ignorefile="docker/.trivyignore.yaml")
+    assert crp.check({"b.yml": build, "s.yml": _security(_entry())}) == ([], 1)
+    problems, _ = crp.check({"b.yml": build, "s.yml": _security(_entry(ignorefile="x"))})
+    assert len(problems) == 1
+
+
+def test_a_pipeline_build_wins_over_a_direct_one() -> None:
+    """The pipeline publishes the image that a rescan reads, whatever order the files have."""
+    local = _direct("ci-tool:ci", ignorefile="other")
+    for documents in ({"a.yml": local, "b.yml": BUILD}, {"a.yml": BUILD, "b.yml": local}):
+        entry = _entry(run_dockle=True, dockle_ignore="B A", dockle_accept_files="settings.py")
+        assert crp.check({**documents, "s.yml": _security(entry)}) == ([], 1)
+
+
+def test_the_inner_build_call_of_a_pipeline_is_not_a_build() -> None:
+    """Its name and rules are the inputs of the pipeline's caller."""
+    inner = _direct("${{ inputs.image_name }}:ci", dockle_ignore="${{ inputs.dockle_ignore }}")
+    assert crp.check({"p.yml": inner, "s.yml": _security(_entry())}) == ([], 0)
+
+
+def test_a_build_that_is_never_rescanned_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A direct build without a rescan leaves nothing to compare (CI-035)."""
+    (tmp_path / "b.yml").write_text(json.dumps(_direct("ci-tool:ci")), encoding="utf-8")
+    assert crp.main([str(tmp_path)]) == 1
+    assert "no rescan entry was compared" in capsys.readouterr().out

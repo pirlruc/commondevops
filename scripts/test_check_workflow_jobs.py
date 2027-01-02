@@ -20,23 +20,27 @@ def workflow(ref: str, permissions: object, *extra: dict[str, Any], required: bo
     }
 
 
-def test_an_optional_ref_needs_the_sha_fallback() -> None:
+OPTIONAL = "${{ inputs.scripts_ref }}"
+READ = {"contents": "read"}
+NO_FALLBACK = "build: an empty scripts_ref does not fall back to github.sha (CI-034)"
+PRIVILEGED = "build: has a write scope and does not reject a branch in scripts_ref (CI-034)"
+UNCHECKED = "build: checks out another repository and does not reject a branch in scripts_ref before that (CI-034)"
+
+
+@pytest.mark.parametrize(
+    ("ref", "required", "expected"),
+    [(OPTIONAL, False, [NO_FALLBACK]), (FALLBACK, False, []), (OPTIONAL, True, [])],
+)
+def test_an_optional_ref_needs_the_sha_fallback(ref: str, required: bool, expected: list[str]) -> None:
     """An empty optional input would check out the default branch."""
-    errors = cwj.ref_input_errors(workflow("${{ inputs.scripts_ref }}", {"contents": "read"}))
-    assert errors == ["build: an empty scripts_ref does not fall back to github.sha (CI-034)"]
-    assert cwj.ref_input_errors(workflow(FALLBACK, {"contents": "read"})) == []
-    needed = workflow("${{ inputs.scripts_ref }}", {"contents": "read"}, required=True)
-    assert cwj.ref_input_errors(needed) == []
+    assert cwj.ref_input_errors(workflow(ref, READ, required=required)) == expected
 
 
 @pytest.mark.parametrize("permissions", [{"packages": "write"}, "write-all", None])
-def test_a_privileged_job_rejects_a_branch(permissions: object) -> None:
+@pytest.mark.parametrize(("extra", "expected"), [((), [PRIVILEGED]), ((RESOLVE,), [])])
+def test_a_privileged_job_rejects_a_branch(permissions: object, extra: tuple[dict[str, Any], ...], expected: list[str]) -> None:
     """A write scope needs a step that proves the ref cannot move."""
-    errors = cwj.ref_input_errors(workflow(FALLBACK, permissions))
-    assert errors == [
-        "build: has a write scope and does not reject a branch in scripts_ref (CI-034)"
-    ]
-    assert cwj.ref_input_errors(workflow(FALLBACK, permissions, RESOLVE)) == []
+    assert cwj.ref_input_errors(workflow(FALLBACK, permissions, *extra)) == expected
 
 
 @pytest.mark.parametrize(
@@ -50,36 +54,60 @@ def test_a_privileged_job_rejects_a_branch(permissions: object) -> None:
 )
 def test_scripts_of_another_repository_need_a_check_before_the_checkout(script: str) -> None:
     """A read-only job also runs the code behind the ref, often with a secret."""
-    parsed = workflow(FALLBACK, {"contents": "read"})
+    parsed = workflow(FALLBACK, READ)
     steps = parsed["jobs"]["build"]["steps"]
     steps[0]["with"]["repository"] = "o/r"
-    problem = "build: checks out another repository and does not reject a branch in scripts_ref before that (CI-034)"
-    check = {"env": {"REF": "${{ inputs.scripts_ref }}"}, "run": script}
-    assert cwj.ref_input_errors(parsed) == [problem]
+    check = {"env": {"REF": OPTIONAL}, "run": script}
+    assert cwj.ref_input_errors(parsed) == [UNCHECKED]
     steps.append(check)
-    assert cwj.ref_input_errors(parsed) == [problem]
+    assert cwj.ref_input_errors(parsed) == [UNCHECKED]
     steps.insert(0, check)
     assert cwj.ref_input_errors(parsed) == []
     steps[:] = [{"uses": "actions/checkout@v7", "with": {"ref": FALLBACK, "repository": "${{ github.repository }}"}}]
     assert cwj.ref_input_errors(parsed) == []
 
 
-def test_other_checkouts_are_ignored() -> None:
+@pytest.mark.parametrize(
+    "parsed",
+    [
+        workflow("main", "write-all"),
+        workflow(FALLBACK, "read-all", {"run": "true"}),
+        {"on": "push", "jobs": {"call": {"uses": "./x.yml"}}},
+    ],
+)
+def test_other_checkouts_are_ignored(parsed: dict[str, Any]) -> None:
     """A fixed ref, a read-all token, and a step without a checkout pass."""
-    assert cwj.ref_input_errors(workflow("main", "write-all")) == []
-    assert cwj.ref_input_errors(workflow(FALLBACK, "read-all", {"run": "true"})) == []
-    assert cwj.ref_input_errors({"on": "push", "jobs": {"call": {"uses": "./x.yml"}}}) == []
+    assert cwj.ref_input_errors(parsed) == []
+
+
+def required_jobs(**changes: Any) -> dict[str, Any]:
+    """A test job, a build that needs it, and the job that reports both."""
+    uses = "o/r/common-required-jobs.yml@v1"
+    jobs: dict[str, Any] = {"test": {}, "build": {"needs": "test"}, "required": {"needs": ["build", "test"], "uses": uses}}
+    return {**jobs, **changes}
+
+
+NOT_NEEDED = "required: does not need test, so a failure there does not count (CI-044)"
 
 
 def test_the_required_job_needs_every_other_job() -> None:
     """A test job that fails skips the build after it, and skipped passes."""
-    jobs: dict[str, Any] = {"test": {}, "build": {"needs": "test"}, "required": {"needs": "build", "uses": "o/r/common-required-jobs.yml@v1"}}
-    assert cwj.required_job_errors(jobs) == ["required: does not need test, so a failure there does not count (CI-044)"]
-    jobs["required"]["needs"] = ["build", "test"]
-    assert cwj.required_job_errors(jobs) == []
-    jobs["nightly"] = {"if": "github.event_name == 'schedule'"}
-    assert cwj.required_job_errors(jobs) == []
-    jobs["nightly"] = {"if": "github.event_name == 'schedule' || inputs.all"}
-    assert len(cwj.required_job_errors(jobs)) == 1
+    only_build = {"needs": "build", "uses": "o/r/common-required-jobs.yml@v1"}
+    assert cwj.required_job_errors(required_jobs(required=only_build)) == [NOT_NEEDED]
+    assert cwj.required_job_errors(required_jobs()) == []
+
+
+@pytest.mark.parametrize(
+    ("condition", "problems"),
+    [("github.event_name == 'schedule'", 0), ("github.event_name == 'schedule' || inputs.all", 1)],
+)
+def test_only_a_scheduled_job_is_left_out_of_the_required_job(condition: str, problems: int) -> None:
+    """A condition with another way in counts."""
+    assert len(cwj.required_job_errors(required_jobs(nightly={"if": condition}))) == problems
+
+
+def test_without_the_required_job_nothing_is_asked() -> None:
+    """A workflow opts in by having the job."""
+    jobs = required_jobs(nightly={"if": "inputs.all"})
     del jobs["required"]
     assert cwj.required_job_errors(jobs) == []

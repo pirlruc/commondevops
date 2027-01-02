@@ -15,7 +15,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A push to main finishes, so its upload is not cut short (CI-002, CI-058).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # CI-025 / CI-031 — caller grants the max scopes callees may request.
 permissions: {}
@@ -40,7 +41,9 @@ jobs:
       check_workflow_policy: true
       check_workflow_jobs: true
       check_rescan_parity: true
+      check_vendored_copies: true
       pinned_link_lint: true
+      run_dependabot_policy: true
       nested_pin_repos: pirlruc/containerdevops
       mount_runner_git: true
       scorecard_blocking: ${{ github.event.repository.private == false && (github.event_name != 'workflow_dispatch' || inputs.blocking) }}
@@ -51,11 +54,11 @@ jobs:
       # --no-deps, so a plain resolve conflicts by design and it is left out.
       hash_locked_files: >-
         scripts/requirements-test.txt scripts/requirements-quality.txt
-        scripts/scaffold-requirements.txt docker/ci-lint/requirements-alpine.txt
-        docker/ci-iac/requirements.txt fixtures/locks/full.txt
+        scripts/scaffold-requirements.txt fixtures/locks/full.txt
     secrets:
       repo_token: ${{ secrets.SCORECARD_TOKEN }}
       guardrails_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
+      scaffold_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
 
   # The default-branch ruleset requires the check context "pins / pins".
   pins:
@@ -98,7 +101,6 @@ jobs:
       packs_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
 
   supply-chain:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
     permissions:
       contents: read
       actions: read
@@ -245,6 +247,14 @@ jobs:
         with:
           token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
           sparse_checkout: python/profile.thresholds.yml
+      # The tests of the Dependabot step run the real checker of the scaffold.
+      - uses: ./.github/actions/checkout-guardrails
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        with:
+          token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
+          repository: pirlruc/github-scaffold
+          path: .github/scaffold
+          sparse_checkout: scripts/
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
@@ -269,6 +279,24 @@ jobs:
     with:
       image_paths: docker/
 
+  # Sends the gitleaks, semgrep and supply-chain reports to DefectDojo (CI-071).
+  # It runs while the repository variable DEFECTDOJO_URL is set, never for a pull request.
+  upload-scans:
+    needs: [ops-ci, supply-chain]
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.DEFECTDOJO_URL != '' }}
+    permissions:
+      contents: read
+      actions: read
+      id-token: write # The server checks the job's identity token.
+    uses: ./.github/workflows/common-scan-upload.yml
+    with:
+      url: ${{ vars.DEFECTDOJO_URL }}
+      runs_on: ${{ vars.CI_RUNS_ON || '"ubuntu-24.04"' }}
+    secrets:
+      cf_access_client_id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+      cf_access_client_secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+
   # One required check for every job above and below (CI-032). A skipped job passes,
   # so a Dependabot pull request can still merge, unless it changes docker/.
   required:
@@ -292,6 +320,7 @@ jobs:
       - mock-api
       - lint-dependabot
       - image-guard
+      - upload-scans
     permissions: {}
     uses: ./.github/workflows/common-required-jobs.yml
     with:

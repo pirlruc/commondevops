@@ -1,9 +1,11 @@
+# Vendored from pirlruc/github-scaffold@1.25.4 (dc4d338a0062671ee3e21fb945ca6c7edddd2408).
 """GraphQL issue fetch and sub-issue linking."""
 
 from __future__ import annotations
 
 from typing import Any
 
+from issues_sync.index import indexed_parent
 from issues_sync.process import gh_json, repo_parts, run
 
 
@@ -26,11 +28,25 @@ def _require_graphql_issue(data: Any, repo: str, number: int) -> dict[str, Any]:
 def graphql_issue(repo: str, number: int, fields: str) -> dict[str, Any]:
     """Fetch GraphQL issue fields; fail closed on a null payload."""
     owner, name = repo_parts(repo)
+    # The repository and the number are variables, never text of the query (GS-BUG-04).
     query = (
-        f'query {{ repository(owner:"{owner}", name:"{name}") '
-        f"{{ issue(number:{number}) {{ {fields} }} }} }}"
+        "query($owner: String!, $name: String!, $number: Int!) "
+        f"{{ repository(owner: $owner, name: $name) {{ issue(number: $number) {{ {fields} }} }} }}"
     )
-    data = gh_json(["api", "graphql", "-f", f"query={query}"])
+    data = gh_json(
+        [
+            "api",
+            "graphql",
+            "-f",
+            f"query={query}",
+            "-f",
+            f"owner={owner}",
+            "-f",
+            f"name={name}",
+            "-F",
+            f"number={number}",
+        ]
+    )
     return _require_graphql_issue(data, repo, number)
 
 
@@ -43,11 +59,14 @@ def _child_state(repo: str, child: int) -> tuple[str, int | None]:
 
 def current_parent(repo: str, child: int) -> int | None:
     """Return the number of the parent issue of ``child``, or None. Read-only."""
-    return _child_state(repo, child)[1]
+    listed = indexed_parent(repo, child)
+    return _child_state(repo, child)[1] if listed is None else listed
 
 
 def add_sub_issue(repo: str, parent: int, child: int) -> bool:
     """Link child as a sub-issue of parent. Return True when a new link is made."""
+    if indexed_parent(repo, child) == parent:
+        return False
     child_id, current = _child_state(repo, child)
     if current == parent:
         return False

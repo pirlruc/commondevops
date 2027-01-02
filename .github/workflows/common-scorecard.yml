@@ -18,6 +18,11 @@ on:
         required: false
         type: string
         default: ""
+      runs_on:
+        description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
     secrets:
       repo_token:
         description: PAT with repo scope for private-repo Scorecard (ListCommits)
@@ -33,6 +38,10 @@ on:
       concurrency_suffix:
         type: string
         default: ""
+      runs_on:
+        description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
+        type: string
+        default: '"ubuntu-24.04"'
 
 permissions: {}
 
@@ -49,11 +58,12 @@ env:
 
 jobs:
   scorecard:
-    # Skip forks and Dependabot (CI-024); Scorecard needs id-token on the default branch.
+    # Skip forks and Dependabot (CI-024): it needs id-token and the secret repo_token,
+    # and it rates the repository, not the update. The default branch runs it again.
     if: >-
       github.event.pull_request.user.login != 'dependabot[bot]' &&
       github.event.repository.fork == false
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -123,7 +133,7 @@ jobs:
   upload-sarif:
     needs: scorecard
     if: always() && needs.scorecard.result != 'skipped' && needs.scorecard.result != 'cancelled'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 10
     permissions:
       actions: read

@@ -114,4 +114,7 @@ donors (no Alpine DHI build exists; both binaries are statically linked).
 
 ## License
 
-MIT
+Apache License 2.0 for the files of this repository: see
+<https://github.com/pirlruc/commondevops/blob/main/LICENSE> and
+<https://github.com/pirlruc/commondevops/blob/main/NOTICE>. Each tool in the
+image keeps its own licence.

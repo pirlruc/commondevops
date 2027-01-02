@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-# Vendored from github-scaffold 1.23.0 scripts/contract_lock.py, so the token of a caller
-# does not need to read that private repository. check-ci-local.sh compares the two.
+# Vendored from pirlruc/github-scaffold@1.25.4 (dc4d338a0062671ee3e21fb945ca6c7edddd2408).
 """Pin contract files that another repository releases (GS-CONTRACT-001, APP-HTTP-004).
 
 A lock file names the source repository, a release tag, and the SHA-256 of each
@@ -19,8 +18,8 @@ import json
 import re
 import subprocess
 import sys
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path, PurePosixPath
-from typing import Any
 
 DEFAULT_LOCK = "contract.lock.json"
 ASSET = "asset:"
@@ -31,6 +30,35 @@ DIGEST = re.compile(r"[0-9a-f]{64}")
 
 class LockError(Exception):
     """The lock or a contract file cannot be used."""
+
+
+@dataclass(frozen=True)
+class Entry:
+    """One copied file: where it comes from, where it goes, and its digest."""
+
+    source: str
+    path: str
+    sha256: str
+
+
+@dataclass(frozen=True)
+class Lock:
+    """The validated lock file."""
+
+    repository: str
+    tag: str
+    files: list[Entry]
+
+
+@dataclass(frozen=True)
+class Arguments:
+    """The parsed command line."""
+
+    root: Path
+    lock: str
+    command: str
+    release: bool
+    tag: str
 
 
 def digest(data: bytes) -> str:
@@ -55,43 +83,48 @@ def matching(pattern: re.Pattern[str], value: object, name: str) -> str:
     return value
 
 
-def read_entry(item: object) -> dict[str, str]:
+def read_entry(item: object) -> Entry:
     """One validated file entry."""
     if not isinstance(item, dict):
         raise LockError("each entry of files must be an object")
-    source = item.get("source")
+    fields: dict[str, object] = item
+    source = fields.get("source")
     bare = source.removeprefix(ASSET) if isinstance(source, str) else source
     relative(bare, "source")
-    return {
-        "source": str(source),
-        "path": relative(item.get("path"), "path"),
-        "sha256": matching(DIGEST, item.get("sha256"), "sha256"),
-    }
+    return Entry(
+        source=str(source),
+        path=relative(fields.get("path"), "path"),
+        sha256=matching(DIGEST, fields.get("sha256"), "sha256"),
+    )
 
 
 def read_json(path: Path) -> object:
     """The parsed lock file."""
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        doc: object = json.loads(path.read_text(encoding="utf-8"))
     except OSError as error:
         raise LockError(f"cannot read {path}: {error.strerror}") from error
     except json.JSONDecodeError as error:
         raise LockError(f"{path} is not JSON: {error}") from error
+    return doc
 
 
-def load(path: Path) -> dict[str, Any]:
+def load(path: Path) -> Lock:
     """Read and validate the lock."""
     doc = read_json(path)
-    if not isinstance(doc, dict) or not isinstance(doc.get("files"), list) or not doc["files"]:
+    fields: dict[str, object] = doc if isinstance(doc, dict) else {}
+    items = fields.get("files")
+    if not isinstance(items, list) or not items:
         raise LockError(f"{path} needs repository, tag, and at least one entry in files")
-    files = [read_entry(item) for item in doc["files"]]
-    if len({entry["path"] for entry in files}) != len(files):
+    entries: list[object] = items
+    files = [read_entry(item) for item in entries]
+    if len({entry.path for entry in files}) != len(files):
         raise LockError("two entries write the same path")
-    return {
-        "repository": matching(REPOSITORY, doc.get("repository"), "repository"),
-        "tag": matching(TAG, doc.get("tag"), "tag"),
-        "files": files,
-    }
+    return Lock(
+        repository=matching(REPOSITORY, fields.get("repository"), "repository"),
+        tag=matching(TAG, fields.get("tag"), "tag"),
+        files=files,
+    )
 
 
 def fetch(repository: str, tag: str, source: str) -> bytes:
@@ -111,25 +144,24 @@ def fetch(repository: str, tag: str, source: str) -> bytes:
         raise LockError(f"cannot read {source} of {repository} {tag}: {detail}") from error
 
 
-def local_problems(root: Path, lock: dict[str, Any]) -> list[str]:
+def local_problems(root: Path, lock: Lock) -> list[str]:
     """Committed files that differ from the lock."""
     out = []
-    for entry in lock["files"]:
-        path = root / entry["path"]
+    for entry in lock.files:
+        path = root / entry.path
         if not path.is_file():
-            out.append(f"{entry['path']} is missing")
-        elif digest(path.read_bytes()) != entry["sha256"]:
-            out.append(f"{entry['path']} does not match the lock")
+            out.append(f"{entry.path} is missing")
+        elif digest(path.read_bytes()) != entry.sha256:
+            out.append(f"{entry.path} does not match the lock")
     return out
 
 
-def release_problems(lock: dict[str, Any]) -> list[str]:
+def release_problems(lock: Lock) -> list[str]:
     """Lock entries that differ from the release they name."""
-    repository, tag = lock["repository"], lock["tag"]
     return [
-        f"{entry['source']} of {repository} {tag} does not match the lock"
-        for entry in lock["files"]
-        if digest(fetch(repository, tag, entry["source"])) != entry["sha256"]
+        f"{entry.source} of {lock.repository} {lock.tag} does not match the lock"
+        for entry in lock.files
+        if digest(fetch(lock.repository, lock.tag, entry.source)) != entry.sha256
     ]
 
 
@@ -143,27 +175,31 @@ def check(root: Path, lock_path: Path, release: bool) -> int:
         print(f"error: {item}", file=sys.stderr)
     if found:
         return 1
-    print(f"{len(lock['files'])} contract file(s) match {lock['repository']} {lock['tag']}")
+    print(f"{len(lock.files)} contract file(s) match {lock.repository} {lock.tag}")
     return 0
 
 
 def update(root: Path, lock_path: Path, tag: str) -> int:
     """Move the lock to TAG. Nothing is written when a fetch fails."""
     lock = load(lock_path)
-    lock["tag"] = matching(TAG, tag, "tag")
-    contents = [fetch(lock["repository"], tag, entry["source"]) for entry in lock["files"]]
-    for entry, data in zip(lock["files"], contents, strict=True):
-        entry["sha256"] = digest(data)
-        path = root / entry["path"]
+    tag = matching(TAG, tag, "tag")
+    contents = [fetch(lock.repository, tag, entry.source) for entry in lock.files]
+    files = [
+        replace(entry, sha256=digest(data))
+        for entry, data in zip(lock.files, contents, strict=True)
+    ]
+    for entry, data in zip(files, contents, strict=True):
+        path = root / entry.path
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
-    lock_path.write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
-    print(f"moved {len(contents)} contract file(s) to {lock['repository']} {tag}")
+    moved = replace(lock, tag=tag, files=files)
+    lock_path.write_text(json.dumps(asdict(moved), indent=2) + "\n", encoding="utf-8")
+    print(f"moved {len(contents)} contract file(s) to {lock.repository} {tag}")
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Run one command."""
+def parse(argv: list[str] | None) -> Arguments:
+    """Read the command line into typed arguments."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -173,7 +209,19 @@ def main(argv: list[str] | None = None) -> int:
     checker = commands.add_parser("check")
     checker.add_argument("--release", action="store_true", help="also compare with the release")
     commands.add_parser("update").add_argument("tag")
-    args = parser.parse_args(argv)
+    namespace = parser.parse_args(argv)
+    return Arguments(
+        root=Path(namespace.root),
+        lock=str(namespace.lock),
+        command=str(namespace.command),
+        release=bool(getattr(namespace, "release", False)),
+        tag=str(getattr(namespace, "tag", "")),
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run one command."""
+    args = parse(argv)
     lock_path = args.root / args.lock
     try:
         if args.command == "update":

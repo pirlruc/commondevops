@@ -30,9 +30,9 @@ ABSENT = ("manifest unknown", "no such manifest", "not found")
 
 def releases(repository: str) -> list[dict[str, Any]]:
     """Return the published releases, newest first."""
-    path = f"repos/{repository}/releases?per_page=50"
-    found = json.loads(subprocess.check_output(["gh", "api", path], text=True))
-    return [item for item in found if not item["draft"] and not item["prerelease"]]
+    path = f"repos/{repository}/releases?per_page=100"
+    pages = json.loads(subprocess.check_output(["gh", "api", "--paginate", "--slurp", path], text=True))
+    return [item for page in pages for item in page if not item["draft"] and not item["prerelease"]]
 
 
 def is_published(reference: str) -> bool:

@@ -1,0 +1,11 @@
+# IDs of the pinned guardrails that do not apply to this repository. Not a deviation:
+# nothing is lowered. Remove an entry in the change that makes it apply.
+# Format: https://github.com/pirlruc/guardrails#not-applicable-record
+
+not_applicable:
+  - id: INFRA-DR-003
+    why: >-
+      The repository keeps no data. It holds reusable workflows, scripts and the
+      definitions of CI images, and its only state is in git. A restore test of
+      its own has no store to back up. The restore check for other repositories
+      is common-restore-check.yml, tested by the caller harness.

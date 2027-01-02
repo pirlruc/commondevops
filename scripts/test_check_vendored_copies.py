@@ -28,10 +28,10 @@ def caller(root: Path, *headers: str, body: str = '"""Text."""\n') -> Path:
     ("header", "body", "code", "text"),
     [
         (HEAD.format(NEW), '"""Text."""\n', 0, "ok (1 compared, 0 listed)"),
-        (HEAD.format(OLD), '"""Text."""\n', 1, f"is o/tools@v2 ({OLD[:12]}), and the workflows pin {NEW[:12]}"),
+        (HEAD.format(OLD), '"""Text."""\n', 1, f"is o/tools@v2 ({OLD[:12]}), and the workflows and submodules pin {NEW[:12]}"),
         ("# Vendored from o/tools@v2 scripts/copy0.py\n", '"""Text."""\n', 1, "(no commit)"),
         (HEAD.format(NEW), '"""Edited."""\n', 1, "differs from scripts/copy0.py at o/tools@v2"),
-        ("# Vendored from o/other@1.0.0 common/scripts/x.py\n", '"""Edited."""\n', 0, "no workflow pins that repository"),
+        ("# Vendored from o/other@1.0.0 common/scripts/x.py\n", '"""Edited."""\n', 0, "no workflow or submodule pins that repository"),
         ("# Vendored by hand.\n", '"""Edited."""\n', 0, "ok (0 compared, 0 listed)"),
     ],
 )
@@ -66,3 +66,12 @@ def test_an_unreadable_source_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(cvc.subprocess, "run", run)
     assert cvc.main([str(caller(tmp_path, HEAD.format(NEW)))]) == 1
     assert "cannot be compared with scripts/copy0.py at aaaaaaaaaaaa: HTTP 404" in capsys.readouterr().out
+
+
+def test_a_changed_copy_in_a_subfolder_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A package keeps its files one level down."""
+    root = caller(tmp_path)
+    (root / "scripts" / "pkg").mkdir()
+    (root / "scripts" / "pkg" / "cli.py").write_text(f"{HEAD.format(NEW)}'''Edited.'''\n")
+    assert cvc.main([str(root)], lambda *_: SOURCE) == 1
+    assert "differs from scripts/pkg/cli.py at o/tools@v2" in capsys.readouterr().out

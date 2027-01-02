@@ -2,8 +2,8 @@
 # Org CI supply-chain image — SBOM / vuln / license CLIs for commondevops.
 # Refresh digests: docker login dhi.io && bash scripts/pin-dhi-digests.sh docker/ci-supply-chain/Dockerfile
 #
-# Binary path discoveries (2026-12-05):
-#   syft 1.57.2, grype 0.122.1, and grant 0.8.0 are built from their tags.
+# Binary path discoveries (2027-01-02):
+#   syft 1.58.0, grype 0.124.0, and grant 0.8.1 are built from their tags.
 #   github.com/blakesmith/ar has no patched release (GHSA-8r27-mm5g-38ww).
 #   Each of those three stages replaces it with github.com/sbomify/ar
 #   cac91ea00b05 via -modfile, so the worktree stays at the tag
@@ -22,53 +22,53 @@
 # No HEALTHCHECK: short-lived CI toolchain (CLI job container), not a supervised
 # service (DOCKER-RUN-002 / DOCKER-RUN-006).
 
-# grant v0.8.0 (4ee1dddc). The replace is the GHSA-8r27 fix.
-FROM dhi.io/golang:1.27-debian13-dev@sha256:96d806c2db501bfef331362e2e63e046978fe86702beae0024cf0b243eb03bbd AS grant-build
+# grant v0.8.1 (1ba58419). The replace is the GHSA-8r27 fix.
+FROM dhi.io/golang:1.27-debian13-dev@sha256:fd55930bc912d95b622025d9b92fd194423fd4dcd41fe19c76cf23d1b8510313 AS grant-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/anchore/grant.git \
- && git fetch --depth 1 origin tag v0.8.0 \
+ && git fetch --depth 1 origin tag v0.8.1 \
  && git checkout --detach FETCH_HEAD \
- && test "$(git rev-parse HEAD)" = "4ee1dddc6f0d585d7a2dd47a650eb623d9d417a0" \
+ && test "$(git rev-parse HEAD)" = "1ba584191392815ac885d63495f995ad80a6e36c" \
  && cp go.mod /tmp/go.mod && cp go.sum /tmp/go.sum \
  && go mod edit -modfile=/tmp/go.mod -replace=github.com/blakesmith/ar=github.com/sbomify/ar@cac91ea00b05 \
- && GONOSUMDB=github.com/blakesmith/ar go get -modfile=/tmp/go.mod golang.org/x/net@v0.64.0 \
+ && GONOSUMDB=github.com/blakesmith/ar go get -modfile=/tmp/go.mod golang.org/x/net@v0.65.0 \
  && GONOSUMDB=github.com/blakesmith/ar go mod tidy -modfile=/tmp/go.mod \
  && GONOSUMDB=github.com/blakesmith/ar CGO_ENABLED=0 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/grant ./cmd/grant \
  && test -z "$(git status --porcelain)"
 
-# syft v1.57.2 (1a72047f). The replace is the GHSA-8r27 fix.
-FROM dhi.io/golang:1.27-debian13-dev@sha256:96d806c2db501bfef331362e2e63e046978fe86702beae0024cf0b243eb03bbd AS syft-build
+# syft v1.58.0 (0849d9ac). The replace is the GHSA-8r27 fix.
+FROM dhi.io/golang:1.27-debian13-dev@sha256:fd55930bc912d95b622025d9b92fd194423fd4dcd41fe19c76cf23d1b8510313 AS syft-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/anchore/syft.git \
- && git fetch --depth 1 origin tag v1.57.2 \
+ && git fetch --depth 1 origin tag v1.58.0 \
  && git checkout --detach FETCH_HEAD \
- && test "$(git rev-parse HEAD)" = "1a72047fd46c72e0a12ee77e24b23d2316753d08" \
+ && test "$(git rev-parse HEAD)" = "0849d9ac0695f61ecbfa508ae7371db90d35ddea" \
  && cp go.mod /tmp/go.mod && cp go.sum /tmp/go.sum \
  && go mod edit -modfile=/tmp/go.mod -replace=github.com/blakesmith/ar=github.com/sbomify/ar@cac91ea00b05 \
- && GONOSUMDB=github.com/blakesmith/ar go get -modfile=/tmp/go.mod golang.org/x/net@v0.64.0 \
+ && GONOSUMDB=github.com/blakesmith/ar go get -modfile=/tmp/go.mod golang.org/x/net@v0.65.0 \
  && GONOSUMDB=github.com/blakesmith/ar go mod tidy -modfile=/tmp/go.mod \
  && GONOSUMDB=github.com/blakesmith/ar CGO_ENABLED=0 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/syft ./cmd/syft \
  && test -z "$(git status --porcelain)"
 
-# grype v0.122.1 (8f3ddedd). The replace is the GHSA-8r27 fix.
-FROM dhi.io/golang:1.27-debian13-dev@sha256:96d806c2db501bfef331362e2e63e046978fe86702beae0024cf0b243eb03bbd AS grype-build
+# grype v0.124.0 (f28c6481). The replace is the GHSA-8r27 fix.
+FROM dhi.io/golang:1.27-debian13-dev@sha256:fd55930bc912d95b622025d9b92fd194423fd4dcd41fe19c76cf23d1b8510313 AS grype-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/anchore/grype.git \
- && git fetch --depth 1 origin tag v0.122.1 \
+ && git fetch --depth 1 origin tag v0.124.0 \
  && git checkout --detach FETCH_HEAD \
- && test "$(git rev-parse HEAD)" = "8f3ddeddc4a4ed6314248aaf0a7c510f98db8882" \
+ && test "$(git rev-parse HEAD)" = "f28c64817b91de352e6ecc6e90303b644c627b70" \
  && cp go.mod /tmp/go.mod && cp go.sum /tmp/go.sum \
  && go mod edit -modfile=/tmp/go.mod -replace=github.com/blakesmith/ar=github.com/sbomify/ar@cac91ea00b05 \
- && GONOSUMDB=github.com/blakesmith/ar go get -modfile=/tmp/go.mod golang.org/x/net@v0.64.0 \
+ && GONOSUMDB=github.com/blakesmith/ar go get -modfile=/tmp/go.mod golang.org/x/net@v0.65.0 \
  && GONOSUMDB=github.com/blakesmith/ar go mod tidy -modfile=/tmp/go.mod \
  && GONOSUMDB=github.com/blakesmith/ar CGO_ENABLED=0 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/grype ./cmd/grype \
  && test -z "$(git status --porcelain)"
 
 # trivy v0.77.0 (4443afac). -modfile keeps the tag stamp.
-FROM dhi.io/golang:1.27-debian13-dev@sha256:96d806c2db501bfef331362e2e63e046978fe86702beae0024cf0b243eb03bbd AS trivy-build
+FROM dhi.io/golang:1.27-debian13-dev@sha256:fd55930bc912d95b622025d9b92fd194423fd4dcd41fe19c76cf23d1b8510313 AS trivy-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/aquasecurity/trivy.git \
@@ -76,12 +76,12 @@ RUN git init \
  && git checkout --detach FETCH_HEAD \
  && test "$(git rev-parse HEAD)" = "4443afacf0ed5869ea54462418ba06d9aaecdc0d" \
  && cp go.mod /tmp/go.mod && cp go.sum /tmp/go.sum \
- && GOEXPERIMENT=jsonv2 go get -modfile=/tmp/go.mod golang.org/x/net@v0.64.0 \
+ && GOEXPERIMENT=jsonv2 go get -modfile=/tmp/go.mod golang.org/x/net@v0.65.0 \
  && CGO_ENABLED=0 GOEXPERIMENT=jsonv2 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w" -o /out/trivy ./cmd/trivy \
  && test -z "$(git status --porcelain)"
 
 # dhi.io/python:3.13-debian13-dev — digest pinned (DOCKER-BUILD-003 / CI-026)
-FROM dhi.io/python:3.13-debian13-dev@sha256:18f6171c15cd8c20ee977114a210b65d699485d62f5b63961a96b8f8f44bd647
+FROM dhi.io/python:3.13-debian13-dev@sha256:a2837817159712909e14bdbdaa6410dfca6e595a70a8b761751d95b491854b22
 
 LABEL org.opencontainers.image.title="ci-supply-chain" \
       org.opencontainers.image.description="Short-lived CI toolchain image for SBOM generation and vulnerability/license gates: syft, grype, trivy, grant. Non-root 1000:1000, linux/amd64." \
@@ -89,7 +89,7 @@ LABEL org.opencontainers.image.title="ci-supply-chain" \
       org.opencontainers.image.url="https://hub.docker.com/r/pirlruc/ci-supply-chain" \
       org.opencontainers.image.documentation="https://hub.docker.com/r/pirlruc/ci-supply-chain" \
       org.opencontainers.image.vendor="pirlruc" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="Apache-2.0"
 
 COPY --from=syft-build /out/syft /usr/local/bin/syft
 COPY --from=grype-build /out/grype /usr/local/bin/grype

@@ -1,15 +1,20 @@
 name: Common Doc Verify (reusable)
 
-# Shellcheck, ruff, caller-vendored YAML parse, and markdown link lint.
+# Shellcheck, ruff, caller-vendored YAML parse and Dependabot policy, and
+# markdown link lint.
 # Intended for documentation repos (guardrails, methodologies, github-scaffold).
 # Cross-repo callers of a private checkout pass checkout_token with contents:read.
 # A public checkout uses github.token. Do not pass DEPENDABOT_GITHUB_TOKEN here.
+#
+# blocking is false by default, so findings do not fail the job. A call with
+# blocking false or without it gets a warning; the next major release blocks by
+# default (CMN-BLOCKDEF-001, CI-067).
 
 on:
   workflow_call:
     inputs:
       blocking:
-        description: When false, failures are advisory only
+        description: When false, failures are advisory only. The next major release defaults to true
         required: false
         type: boolean
         default: false
@@ -80,9 +85,18 @@ on:
         required: false
         type: string
         default: "CHANGELOG.md,docs/issues.yml,docs/ai-agent-handoff.md,docs/guardrails/**"
+      run_dependabot_policy:
+        description: >-
+          Check .github/dependabot.yml with check-dependabot-from.py and
+          dependabot_registries.py (SC-DEP-001, SC-DEP-003, SC-DEP-005,
+          SC-DEP-006). The next major release defaults to true
+        required: false
+        type: boolean
+        default: false
       scripts_dir:
         description: >-
-          Caller directory that holds validate-yaml.py and lint-doc-links.py.
+          Caller directory that holds validate-yaml.py, lint-doc-links.py and
+          check-dependabot-from.py.
           Empty keeps the scripts/ then .github/scaffold/scripts/ search.
         required: false
         type: string
@@ -111,6 +125,11 @@ on:
       # Required when the caller is a different private repo: GITHUB_TOKEN cannot
       # read pirlruc/commondevops. Pass a PAT/fine-grained token with contents:read.
       checkout_token:
+        required: false
+      # For a private .github/scaffold submodule (CMN-PRIVSUB-001). Dependabot
+      # runs read only the Dependabot secrets (CI-024).
+      scaffold_token:
+        description: Token with contents read on github-scaffold. It checks out .github/scaffold
         required: false
   workflow_dispatch:
     inputs:
@@ -156,6 +175,9 @@ on:
       hygiene_exclude:
         type: string
         default: "CHANGELOG.md,docs/issues.yml,docs/ai-agent-handoff.md,docs/guardrails/**"
+      run_dependabot_policy:
+        type: boolean
+        default: false
       scripts_dir:
         type: string
         default: ""
@@ -201,15 +223,46 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Warn that findings do not fail this job
+        if: inputs.blocking == false
+        working-directory: ${{ github.workspace }}
+        run: |
+          echo "::warning::blocking is false, so findings do not fail this job. The next major release blocks by default: set blocking."
+
+      - name: Decide how to read the scaffold
+        id: scaffold
+        env:
+          HAS_TOKEN: ${{ secrets.scaffold_token != '' }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          if [ "${HAS_TOKEN}" = true ]; then
+            echo "checkout=true" >> "${GITHUB_OUTPUT}"
+          elif [ "${ACTOR}" = "dependabot[bot]" ] && git ls-tree HEAD -- .github/scaffold | grep -q '^160000 '; then
+            echo "::notice::this Dependabot run has no scaffold_token, so the checks that need the scaffold are left out"
+            echo "left_out=true" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Checkout the pinned scaffold
+        if: steps.scaffold.outputs.checkout == 'true'
+        uses: pirlruc/commondevops/.github/actions/checkout-guardrails@23a49d1abb1e097001c4b668bbe3e39a64c21e72 # v6.35.0
+        with:
+          token: ${{ secrets.scaffold_token }}
+          repository: pirlruc/github-scaffold
+          path: .github/scaffold
+          secret_name: scaffold_token
+
       - name: Require an immutable scripts_ref (CI-034)
         working-directory: ${{ github.workspace }}
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
           REPO: ${{ github.repository }}
+          JOB: ${{ toJSON(job) }}
         run: |
           ref="${SCRIPTS_REF}"
           if [ -z "${ref}" ]; then
-            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+            # REPO is the caller. The job context names the repository of this file.
+            self="$(printf '%s\n' "${JOB}" | sed -n 's/.*"workflow_repository": *"\([^"]*\)".*/\1/p')"
+            if [ "${REPO}" != "${self}" ]; then
               echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
               exit 1
             fi
@@ -323,6 +376,7 @@ jobs:
         env:
           YAML_FILES: ${{ inputs.yaml_files }}
           YAML_GLOBS: ${{ inputs.yaml_globs }}
+          SCAFFOLD_LEFT_OUT: ${{ steps.scaffold.outputs.left_out }}
           SCRIPTS_DIR: ${{ inputs.scripts_dir }}
           PYTHON_REQUIREMENTS: ${{ inputs.python_requirements }}
         run: |
@@ -337,7 +391,12 @@ jobs:
             yaml_py=.github/scaffold/scripts/validate-yaml.py
           fi
           if [ ! -f "${yaml_py}" ]; then
-            echo "error: validate-yaml.py not in scripts_dir, scripts/, or .github/scaffold/scripts/ (CI-035)" >&2
+            if [ "${SCAFFOLD_LEFT_OUT}" = true ]; then
+              echo "::notice::validate-yaml.py is only in the scaffold, so this step is left out (CI-024)"
+              exit 0
+            fi
+            echo "error: validate-yaml.py not in scripts_dir, scripts/, or .github/scaffold/scripts/ (CI-035)." \
+              "A private .github/scaffold needs the scaffold_token secret." >&2
             exit 1
           fi
           if [ ! -x .ci-venv/bin/python ]; then
@@ -364,6 +423,69 @@ jobs:
           set +f
           .ci-venv/bin/python "${yaml_py}" "$@"
 
+      - name: Dependabot policy
+        id: dependabot
+        if: inputs.run_dependabot_policy
+        continue-on-error: true
+        env:
+          SCAFFOLD_LEFT_OUT: ${{ steps.scaffold.outputs.left_out }}
+          SCRIPTS_DIR: ${{ inputs.scripts_dir }}
+          PYTHON_REQUIREMENTS: ${{ inputs.python_requirements }}
+        run: |
+          if [ ! -f .github/dependabot.yml ]; then
+            echo "::notice::this repository has no .github/dependabot.yml, so there is no policy to check"
+            exit 0
+          fi
+          policy_py=""
+          if [ -n "${SCRIPTS_DIR}" ] && [ -f "${SCRIPTS_DIR}/check-dependabot-from.py" ]; then
+            policy_py="${SCRIPTS_DIR}/check-dependabot-from.py"
+          fi
+          if [ -z "${policy_py}" ]; then
+            policy_py=scripts/check-dependabot-from.py
+          fi
+          if [ ! -f "${policy_py}" ]; then
+            policy_py=.github/scaffold/scripts/check-dependabot-from.py
+          fi
+          if [ ! -f "${policy_py}" ]; then
+            if [ "${SCAFFOLD_LEFT_OUT}" = true ]; then
+              echo "::notice::check-dependabot-from.py is only in the scaffold, so this step is left out (CI-024)"
+              exit 0
+            fi
+            echo "error: check-dependabot-from.py not in scripts_dir, scripts/, or .github/scaffold/scripts/ (CI-035)." \
+              "A private .github/scaffold needs the scaffold_token secret." >&2
+            exit 1
+          fi
+          if [ ! -x .ci-venv/bin/python ]; then
+            python3 -m venv .ci-venv
+          fi
+          # --no-deps: this lock overrides two semgrep pins (scripts/ci-overrides.txt).
+          req=_commondevops/scripts/requirements.txt
+          nodeps=--no-deps
+          if [ -n "${PYTHON_REQUIREMENTS}" ]; then
+            req="${PYTHON_REQUIREMENTS}"
+            nodeps=
+          fi
+          test -f "${req}"
+          .ci-venv/bin/pip install -q ${nodeps:+"${nodeps}"} --require-hashes -r "${req}"
+          # The checker takes the caller root and reads the guardrails profile below it.
+          # This job does not check the pin out, and the workspace is thrown away.
+          profile=docs/guardrails/supply-chain/profile.thresholds.yml
+          if [ ! -f "${profile}" ]; then
+            echo "::notice::the cooldown floor comes from commondevops's copy of the supply-chain profile"
+            mkdir -p "${profile%/*}"
+            cp _commondevops/scripts/supply-chain.profile.thresholds.yml "${profile}"
+          fi
+          status=0
+          .ci-venv/bin/python "${policy_py}" . || status=$?
+          # A git registry next to a submodule, and external code (GS-DEP-REGPIP-001, SC-DEP-005).
+          registries_py="${policy_py%/*}/dependabot_registries.py"
+          if [ -f "${registries_py}" ]; then
+            .ci-venv/bin/python "${registries_py}" . || status=$?
+          else
+            echo "::notice::no dependabot_registries.py next to the checker, so registries are not checked (GS-DEP-REGPIP-001)"
+          fi
+          exit "${status}"
+
       - name: Lint relative markdown links
         id: links
         if: inputs.run_link_lint
@@ -371,6 +493,7 @@ jobs:
         env:
           SCRIPTS_DIR: ${{ inputs.scripts_dir }}
           PINNED: ${{ inputs.pinned_link_lint }}
+          SCAFFOLD_LEFT_OUT: ${{ steps.scaffold.outputs.left_out }}
         run: |
           if [ "${PINNED}" = "true" ]; then
             python3 _commondevops/scripts/lint-doc-links.py --root .
@@ -387,7 +510,12 @@ jobs:
             links_py=.github/scaffold/scripts/lint-doc-links.py
           fi
           if [ ! -f "${links_py}" ]; then
-            echo "error: lint-doc-links.py not in scripts_dir, scripts/, or .github/scaffold/scripts/ (CI-035)" >&2
+            if [ "${SCAFFOLD_LEFT_OUT}" = true ]; then
+              echo "::notice::lint-doc-links.py is only in the scaffold, so this step is left out (CI-024)"
+              exit 0
+            fi
+            echo "error: lint-doc-links.py not in scripts_dir, scripts/, or .github/scaffold/scripts/ (CI-035)." \
+              "A private .github/scaffold needs the scaffold_token secret." >&2
             exit 1
           fi
           python3 "${links_py}"
@@ -413,12 +541,13 @@ jobs:
           HYGIENE_OWNERS: ${{ inputs.hygiene_owners }}
           HYGIENE_ALLOWED: ${{ inputs.hygiene_allowed_repos }}
           HYGIENE_EXCLUDE: ${{ inputs.hygiene_exclude }}
+          SCAFFOLD_EXCLUDE: ${{ steps.scaffold.outputs.checkout == 'true' && ',.github/scaffold/**' || '' }}
         run: |
           python3 _commondevops/scripts/check_doc_hygiene.py \
             --root . \
             --owners "${HYGIENE_OWNERS}" \
             --allowed "${HYGIENE_ALLOWED}" \
-            --exclude "${HYGIENE_EXCLUDE}"
+            --exclude "${HYGIENE_EXCLUDE}${SCAFFOLD_EXCLUDE}"
 
       - name: lychee
         id: lychee
@@ -440,6 +569,7 @@ jobs:
           SHFMT: ${{ steps.shfmt.outcome }}
           RUFF: ${{ steps.ruff.outcome }}
           YAML: ${{ steps.yaml.outcome }}
+          DEPPOLICY: ${{ steps.dependabot.outcome }}
           LINKS: ${{ steps.links.outcome }}
           MDLINT: ${{ steps.markdownlint.outcome }}
           HYGIENE: ${{ steps.hygiene.outcome }}
@@ -450,6 +580,7 @@ jobs:
           if [ "${SHFMT}" != "skipped" ] && [ -n "${SHFMT}" ]; then set -- "$@" "shfmt=${SHFMT}"; fi
           if [ "${RUFF}" != "skipped" ] && [ -n "${RUFF}" ]; then set -- "$@" "ruff=${RUFF}"; fi
           if [ "${YAML}" != "skipped" ] && [ -n "${YAML}" ]; then set -- "$@" "yaml=${YAML}"; fi
+          if [ "${DEPPOLICY}" != "skipped" ] && [ -n "${DEPPOLICY}" ]; then set -- "$@" "dependabot=${DEPPOLICY}"; fi
           if [ "${LINKS}" != "skipped" ] && [ -n "${LINKS}" ]; then set -- "$@" "links=${LINKS}"; fi
           if [ "${MDLINT}" != "skipped" ] && [ -n "${MDLINT}" ]; then set -- "$@" "markdownlint=${MDLINT}"; fi
           if [ "${HYGIENE}" != "skipped" ] && [ -n "${HYGIENE}" ]; then set -- "$@" "hygiene=${HYGIENE}"; fi

@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import Any
 
 import caller_harness as ch
+import check_concurrency_groups
+import check_workflow_jobs
 import pytest
 
 SHA = "a" * 40
@@ -73,6 +75,18 @@ def test_the_rendered_repository_has_two_commits(tmp_path: Path) -> None:
     assert ch.git(tmp_path, "rev-list", "--count", "HEAD") == "2"
     assert ch.git(tmp_path, "branch", "--show-current") == f"feature-harness-{SHA[:12]}"
     assert "paths: {}" not in ch.git(tmp_path, "show", "HEAD~1:api/bad.yaml")
+    # The local runner compares with this base, so it has to stay before the changes.
+    assert ch.git(tmp_path, "rev-parse", "origin/main") == ch.git(tmp_path, "rev-parse", "HEAD~1")
+
+
+def test_a_quoted_on_key_is_read(tmp_path: Path) -> None:
+    """YAML reads a bare ``on`` as True and a quoted one as a string."""
+    folder = tmp_path / ".github" / "workflows"
+    folder.mkdir(parents=True)
+    (folder / "w.yml").write_text('"on":\n  workflow_call:\n    inputs:\n      a: {type: string}\njobs: {}\n')
+    source = ch.Source(root=tmp_path)
+    assert source.reusable() == {"w"}
+    assert source.interface("w") == ({"a"}, {})
 
 
 def finished(stdout: str) -> Any:
@@ -125,3 +139,15 @@ def test_a_missing_image_pin_is_an_error(monkeypatch: pytest.MonkeyPatch, tmp_pa
     monkeypatch.setattr(ch, "IAC_PAGE", page)
     with pytest.raises(ValueError, match="no ci-iac digest"):
         ch.iac_image()
+
+
+def test_the_rendered_caller_passes_the_concurrency_check(tmp_path: Path) -> None:
+    """The passing call of common-policy checks the caller-harness workflow itself (CI-002)."""
+    ch.render(SOURCE, tmp_path, SHA, "o/second")
+    assert check_concurrency_groups.main(["check", str(tmp_path / ".github" / "workflows")]) == 0
+
+
+def test_the_rendered_caller_passes_the_job_check(tmp_path: Path) -> None:
+    """The passing call of common-policy checks the jobs of the caller-harness workflow."""
+    ch.render(SOURCE, tmp_path, SHA, "o/second")
+    assert check_workflow_jobs.main(["check", str(tmp_path / ".github" / "workflows")]) == 0
