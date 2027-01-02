@@ -28,6 +28,13 @@ on:
         required: false
         type: string
         default: "[]"
+      license_own_package:
+        description: >-
+          Exact name of the caller's own package, which the spdx-deny gate leaves
+          out (SC-LIC-005). A name that is not in the SBOM fails.
+        required: false
+        type: string
+        default: ""
       license_engine:
         description: "License evaluator: grant (default) or spdx-deny (license_gate.py)"
         required: false
@@ -109,6 +116,9 @@ on:
       license_deny_list:
         type: string
         default: "[]"
+      license_own_package:
+        type: string
+        default: ""
       license_engine:
         type: string
         default: grant
@@ -360,6 +370,7 @@ jobs:
         env:
           SPDX_SBOM_PATH: scan-results/sbom-spdx.json
           LICENSE_DENY_LIST: ${{ inputs.license_deny_list }}
+          LICENSE_OWN_PACKAGE: ${{ inputs.license_own_package }}
           THRESHOLDS_PATH: ${{ env.THRESHOLDS_PATH }}
         run: python3 "${COMMONDEVOPS_SCRIPTS}/license_gate.py"
 

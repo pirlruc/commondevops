@@ -212,6 +212,7 @@ for gitleaks ranges. Prefer `ghcr.io/pirlruc/ci-lint` for the same toolset.
 | `sbom_artifact` | `""` | Artifact of an earlier job of the same run that has the file |
 | `license_deny_list` | `"[]"` | JSON array string for `spdx-deny` |
 | `license_engine` | `grant` | `grant` or `spdx-deny`. `spdx-deny` reads the concluded and the declared license of each package, and fails without an SBOM |
+| `license_own_package` | `""` | Exact name of the caller's own package, which `spdx-deny` leaves out (SC-LIC-005). The job summary names it. A pattern, or a name that is not in the SBOM, fails |
 | `license_allow_list` | vendored | Grant patterns in `scripts/supply-chain.profile.thresholds.yml` (SC-LIC-001) |
 
 A directory scan does not see what Gradle, Cargo, or vcpkg resolved. Let the build

@@ -28,6 +28,8 @@ from typing import Any
 UNKNOWN = ('NOASSERTION', 'NONE')
 _TOKEN = re.compile(r'[()]|[^\s()]+')
 _OPERATORS = ('(', ')', 'AND', 'OR', 'WITH')
+# A character of a glob, a regular expression, or a list. LICENSE_OWN_PACKAGE is one exact name.
+_NOT_IN_A_NAME = re.compile(r'[\s,*?\[\]{}()|^$\\]')
 
 
 def _parse_deny_list(raw: str) -> list[str]:
@@ -206,6 +208,38 @@ def _find_license_hits(packages: list[Any], deny_l: list[str]) -> list[str]:
     return [hit for pkg in packages if (hit := _package_license_hit(pkg, deny_l)) is not None]
 
 
+def _own_package_name() -> str | None:
+    """Return LICENSE_OWN_PACKAGE, or None when it is a pattern and no exact name."""
+    own = os.environ.get('LICENSE_OWN_PACKAGE', '')
+    if _NOT_IN_A_NAME.search(own):
+        print(f'error: LICENSE_OWN_PACKAGE is one exact package name, not {own!r}', file=sys.stderr)
+        return None
+    return own
+
+
+def _load_config(thr: Path) -> tuple[list[str], str] | None:
+    """Return the deny list and the own package name, or None when either is invalid."""
+    deny_l = _load_deny_list(thr)
+    own = _own_package_name()
+    return None if deny_l is None or own is None else (deny_l, own)
+
+
+def _without_own_package(packages: list[Any], own: str) -> list[Any] | None:
+    """Return the packages without the caller's own one, or None when none has that name.
+
+    The name goes to the log and to the job summary (SC-LIC-005).
+    """
+    rest = [pkg for pkg in packages if not (isinstance(pkg, dict) and pkg.get('name') == own)]
+    if len(rest) == len(packages):
+        print(f'error: the own package {own!r} is not in the SBOM', file=sys.stderr)
+        return None
+    print(f'license_gate: left out the own package {own!r}')
+    if summary := os.environ.get('GITHUB_STEP_SUMMARY'):
+        with open(summary, 'a', encoding='utf-8') as out:
+            out.write(f'License gate left out the own package `{own}`.\n')
+    return rest
+
+
 def _load_deny_list(thr: Path) -> list[str] | None:
     """Resolve and announce the effective deny list, returning None on config error.
 
@@ -263,15 +297,18 @@ def main() -> int:
             'scripts/supply-chain.profile.thresholds.yml',
         )
     )
-    deny_l = _load_deny_list(thr)
-    if deny_l is None:
+    config = _load_config(thr)
+    if config is None:
         return 2
+    deny_l, own = config
     if not sbom.is_file():
         print(f'error: no SPDX SBOM at {sbom}, so no license was checked (CI-035)', file=sys.stderr)
         return 3
     packages = _load_sbom_packages(sbom)
     if packages is None:
         return 3
+    if own and (packages := _without_own_package(packages, own)) is None:
+        return 1
     hits = _find_license_hits(packages, deny_l)
     if hits:
         print('Denied licenses detected in SPDX SBOM:', file=sys.stderr)
