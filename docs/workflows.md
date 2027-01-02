@@ -587,9 +587,11 @@ request `security-events: write` because they upload SARIF. Publish stays on
 `common-release.yml`, `common-release-sign.yml`, `common-release-digests.yml`,
 and the image workflows.
 
-`common-doc-verify`, `common-infra-lint`, `common-secrets-sast`,
-`common-pins-verify`, and `common-token-audit` accept `runs_on`
-(CMN-RUN-001). The default is the hosted `ubuntu-24.04` label.
+Every reusable workflow with a Linux job accepts `runs_on` (CMN-RUN-001), a
+JSON value for `runs-on`. The default is the hosted `ubuntu-24.04` label.
+`ops-repo-ci.yml` and `devops-security-orchestrator.yml` pass it on to the
+workflows of this repository that they call, not to the containerdevops rescans
+of the orchestrator. macOS jobs keep their own label.
 
 ## `common-tofu-verify.yml`
 

@@ -31,6 +31,11 @@ on:
         required: false
         type: boolean
         default: true
+      runs_on:
+        description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
     secrets:
       checkout_token:
         description: Token that can read commondevops. Empty uses the workflow token.
@@ -52,6 +57,10 @@ on:
       blocking:
         type: boolean
         default: true
+      runs_on:
+        description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
+        type: string
+        default: '"ubuntu-24.04"'
 
 permissions: {}
 
@@ -61,7 +70,7 @@ concurrency:
 
 jobs:
   breaking:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 15
     continue-on-error: ${{ !inputs.blocking }}
     permissions:
