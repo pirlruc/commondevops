@@ -555,6 +555,7 @@ These jobs do not replace a Kotlin or Android gate:
 - `common-supply-chain` Syft-on-directory does not see a Gradle graph, so it is
   not the Android CycloneDX grype gate (KT-SEC-004).
 - `common-release` and `artifact-sweep` are for image publishers. `artifact-sweep.yml` is also `workflow_call`, so another repository can run the same sweep.
+- `schedule-liveness.yml` is not reusable. It checks the schedules of this repository each day and keeps one tracking issue open while one is silent (CI-072).
 
 `common-doc-verify` looks in `scripts/` and then `.github/scaffold/scripts/`
 for the YAML and link checkers, and fails closed when neither copy exists.

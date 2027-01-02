@@ -31,6 +31,7 @@ private `ghcr.io/pirlruc` image with `container.credentials`.
 | [`common-release.yml`](.github/workflows/common-release.yml) | Tag validation and GitHub Release. Optional artifact and checksums. `runs_on` selects the runner. |
 | [`common-release-sign.yml`](.github/workflows/common-release-sign.yml) | The same release, plus keyless signature and provenance. Callers grant `id-token` and `attestations`. |
 | [`artifact-sweep.yml`](.github/workflows/artifact-sweep.yml) | Scheduled delete of leftover `container-image*` artifacts |
+| [`schedule-liveness.yml`](.github/workflows/schedule-liveness.yml) | Daily check that every schedule of this repository still starts; one tracking issue while one is silent |
 | [`common-ansible-verify.yml`](.github/workflows/common-ansible-verify.yml) | yamllint, ansible-lint, the caller guardrail script, and Molecule |
 | [`common-token-audit.yml`](.github/workflows/common-token-audit.yml) | Expiry check for the PATs the caller passes |
 | [`common-tofu-verify.yml`](.github/workflows/common-tofu-verify.yml) | `tofu fmt`, `tofu validate`, and tflint from `ci-iac` |
