@@ -691,7 +691,16 @@ succeeds. `concurrency_suffix` distinguishes parallel calls.
 
 Runs `actions/dependency-review-action` on a pull request. `fail_on_severity`
 defaults to `high`. `deny_licenses` and `allow_licenses` are optional SPDX
-lists. The job is skipped when the caller event is not a pull request.
+lists, and only one of them can be set. The job is skipped when the caller
+event is not a pull request.
+
+The action does not get `deny_licenses`, because it reads `X-or-later` as a
+match of a denied `X-only`. `scripts/dependency_licenses.py` reads the same
+comparison of the dependency graph and matches as `license_gate.py` does: each
+form is denied by its own name, and a bare `GPL-2.0` covers both. Of
+`A OR B` one side without a hit is enough, and `A AND B` needs both. A licence
+that is no SPDX expression fails. A package without a licence is named and
+passes. No input leaves a package out.
 
 ## `common-buf.yml`
 

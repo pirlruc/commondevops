@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `common-dependency-review`: a denied `*-only` licence no longer fails a package under the `*-or-later` form, and `X-only AND MIT` no longer passes a denied `X-only`. The action gets no deny list; `scripts/dependency_licenses.py` compares the same changes, and each form is denied by its own name, so an entry `X-or-later` no longer reaches another version (CMN-DEPLICENSE-001, SC-LIC-001).
+
 ## [6.35.0] - 2027-01-01
 
 Workflow release: no image is republished.

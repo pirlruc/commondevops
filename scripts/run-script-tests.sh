@@ -41,6 +41,7 @@ concurrency_texts
 config_lint
 contract_lock
 cron_schedule
+dependency_licenses
 deviation_reminder
 upload_scans
 backup_stores

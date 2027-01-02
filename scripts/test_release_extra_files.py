@@ -65,7 +65,7 @@ def test_only_one_sbom_source(work: Path, generate: str, attach: str, code: int)
     assert run(work, script, SCRIPTS_REF="main", GENERATE_SBOM=generate, ATTACH_SBOM=attach)[0] == code
 
 
-@pytest.mark.parametrize("flow", [FLOW, "common-release.yml", "common-release-rehearsal.yml", "common-policy.yml"])
+@pytest.mark.parametrize("flow", [FLOW, "common-release.yml", "common-release-rehearsal.yml", "common-policy.yml", "common-dependency-review.yml"])
 @pytest.mark.parametrize(("job", "code"), [('{"workflow_sha": "%s"}' % ("a" * 40), 0), ("{}", 1), ('{"workflow_sha": "main"}', 1)])
 def test_the_scripts_come_from_the_commit_of_the_workflow(work: Path, flow: str, job: str, code: int) -> None:
     """Without a full commit the job stops (CI-034)."""
