@@ -52,3 +52,14 @@ def test_the_image_installs_a_group_of_its_lock(dockerfile: str) -> None:
     assert len(groups) == 1
     assert groups[0] in _load(str(path.parent.relative_to(ROOT)), "pyproject.toml")["dependency-groups"]
     assert "--no-deps --require-hashes" in text
+
+
+@pytest.mark.parametrize("folder", PROJECTS)
+def test_a_security_update_can_take_a_new_release(folder: str) -> None:
+    """The Dependabot cooldown delays version updates; the lock sets no window of its own.
+
+    exclude-newer applies to security updates too, so a fix younger than the window
+    fails with dependency_file_not_resolvable. SC-DEP-006 exempts security updates.
+    """
+    assert "exclude-newer" not in _load(folder, "pyproject.toml")["tool"]["uv"]
+    assert "options" not in _load(folder, "uv.lock")
