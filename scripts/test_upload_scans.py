@@ -6,26 +6,9 @@ from pathlib import Path
 
 import pytest
 import upload_scans
+from upload_reports import oidc_env, reports_folder
 
-
-def reports_folder(tmp_path: Path) -> Path:
-    """Return a downloaded-artifacts folder with two reports and one other file."""
-    folder = tmp_path / "reports" / "common-secrets-sast-results"
-    folder.mkdir(parents=True)
-    for name, text in (
-        ("gitleaks.json", "[]"),
-        ("semgrep.json", "{}"),
-        ("notes.txt", "x"),
-    ):
-        (folder / name).write_text(text, encoding="utf-8")
-    return folder.parent
-
-
-@pytest.fixture
-def oidc_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Give the job an identity token request."""
-    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://token.example/?x=1")
-    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "request-bearer")
+__all__ = ["oidc_env"]
 
 
 def test_reports_are_found_by_name(tmp_path: Path) -> None:

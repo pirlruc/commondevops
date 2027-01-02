@@ -7,12 +7,13 @@ import json
 import ssl
 import subprocess
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import ClassVar
 
 import pytest
 import upload_scans
+from script_testing import set_env, write_files
 
 TOKEN = "oidc-token-value"
 
@@ -51,30 +52,9 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 def certificate(folder: Path) -> tuple[Path, Path]:
     """Write a self-signed certificate for localhost and return it with its key."""
     cert, key = folder / "cert.pem", folder / "key.pem"
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-days",
-            "1",
-            "-subj",
-            "/CN=localhost",
-        ]
-        + [
-            "-addext",
-            "subjectAltName=DNS:localhost",
-            "-keyout",
-            str(key),
-            "-out",
-            str(cert),
-        ],
-        check=True,
-        capture_output=True,
-    )
+    request = "openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost"
+    names = ["-addext", "subjectAltName=DNS:localhost", "-keyout", str(key), "-out", str(cert)]
+    subprocess.run([*request.split(), *names], check=True, capture_output=True)
     return cert, key
 
 
@@ -88,39 +68,35 @@ def https_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[st
     server.socket = context.wrap_socket(server.socket, server_side=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"https://localhost:{server.server_address[1]}"
-    for name, value in (
-        ("CURL_CA_BUNDLE", str(cert)),
-        ("ACTIONS_ID_TOKEN_REQUEST_URL", f"{base}/token?api-version=2.0"),
-        ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "request-bearer"),
-        ("CF_ACCESS_CLIENT_ID", "cf-id"),
-        ("CF_ACCESS_CLIENT_SECRET", "cf-secret"),
-    ):
-        monkeypatch.setenv(name, value)
-    _Handler.seen = []
+    set_env(
+        monkeypatch,
+        CURL_CA_BUNDLE=str(cert),
+        ACTIONS_ID_TOKEN_REQUEST_URL=f"{base}/token?api-version=2.0",
+        ACTIONS_ID_TOKEN_REQUEST_TOKEN="request-bearer",
+        CF_ACCESS_CLIENT_ID="cf-id",
+        CF_ACCESS_CLIENT_SECRET="cf-secret",
+    )
+    _Handler.seen, _Handler.upload_status = [], 201
     yield base
     server.shutdown()
 
 
-def reports(tmp_path: Path) -> str:
-    """Return a folder with two reports, as download-artifact writes it."""
+@pytest.fixture
+def upload(tmp_path: Path, https_server: str) -> Callable[..., int]:
+    """Upload a folder with two reports, by default to the local server."""
     folder = tmp_path / "reports" / "common-secrets-sast-results"
-    folder.mkdir(parents=True)
-    (folder / "gitleaks.json").write_text("[]", encoding="utf-8")
-    (folder / "semgrep.json").write_text("{}", encoding="utf-8")
-    return str(folder.parent)
+    write_files(folder, {"gitleaks.json": "[]", "semgrep.json": "{}"})
+
+    def run(url: str = https_server, product: str = "pirlruc/repo") -> int:
+        return upload_scans.main([str(folder.parent), "--url", url, "--product", product])
+
+    return run
 
 
 @pytest.mark.parametrize(("status", "code"), [(201, 0), (403, 1)])
-def test_an_accepting_and_a_refusing_server(
-    tmp_path: Path, https_server: str, status: int, code: int
-) -> None:
+def test_an_accepting_and_a_refusing_server(upload: Callable[..., int], status: int, code: int) -> None:
     _Handler.upload_status = status
-    assert (
-        upload_scans.main(
-            [reports(tmp_path), "--url", https_server, "--product", "pirlruc/repo"]
-        )
-        == code
-    )
+    assert upload() == code
     assert [path.split("&")[0] for path, _, _ in _Handler.seen] == [
         "/token?api-version=2.0",
         "/api/v2/reimport-scan/",
@@ -128,30 +104,17 @@ def test_an_accepting_and_a_refusing_server(
     ]
 
 
-def test_the_upload_carries_the_tokens_as_headers(
-    tmp_path: Path, https_server: str
-) -> None:
-    _Handler.upload_status = 201
-    upload_scans.main(
-        [reports(tmp_path), "--url", https_server, "--product", "pirlruc/repo"]
-    )
+def test_the_upload_carries_the_tokens_as_headers(upload: Callable[..., int]) -> None:
+    upload()
     _, headers, body = _Handler.seen[1]
-    assert (headers["Authorization"], headers["CF-Access-Client-Id"]) == (
-        f"Bearer {TOKEN}",
-        "cf-id",
-    )
+    assert (headers["Authorization"], headers["CF-Access-Client-Id"]) == (f"Bearer {TOKEN}", "cf-id")
     assert b'name="scan_type"\r\n\r\nGitleaks Scan' in body
 
 
 def test_a_server_that_does_not_answer_gives_a_warning(
-    tmp_path: Path, https_server: str, capsys: pytest.CaptureFixture[str]
+    upload: Callable[..., int], https_server: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert (
-        upload_scans.main(
-            [reports(tmp_path), "--url", "https://localhost:9", "--product", "o/r"]
-        )
-        == 0
-    )
+    assert upload(url="https://localhost:9", product="o/r") == 0
     assert "::warning::the findings server did not answer" in capsys.readouterr().out
     assert next(path for path, _, _ in _Handler.seen).startswith("/token")
     assert https_server.startswith("https://localhost:")

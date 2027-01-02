@@ -3,26 +3,21 @@
 from __future__ import annotations
 
 import datetime as dt
-import subprocess
 from pathlib import Path
 
 import check_suppressions as sup
 import pytest
+from script_testing import git, write_files
 
 
 def repository(root: Path, files: dict[str, str]) -> str:
     """Return the report of the added lines of a real diff that creates ``files``."""
 
-    def git(*args: str) -> None:
-        identity = ("-c", "user.name=t", "-c", "user.email=t@localhost", "-c", "commit.gpgsign=false")
-        subprocess.run(["git", *identity, *args], cwd=root, check=True, capture_output=True)
-
-    git("init", "-q")
-    git("commit", "-q", "--allow-empty", "-m", "base")
-    for name, text in files.items():
-        (root / name).write_text(text, encoding="utf-8")
-    git("add", "-A")
-    git("commit", "-q", "-m", "change")
+    git(root, "init", "-q")
+    git(root, "commit", "-q", "--allow-empty", "-m", "base")
+    write_files(root, files)
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "change")
     return sup.git_diff("HEAD~1", root)
 
 

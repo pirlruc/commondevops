@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 import check_suppressions as sup
+from script_testing import git, write_files
 
 TODAY = dt.date(2026, 12, 3)
 
@@ -16,31 +17,17 @@ def j(*parts: str) -> str:
     return "".join(parts)
 
 
-def _git(repo: Path, *args: str) -> None:
-    """Run a git subcommand inside ``repo``."""
-    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True)
-
-
 def _commit(repo: Path, files: dict[str, str], msg: str) -> None:
     """Write ``files`` under ``repo``, stage all changes, and commit."""
-    for rel, text in files.items():
-        target = repo / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
-    _git(repo, "add", ".")
-    _git(repo, "commit", "-m", msg)
+    write_files(repo, files)
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", msg)
 
 
 def _repo(tmp_path: Path) -> Path:
     """Create a minimal git repository with a baseline commit."""
-    _git(tmp_path, "init")
-    _git(tmp_path, "config", "user.email", "test@example.com")
-    _git(tmp_path, "config", "user.name", "Test")
-    _commit(
-        tmp_path,
-        {"docs/guardrail-deviations.yml": "deviations: []\n", "a.py": "x = 1\n"},
-        "init",
-    )
+    git(tmp_path, "init")
+    _commit(tmp_path, {"docs/guardrail-deviations.yml": "deviations: []\n", "a.py": "x = 1\n"}, "init")
     return tmp_path
 
 

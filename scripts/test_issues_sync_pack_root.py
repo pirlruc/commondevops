@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import subprocess
 import sys
 from pathlib import Path
 
@@ -11,6 +10,7 @@ from issues_sync import cli
 from issues_sync.deviation_check import _uninitialized_gitlink, deviation_id_errors
 from issues_sync.errors import ManifestError
 from issues_sync.manifest import load_manifest
+from script_testing import git, write_files
 
 DEVIATION = """deviations:
   - id: CI-032
@@ -31,23 +31,18 @@ MANIFEST = """milestones:
 
 def pack_repo(root: Path, ids: str = "- **[CI-032]** rule\n") -> Path:
     """A repository whose pack is at the root and whose manifest is in docs/."""
-    (root / "ci").mkdir()
-    (root / "ci" / "guardrails.md").write_text(ids)
-    (root / "docs").mkdir()
-    (root / "docs" / "issues.yml").write_text(MANIFEST)
-    (root / "docs" / "guardrail-deviations.yml").write_text(DEVIATION)
+    files = {"ci/guardrails.md": ids, "docs/issues.yml": MANIFEST, "docs/guardrail-deviations.yml": DEVIATION}
+    write_files(root, files)
     return root / "docs" / "issues.yml"
 
 
-def commit_gitlink(root: Path, path: str) -> None:
-    """Commit an unpopulated submodule entry at ``path``."""
-    identity = ["-c", "user.email=t@t", "-c", "user.name=t"]
-    for args in (
-        ["init", "-q"],
-        ["update-index", "--add", "--cacheinfo", f"160000,{'a' * 40},{path}"],
-        [*identity, "commit", "-qm", "gitlink"],
-    ):
-        subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+@pytest.fixture(name="gitlink")
+def fixture_gitlink(tmp_path: Path) -> Path:
+    """A repository with an unpopulated submodule entry at vendor/pack."""
+    git(tmp_path, "init", "-q")
+    git(tmp_path, "update-index", "--add", "--cacheinfo", f"160000,{'a' * 40},vendor/pack")
+    git(tmp_path, "commit", "-qm", "gitlink")
+    return tmp_path / "vendor" / "pack"
 
 
 def test_pack_root_option_finds_ids(tmp_path: Path) -> None:
@@ -81,10 +76,9 @@ def test_cli_accepts_the_pack_root(
     assert "manifest ok" in capsys.readouterr().out
 
 
-def test_uninitialized_gitlink_at_custom_path(tmp_path: Path) -> None:
+def test_uninitialized_gitlink_at_custom_path(gitlink: Path, tmp_path: Path) -> None:
     """The lookup starts at the repository top, not two parents above the pack."""
-    commit_gitlink(tmp_path, "vendor/pack")
-    assert _uninitialized_gitlink(tmp_path / "vendor" / "pack") is True
+    assert _uninitialized_gitlink(gitlink) is True
     assert _uninitialized_gitlink(tmp_path / "missing") is False
 
 
@@ -93,10 +87,8 @@ def test_gitlink_outside_a_repository(tmp_path: Path) -> None:
     assert _uninitialized_gitlink(tmp_path / "docs" / "guardrails") is False
 
 
-def test_unpopulated_gitlink_is_a_note(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_unpopulated_gitlink_is_a_note(gitlink: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """An uninitialized pack prints a note and does not fail."""
-    commit_gitlink(tmp_path, "vendor/pack")
-    deviations = tmp_path / "guardrail-deviations.yml"
-    deviations.write_text(DEVIATION)
-    assert deviation_id_errors(deviations, tmp_path / "vendor" / "pack") == []
+    write_files(tmp_path, {"guardrail-deviations.yml": DEVIATION})
+    assert deviation_id_errors(tmp_path / "guardrail-deviations.yml", gitlink) == []
     assert "is not checked out" in capsys.readouterr().err
