@@ -9,7 +9,6 @@ from typing import Any
 import dependency_licenses as dl
 import pytest
 
-
 SOURCE = "https://github.com/o/dep"
 
 
