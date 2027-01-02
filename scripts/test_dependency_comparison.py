@@ -57,6 +57,7 @@ def test_a_change_without_a_scope_is_runtime(monkeypatch: pytest.MonkeyPatch) ->
 def test_the_comparison_is_of_the_pull_request(monkeypatch: pytest.MonkeyPatch) -> None:
     """All pages of base...head."""
     _, gh = check(monkeypatch, "GPL-2.0-only", [])
+    # --jq prints one change per line, so the pages need no joining.
     assert gh.calls == [[
         "gh", "api", "--paginate", f"repos/o/r/dependency-graph/compare/{'a' * 40}...{'b' * 40}", "--jq", ".[]",
     ]]

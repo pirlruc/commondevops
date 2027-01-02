@@ -7,6 +7,10 @@ one of ``GPL-2.0-only`` passes ``GPL-2.0-only AND MIT``. The workflow therefore
 gives the action no deny list and runs this check on the same comparison. The
 names are matched as ``license_gate.py`` matches them.
 
+Every deny entry is an id of ``spdx-license-ids.txt``, the list of the pinned
+action, so a typo cannot deny nothing (CI-035). The old names are in it. An
+``id+`` and a ``LicenseRef-`` of the caller are accepted too.
+
 ``DENY_LICENSES`` is the comma-separated list. ``ALLOW_LICENSES`` has to be
 empty then, as the action requires. ``gh`` reads with ``GH_TOKEN``.
 """
@@ -19,6 +23,7 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -26,7 +31,7 @@ from license_gate import UNKNOWN, denied, expression_hits
 
 # The dependency graph cuts a license after this many characters.
 CUT = 255
-_ONE_ID = re.compile(r"[a-z0-9.+-]+")
+_OWN_ID = re.compile(r"licenseref-[a-z0-9.-]+")
 # SPDX no longer has these names. A bare one means "-only", and "+" means "-or-later".
 _OLD_GNU = re.compile(r"(?<![\w.-])((?:a|l)?gpl-\d\.\d|gfdl-\d\.\d)(\+?)(?![\w.+-])", re.IGNORECASE)
 
@@ -36,6 +41,22 @@ def current_names(text: str) -> str:
     return _OLD_GNU.sub(lambda found: f"{found[1]}{'-or-later' if found[2] else '-only'}", text)
 
 
+def known_ids() -> set[str]:
+    """Return the lowercase SPDX license ids."""
+    text = Path(__file__).with_name("spdx-license-ids.txt").read_text(encoding="utf-8")
+    return {line.lower() for line in text.splitlines() if not line.startswith("#")}
+
+
+def require_ids(entries: list[str]) -> None:
+    """Raise ValueError for an empty list, and for an entry that names no license."""
+    if not entries:
+        raise ValueError("deny_licenses names no license")
+    known = known_ids()
+    unknown = [e for e in entries if e.removesuffix("+") not in known and not _OWN_ID.fullmatch(e)]
+    if unknown:
+        raise ValueError(f"deny_licenses takes SPDX license ids, not {', '.join(map(repr, unknown))}")
+
+
 def deny_list(raw: str) -> list[str]:
     """Return the lowercase deny entries.
 
@@ -43,14 +64,10 @@ def deny_list(raw: str) -> list[str]:
         raw: Comma-separated license ids.
 
     Raises:
-        ValueError: There is no entry, or one is not a single id.
+        ValueError: There is no entry, or one is not a license id.
     """
     entries = [part.strip().lower() for part in raw.split(",") if part.strip()]
-    if not entries:
-        raise ValueError("deny_licenses names no license")
-    for entry in entries:
-        if not _ONE_ID.fullmatch(entry):
-            raise ValueError(f"deny_licenses takes license ids, not {entry!r}")
+    require_ids(entries)
     # "gpl-2.0" stays: it covers both forms, as a prefix does in license_gate.py.
     return [current_names(entry) if entry.endswith("+") else entry for entry in entries]
 

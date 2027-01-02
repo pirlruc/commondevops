@@ -729,7 +729,10 @@ match of a denied `X-only`. `scripts/dependency_licenses.py` reads the same
 comparison of the dependency graph and matches as `license_gate.py` does: each
 form is denied by its own name, and a bare `GPL-2.0` covers both. Of
 `A OR B` one side without a hit is enough, and `A AND B` needs both. A licence
-that is no SPDX expression fails. A package without a licence is named and
+that is no SPDX expression fails. A `deny_licenses` entry that is no SPDX id
+fails too, against `scripts/spdx-license-ids.txt`, the list of the pinned
+action; the deprecated names, `id+` and `LicenseRef-` pass, a family such as
+`GPL` or `CC-BY-NC` does not. A package without a licence is named and
 passes. No input leaves a package out.
 
 ## `common-buf.yml`
