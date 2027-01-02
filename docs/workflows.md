@@ -130,6 +130,11 @@ Documentation-repo checks on `ubuntu-24.04`. Inline steps are POSIX `sh`.
 Needs `contents: read`. Cross-repo callers pass `checkout_token` and matching
 `scripts_ref` (same contract as `common-infra-lint.yml`).
 
+`blocking` is `false` by default, so findings do not fail the job. A call with
+`blocking: false` or without the input prints a warning. The next major release
+blocks by default, so set `blocking` in each call (CMN-BLOCKDEF-001).
+This workflow needs no job image.
+
 YAML parse and link lint use **caller-vendored** scripts
 (`scripts/validate-yaml.py`, `scripts/lint-doc-links.py`). A missing script
 fails the job (CI-035). This workflow does not clone sibling repos.
@@ -203,7 +208,17 @@ Pin `uses:` and `scripts_ref` to the same commit (CI-018).
 ## `common-secrets-sast.yml`
 
 | Step | Tool |
-|------|------|
+|`blocking` is `false` by default, so findings do not fail the job. A call with
+`blocking: false` or without the input prints a warning. The next major release
+blocks by default, so set `blocking` in each call (CMN-BLOCKDEF-001).
+
+The job image is the private package `ghcr.io/pirlruc/ci-lint`. The runner pulls it
+with `container_token` (`read:packages`), or with the job token when the package
+grants the calling repository read access; without either the job stops with
+`manifest unknown`. To run the same image locally, use the `docker pull` line of
+[docker-hub-ci-lint.md](docker-hub-ci-lint.md), which needs no login.
+
+------|------|
 | Secrets | gitleaks (`--config .gitleaks.toml` when present) |
 | SAST | semgrep `1.178.0` (`--config auto`, plus `.semgrep.yml` when present) |
 
@@ -248,6 +263,16 @@ The job fails, also with `blocking: false`, when the artifact or the file is mis
 when it is not CycloneDX JSON, or when no component has a package URL (CI-035). A
 library without one is named in a warning, because no scanner can match it. The caller
 answers for the completeness of the file.
+
+`blocking` is `false` by default, so findings do not fail the job. A call with
+`blocking: false` or without the input prints a warning. The next major release
+blocks by default, so set `blocking` in each call (CMN-BLOCKDEF-001).
+
+The job image is the private package `ghcr.io/pirlruc/ci-supply-chain`. The runner pulls it
+with `container_token` (`read:packages`), or with the job token when the package
+grants the calling repository read access; without either the job stops with
+`manifest unknown`. To run the same image locally, use the `docker pull` line of
+[docker-hub-ci-supply-chain.md](docker-hub-ci-supply-chain.md), which needs no login.
 
 Thresholds are **vendored** at `scripts/supply-chain.profile.thresholds.yml`
 (not `docs/guardrails/…` — the submodule is often deinitialized for consumers).

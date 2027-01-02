@@ -4,12 +4,16 @@ name: Common Doc Verify (reusable)
 # Intended for documentation repos (guardrails, methodologies, github-scaffold).
 # Cross-repo callers of a private checkout pass checkout_token with contents:read.
 # A public checkout uses github.token. Do not pass DEPENDABOT_GITHUB_TOKEN here.
+#
+# blocking is false by default, so findings do not fail the job. A call with
+# blocking false or without it gets a warning; the next major release blocks by
+# default (CMN-BLOCKDEF-001, CI-067).
 
 on:
   workflow_call:
     inputs:
       blocking:
-        description: When false, failures are advisory only
+        description: When false, failures are advisory only. The next major release defaults to true
         required: false
         type: boolean
         default: false
@@ -205,6 +209,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Warn that findings do not fail this job
+        if: inputs.blocking == false
+        working-directory: ${{ github.workspace }}
+        run: |
+          echo "::warning::blocking is false, so findings do not fail this job. The next major release blocks by default: set blocking."
 
       - name: Decide how to read the scaffold
         id: scaffold
