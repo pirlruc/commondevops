@@ -58,6 +58,8 @@ jobs:
     uses: ./.github/workflows/common-scan-upload.yml
     with:
       url: ${{ vars.DEFECTDOJO_URL }}
+      # Also the scans of the published images.
+      pattern: "{common-*-results*,published-ci-*}"
       runs_on: ${{ vars.CI_RUNS_ON || '"ubuntu-24.04"' }}
     secrets:
       cf_access_client_id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
