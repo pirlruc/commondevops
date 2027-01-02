@@ -73,7 +73,7 @@ public, so `checkout_token` is optional.
 | CMN-LEAKLOGIN-001, CMN-REFGUARD-001, CMN-RETAINPOL-001, CMN-VENDORPIN-001, CMN-LOCALNEEDS-001, CMN-SKIPLIST-001, CMN-SBOMIN-001, CMN-TENANTIDS-001, CMN-EOLWATCH-001, CMN-DRPARITY-001 | Done (`6.33.0`) |
 | CMN-DEPBOTSKIP-001 | Done (`6.35.0`). `common-secrets-sast` and `common-infra-lint` scan Dependabot pull requests with the job token |
 | CMN-DEPACTIONS-001 | Open. T1 (Dependabot reads the composite actions) is done. T2 moves the ci-lint and ci-iac pip locks to uv projects with the next image release |
-| CMN-JOBSHA-001 | Open. CI-034 deviation until 2027-03-31, waits for guardrails GR-JOBSHA-001 |
+| CMN-JOBSHA-001 | Done 2027-01-02. CI-034 deviation retired with the guardrails 1.25.3 pin (GR-JOBSHA-001) |
 | CMN-IMGVERIFY-001 | Done in containerdevops 6.22.0 as `verify_prefixes` of `container-compose-rescan.yml` |
 
 ## Pins

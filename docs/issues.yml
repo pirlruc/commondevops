@@ -6775,7 +6775,7 @@ milestones:
         verification:
         - sh scripts/check-ci-local.sh
     - id: CMN-JOBSHA-001
-      status: open
+      status: done
       title: Read the script revision from the job context
       decision: >-
         In the context of reusable workflows that check out their own scripts,
@@ -6800,7 +6800,7 @@ milestones:
       - CI-034
       tasks:
       - id: CMN-JOBSHA-001-T1
-        status: open
+        status: done
         title: Remove the deviation after the rule ships
         instructions:
           files:
@@ -7136,3 +7136,307 @@ milestones:
         - PY-SEC-004
         status: open
       status: open
+    - id: CMN-PIN-020
+      status: open
+      title: Pin guardrails 1.25.3 and github-scaffold 1.25.4
+      decision: >-
+        In the context of the guardrails 1.24 and 1.25 releases, facing a
+        deviation schema that rejects a key without its values and stricter
+        gates across CI, supply chain and releases, we decided to move both
+        pins in one change and to meet each new rule in this repository, to
+        achieve a deviation file with no entry that can be retired, accepting
+        a larger release.
+      overview:
+        problem: >-
+          The repository pins guardrails and github-scaffold 1.23.0. guardrails
+          1.24.0 requires key, org_default and repo_value together, and the
+          CI-034 entry has only key. The scaffold 1.25.4 pin check reads
+          .github/submodule-pins.txt and checks every submodule.
+        goal: Both pins move, the deviation file validates against the 1.25.3 schema, and every check passes.
+      acceptance_criteria:
+      - .github/submodule-pins.txt names guardrails 1.25.3 and github-scaffold 1.25.4, and check-submodule-pins.sh passes
+      - export_index.py --validate-deviations of guardrails 1.25.3 accepts docs/guardrail-deviations.yml
+      - The restore test that the infra archetype seeds is recorded as not applicable, because the repository keeps no data
+      guardrail_refs:
+      - SC-DEP-004
+      - CI-067
+      - INFRA-DR-003
+      tasks:
+      - id: CMN-PIN-020-T1
+        status: open
+        title: Move both pins and sync the scaffold
+        instructions:
+          files:
+          - .github/submodule-pins.txt
+          - scripts/check-submodule-pins.sh
+          - docs/guardrail-not-applicable.yml
+        verification:
+        - sh scripts/check-submodule-pins.sh
+        - sh scripts/check-ci-local.sh
+        guardrail_refs:
+        - SC-DEP-004
+    - id: CMN-AUDIT22-001
+      status: open
+      title: Fix the verified findings of the 2026-12-27 audit
+      decision: >-
+        In the context of an external audit with 21 findings, facing claims that
+        mix real defects with wrong places, we decided to check each claim
+        against the code, fix the confirmed part with a test that fails before
+        the fix, and record the wrong part, to achieve gates that cannot be
+        passed by accident, accepting one epic for many small fixes.
+      overview:
+        problem: >-
+          The audit of 2026-12-27 found that several gates pass on input they
+          should refuse: a hunk line read as a file header, a deviation entry
+          with a comment, a SOPS file with a plaintext value, an aggregate whose
+          jobs all skipped, and an image signature from another repository.
+        goal: Each confirmed finding is fixed with a test, and the verdicts are recorded in the wave report.
+      acceptance_criteria:
+      - Each task has a test that fails on the old code
+      - Wrong claims are recorded with the evidence in the wave report
+      guardrail_refs:
+      - CI-035
+      - CI-067
+      - CI-073
+      tasks:
+      - id: CMN-AUDIT22-001-T1
+        status: open
+        title: Read diff hunks and inline comments correctly in the suppression checker
+        instructions:
+          files:
+          - scripts/suppression_diff.py
+          - scripts/suppression_parse.py
+        verification:
+        - A hunk line that starts with '++ ' or '-- ' followed by a suppression is reported (CMN-BUG-01)
+        - "An entry with an inline comment after its id is read and leaves the entry above it unchanged (CMN-BUG-02)"
+        guardrail_refs:
+        - CI-067
+      - id: CMN-AUDIT22-001-T2
+        status: open
+        title: Fix the dates, the creator and the excluded folders of the reminders
+        instructions:
+          files:
+          - scripts/tracking_issues.py
+          - scripts/deviation_reminder.py
+          - scripts/check_ignore_horizon.py
+        verification:
+        - A quoted review date gives a reminder; the scan skips submodules and virtual environments (CMN-BUG-04)
+        - An open issue of another creator is updated, not duplicated (CMN-BUG-03)
+        - The horizon check uses the UTC date and names the file of an unreadable date (CMN-BUG-10)
+        guardrail_refs:
+        - CI-067
+        - CI-035
+      - id: CMN-AUDIT22-001-T3
+        status: open
+        title: Fail closed in the threshold readers
+        instructions:
+          files:
+          - scripts/check_threshold_drift.py
+          - scripts/read-thresholds.sh
+        verification:
+        - A key with an empty value and a comment fails in read-thresholds.sh (CMN-BUG-05)
+        - An extra key that the pack defines with another value is reported (CMN-BUG-05)
+        guardrail_refs:
+        - CI-022
+        - CI-035
+      - id: CMN-AUDIT22-001-T4
+        status: open
+        title: Page the release list and read each job of a nested pin
+        instructions:
+          files:
+          - scripts/newest_release_digest.py
+          - scripts/check_nested_pins.py
+        verification:
+        - A digest on the 55th release is found (CMN-BUG-06)
+        - A local job's scripts_ref is not attributed to the job above it, and a comment is not a pin (CMN-BUG-07)
+        guardrail_refs:
+        - CI-018
+        - CI-029
+      - id: CMN-AUDIT22-001-T5
+        status: open
+        title: Match licence identifiers whole and evaluate OR
+        instructions:
+          files:
+          - scripts/license_gate.py
+        verification:
+        - A deny of GPL-2.0-only does not hit LGPL-2.0-only, and MIT OR GPL-3.0-only passes (CMN-BUG-08)
+        guardrail_refs:
+        - SC-LIC-001
+      - id: CMN-AUDIT22-001-T6
+        status: open
+        title: Keep the base commit of the caller harness
+        instructions:
+          files:
+          - scripts/caller_harness.py
+        verification:
+        - After render, origin/main is the first commit, and a quoted "on" key is read (CMN-BUG-09)
+        guardrail_refs:
+        - CI-063
+      - id: CMN-AUDIT22-001-T7
+        status: open
+        title: Refuse a SOPS file with a plaintext value and an aggregate with no job run
+        instructions:
+          files:
+          - scripts/check-sops-ciphertext.sh
+          - .github/workflows/common-required-jobs.yml
+        verification:
+        - A SOPS file with one plaintext leaf fails (CMN-BUG-11)
+        - An aggregate whose needed jobs all skipped fails unless the caller allows it (CMN-BUG-11, CI-073)
+        guardrail_refs:
+        - SOPS-SEC-001
+        - CI-032
+        - CI-073
+      - id: CMN-AUDIT22-001-T8
+        status: open
+        title: Give the scripts checkout a token and use or drop the unused ref
+        instructions:
+          files:
+          - .github/workflows/common-python-scripts-test.yml
+          - .github/workflows/common-ansible-verify.yml
+        verification:
+        - The commondevops checkout of common-python-scripts-test takes checkout_token (CMN-BUG-12)
+        - common-ansible-verify checks out scripts_ref or has no such input (CMN-BUG-12)
+        guardrail_refs:
+        - CI-034
+      - id: CMN-AUDIT22-001-T9
+        status: open
+        title: Check the concurrency of caller workflows
+        instructions:
+          files:
+          - scripts/check_concurrency_groups.py
+        verification:
+        - A caller workflow without a concurrency group fails (CMN-BUG-14, CI-002)
+        guardrail_refs:
+        - CI-002
+      - id: CMN-AUDIT22-001-T10
+        status: open
+        title: Bind the image signature check to the signing repository
+        instructions:
+          files:
+          - scripts/release_verify.py
+        verification:
+        - The cosign arguments include --certificate-github-workflow-repository (CMN-BUG-16)
+        guardrail_refs:
+        - SC-SIGN-004
+      - id: CMN-AUDIT22-001-T11
+        status: open
+        title: Bound every download in time and read encoded secrets
+        instructions:
+          files:
+          - scripts/fetch-verified.sh
+          - scripts/secret_leak.py
+        verification:
+        - curl has --connect-timeout and --max-time, and the Python fallback a timeout and https only (CMN-SEC-01)
+        - A percent-encoded secret in a log is found (CMN-SEC-01)
+        guardrail_refs:
+        - CI-003
+        - SC-DEP-008
+      - id: CMN-AUDIT22-001-T12
+        status: open
+        title: Compare vendored copies in sub-folders and stop the mock server cleanly
+        instructions:
+          files:
+          - scripts/check_vendored_copies.py
+          - scripts/mock-api.sh
+        verification:
+        - A changed copy in scripts/issues_sync/ fails (CMN-BUG-10)
+        guardrail_refs:
+        - CI-080
+    - id: CMN-SCHEDLIVE-001
+      status: open
+      title: Notice a scheduled workflow that stops starting
+      decision: >-
+        In the context of weekly security runs and monthly image rebuilds,
+        facing schedules that stopped starting for two months while the fleet
+        check lived inside one of them, we decided to check every schedule of
+        the repository from the daily artifact sweep, to achieve an alert one
+        day after a missed run, accepting one more API call each day.
+      overview:
+        problem: >-
+          devops-security.yml has not started since 2026-10-26, and the monthly
+          ci-lint, ci-iac and ci-supply-chain rebuilds since 2026-09-15. The
+          daily artifact sweep kept running. common-fleet-liveness runs inside
+          devops-security.yml, so nothing reported the stop.
+        goal: A workflow whose schedule has not produced a run in its interval plus a day fails a check that runs every day.
+      acceptance_criteria:
+      - The check reads every cron of the default branch and the newest scheduled run of each workflow
+      - A missed run fails and names the workflow; a fixture of a missed weekly run fails
+      - The check runs from a workflow other than the ones it watches
+      guardrail_refs:
+      - CI-072
+      - CI-029
+      - CI-073
+      tasks:
+      - id: CMN-SCHEDLIVE-001-T1
+        status: open
+        title: Check the schedules from the daily sweep, with fixtures
+        instructions:
+          files:
+          - scripts/schedule_liveness.py
+          - .github/workflows/artifact-sweep.yml
+        verification:
+        - A fixture with a weekly cron and a last run 9 days ago fails
+        - The daily run of this repository passes once the schedules start again
+        guardrail_refs:
+        - CI-072
+    - id: CMN-NJORD-001
+      status: open
+      title: Prepare the move to NjordLabs
+      decision: >-
+        In the context of moving the shared workflow repositories to the
+        NjordLabs organisation under Apache-2.0, facing callers that must keep
+        working before and after the move, we decided to ship the licence, the
+        runner input and the optional Docker Hub push now, and to keep the
+        owner rewrite on a local branch until the transfer, to achieve a move
+        that changes no caller's result, accepting one more release after the
+        transfer.
+      overview:
+        problem: >-
+          The repository is MIT, its reusable jobs fix the runner label, Docker
+          Hub is pushed whenever the image workflows run, and the signer
+          identity and the self-repository guards name the old owner.
+        goal: The licence is Apache-2.0 with a NOTICE, every reusable job takes runs_on, Docker Hub is opt-in, and a local branch holds the owner rewrite.
+      acceptance_criteria:
+      - LICENSE is the verbatim Apache License 2.0 and NOTICE names the holder and the vendored copies
+      - Every reusable Linux job reads runs_on with the default ubuntu-24.04
+      - The image workflows push to Docker Hub only when DOCKERHUB_PUBLISH is true
+      guardrail_refs:
+      - SC-LIC-003
+      - CI-018
+      - REL-PUB-002
+      tasks:
+      - id: CMN-NJORD-001-T1
+        status: open
+        title: Move the licence to Apache-2.0
+        instructions:
+          files:
+          - LICENSE
+          - NOTICE
+          - README.md
+        verification:
+        - cmp LICENSE /usr/share/common-licenses/Apache-2.0
+        guardrail_refs:
+        - SC-LIC-003
+      - id: CMN-NJORD-001-T2
+        status: open
+        title: Add runs_on to every reusable Linux job
+        instructions:
+          files:
+          - .github/workflows/
+        verification:
+        - No reusable Linux job has a literal runs-on label
+        guardrail_refs:
+        - CI-018
+      - id: CMN-NJORD-001-T3
+        status: open
+        title: Push to Docker Hub only when DOCKERHUB_PUBLISH is true
+        instructions:
+          files:
+          - .github/workflows/ci-lint-image.yml
+          - .github/workflows/ci-iac-image.yml
+          - .github/workflows/ci-supply-chain-image.yml
+          - .github/workflows/hub-description.yml
+        verification:
+        - Without the variable no job logs in to Docker Hub
+        guardrail_refs:
+        - REL-PUB-002
