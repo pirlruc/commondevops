@@ -100,8 +100,12 @@ updates:
     cooldown:
       default-days: 7
 
-  # uv projects, because the pip updates of these folders failed on the private
-  # submodules. This updater clones them with the registry (CMN-DEPACTIONS-001).
+  # The Python tools of ci-lint and ci-iac are uv projects, because the pip
+  # updates of these folders failed on the private submodules. This updater
+  # clones them with the registry (CMN-DEPACTIONS-001). Each pyproject.toml has
+  # exclude-newer = "7 days", so these entries wait 8 days and never propose a
+  # release uv refuses (GS-DEPCOOLDOWN-001). A security update younger than 7
+  # days waits for that window too; relock by hand to take it sooner.
   - package-ecosystem: uv
     directory: /docker/ci-lint
     patterns: ["*"]
@@ -109,7 +113,7 @@ updates:
     registries:
       - github-private
     cooldown:
-      default-days: 7
+      default-days: 8
     # Security updates ignore multi-ecosystem groups. Group them.
     groups:
       uv-security:
@@ -123,7 +127,7 @@ updates:
     registries:
       - github-private
     cooldown:
-      default-days: 7
+      default-days: 8
     # Security updates ignore multi-ecosystem groups. Group them.
     groups:
       uv-security:

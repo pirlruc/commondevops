@@ -25,6 +25,9 @@ alpine = [
 
 [tool.uv]
 package = false
+# SC-DEP-006: resolve nothing published in the last 7 days, the same cooldown as
+# the Dependabot group.
+exclude-newer = "7 days"
 # semgrep 1.190.0 pins mcp==1.29.0 and wcmatch~=8.3, and both hold known advisories.
 # scripts/ci-overrides.txt has the same two lines for scripts/requirements.txt.
 # See docs/scanner-exceptions.md. Drop a line when semgrep allows the version.

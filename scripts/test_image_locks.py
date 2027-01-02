@@ -54,12 +54,18 @@ def test_the_image_installs_a_group_of_its_lock(dockerfile: str) -> None:
     assert "--no-deps --require-hashes" in text
 
 
-@pytest.mark.parametrize("folder", PROJECTS)
-def test_a_security_update_can_take_a_new_release(folder: str) -> None:
-    """The Dependabot cooldown delays version updates; the lock sets no window of its own.
 
-    exclude-newer applies to security updates too, so a fix younger than the window
-    fails with dependency_file_not_resolvable. SC-DEP-006 exempts security updates.
+@pytest.mark.parametrize("folder", PROJECTS)
+def test_the_entry_waits_a_day_longer_than_the_lock(folder: str) -> None:
+    """Dependabot proposes no release that exclude-newer makes uv refuse (GS-DEPCOOLDOWN-001).
+
+    github-scaffold 1.25.4 reads exclude-newer only from the root pyproject.toml,
+    so this test covers the image projects.
     """
-    assert "exclude-newer" not in _load(folder, "pyproject.toml")["tool"]["uv"]
-    assert "options" not in _load(folder, "uv.lock")
+    import yaml
+
+    window = _load(folder, "pyproject.toml")["tool"]["uv"]["exclude-newer"]
+    days = int(re.fullmatch(r"(\d+) days?", window)[1])
+    config = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text(encoding="utf-8"))
+    entry = next(e for e in config["updates"] if e["package-ecosystem"] == "uv" and e.get("directory") == f"/{folder}")
+    assert entry["cooldown"]["default-days"] == days + 1
