@@ -58,7 +58,8 @@ env:
 
 jobs:
   scorecard:
-    # Skip forks and Dependabot (CI-024); Scorecard needs id-token on the default branch.
+    # Skip forks and Dependabot (CI-024): it needs id-token and the secret repo_token,
+    # and it rates the repository, not the update. The default branch runs it again.
     if: >-
       github.event.pull_request.user.login != 'dependabot[bot]' &&
       github.event.repository.fork == false

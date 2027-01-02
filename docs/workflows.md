@@ -318,7 +318,9 @@ Prefer `ghcr.io/pirlruc/ci-supply-chain` for the scanner binaries.
 ## `common-codeql.yml`
 
 CodeQL for the languages the caller names. `runs_on` defaults to `ubuntu-24.04`.
-Set `run_codeql` false when the repository has no code scanning.
+Set `run_codeql` false when the repository has no code scanning. It also runs on a
+Dependabot pull request: it needs no secret, and code scanning accepts the results
+of a `pull_request` run.
 
 | Input | Default |
 |-------|---------|
@@ -1221,6 +1223,11 @@ without it fails and names it. The lock script comes from this repository, at th
 commit of the workflow, so the token needs no access to the scaffold. The generation
 needs no secret, except for a private `generator_image`: see
 [Private images](#private-images-in-a-caller-stack).
+
+A Dependabot pull request has no Actions secrets. Without `contract_token`, the
+job only compares the files with the lock and leaves out the release comparison
+and the newest-release check. Without `container_token`, it leaves out the
+generation when `generator_image` cannot be pulled. The job summary says so.
 
 | Input | Default | Notes |
 |-------|---------|-------|
