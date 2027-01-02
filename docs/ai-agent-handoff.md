@@ -19,7 +19,7 @@ matching `scripts_ref` + `checkout_token`. `common-doc-verify.yml` /
 `common-scaffold-verify.yml` ship in 4.1.0; older pins do not have them.
 
 Companion: [containerdevops](https://github.com/pirlruc/containerdevops)
-**6.27.0**, which the workflows here pin. Callers compose GHCR
+**6.28.0**, which the workflows here pin. Callers compose GHCR
 refs from `handoff_package` + `digest`.
 `common-doc-verify.yml` / `common-scaffold-verify.yml` shipped in **4.1.0**
 (`dcd9ca1c4eb8faedba170fef5dbecc61d7b284b3`) and remain. Callers must re-pin
@@ -85,7 +85,7 @@ public, so `checkout_token` is optional.
 | guardrails submodule | tag **1.25.3** → `766ecdc1ba800c2e387363c84f0e68f74ece227e` |
 | github-scaffold submodule | tag **1.25.4** → `dc4d338a0062671ee3e21fb945ca6c7edddd2408` |
 | methodologies (links only; not a submodule) | tag **1.19.0** |
-| containerdevops (all `uses:` and `scripts_ref`) | tag **6.27.0** → `ddad4e921bbc52089d9b18ca6f1886cf6a3065ef` |
+| containerdevops (all `uses:` and `scripts_ref`) | tag **6.28.0** → `46242787982d0d0ada255945672c7884c1480dfc` |
 | actions/checkout | `3d3c42e…` (v7.0.1) |
 | `ghcr.io/pirlruc/ci-lint` (debian, unsuffixed) | `6.36.0` index `sha256:43af004199ff9bb9f6bb80a525855b7896aaf14bdc9ec683c3888accfb9cbb6d`. Actions amd64 `sha256:d6d41226bf672c4aedc7409378375d4e48d2de0f7d67daccd8a94b295753e7f4`. |
 | `ghcr.io/pirlruc/ci-lint` (alpine) | `6.36.0-alpine` index `sha256:1d73943bdde2b29e76f5151a8864bf1548e05cfdeb3997aadb3670aa629fe6ad`. Actions amd64 `sha256:5c3cfa43e546d8b810bb6b0da7796c982cb4773ffbc9c7b7c548cc61990c3283`. |
@@ -127,7 +127,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Known pitfalls
 
-- **Dependabot policy:** the checker is the caller's, from `scripts/` or the private `.github/scaffold`. **Open until the first GitHub run:** it must show that `GUARDRAILS_READ_TOKEN` reads `pirlruc/github-scaffold`. If it cannot, the scaffold checkouts of `docs / verify` and `script-tests` and the vendored-copies check of `workflow-policy` fail. A Dependabot run needs the token as a Dependabot secret, or it leaves the policy check out with a notice. The checker reads `exclude-newer` only from the root `pyproject.toml`.
+- **Dependabot policy:** the checker is the caller's, from `scripts/` or the private `.github/scaffold`. `GUARDRAILS_READ_TOKEN` reads `pirlruc/github-scaffold` (shown by the #710 run). Without that access, the scaffold checkouts of `docs / verify` and `script-tests` and the vendored-copies check of `workflow-policy` fail. A Dependabot run does not get the token, so it leaves the policy check out with a notice (CI-024). The checker reads `exclude-newer` only from the root `pyproject.toml`.
 - **Dependabot and a job image:** `secrets-sast` and infra lint log in with the job token on a Dependabot run. An image that only `container_token` can pull would fail there, so the job's own `if:` still skips a Dependabot run whose `container_image` starts with `ghcr.io/pirlruc/` (the default included); a public image gets the scans. A fallback to the runner (`image: ''`) was not taken: it edits the `image:` line, and the suppression check then asks for a cited deviation for its `zizmor` comment. The harness runs on a push, so `scripts/test_dependabot_scans.py` covers the author. No real Dependabot run of 6.35.0 is observed yet.
 - **Dependabot and a job-level skip:** `common-release`, `common-release-sign` and `common-scorecard` keep it. `common-codeql` and `common-client-contract` run; `scripts/test_dependabot_jobs.py` covers the author. No real Dependabot run of either is observed yet.
 - **Leak check and other jobs:** containers that exist before the test command are never read. One that another job creates during the command counts as this job's, because Docker does not record who started it.
@@ -252,11 +252,10 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Suggested next work
 
-1. Add `GUARDRAILS_READ_TOKEN` as a Dependabot secret too (the owner's step). The #710 run showed that it reads github-scaffold: `docs / verify`, `script-tests` and `workflow-policy` passed.
+1. Do not add `GUARDRAILS_READ_TOKEN` as a Dependabot secret. CI-024 forbids a workflow to reference a Dependabot secret and forbids giving Dependabot the checkout PAT; on a Dependabot pull request the step that needs the token is left out with a notice.
 2. After the release: sync the issues, then review the stale issue bodies (57 in the wave 22 dry run) and sync them with `--update`.
-3. Pin containerdevops 6.28.0 when it is released, for the Docker Hub push guard of the image workflows (CMN-NJORD-001-T3).
-4. The scheduled workflows stopped starting in autumn 2026; `schedule-liveness.yml` now reports it. Re-registering them needs the owner.
-5. Keep an eye on PY-CPLX-002: the average MI of `scripts/` was close to the floor of 60 during wave 22.
+3. The scheduled workflows stopped starting in autumn 2026; `schedule-liveness.yml` now reports it. Re-registering them needs the owner.
+4. Keep an eye on PY-CPLX-002: the average MI of `scripts/` was close to the floor of 60 during wave 22.
 
 ## Recent history
 
@@ -390,4 +389,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2027-01-02 — v6.36.0 released from #710; 6.36.1 writes the 6.36.0 image digests back. No deviation is open.*
+*Last updated: 2027-01-02 — wave 22 follow-up on `feature-wave22-followup`, not released: containerdevops 6.28.0, Docker Hub left out of the image publishes without its secrets or with `DOCKERHUB_PUBLISH` false, and the local caller harness judges per call.*
