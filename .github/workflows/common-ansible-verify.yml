@@ -166,6 +166,14 @@ jobs:
             git submodule update --init "${path}"
           done <<< "${PUBLIC_SUBMODULES}"
 
+      - name: Say what a Dependabot run leaves out
+        if: inputs.checkout_guardrails && github.event.pull_request.user.login == 'dependabot[bot]'
+        run: |
+          set -euo pipefail
+          note="docs/guardrails was not checked out, so nothing was checked against it: it needs the secret packs_token, which a Dependabot run does not have."
+          echo "::notice::${note}"
+          echo "${note}" >> "${GITHUB_STEP_SUMMARY}"
+
       - name: Clear the guardrails gitlink
         if: inputs.checkout_guardrails && github.event.pull_request.user.login != 'dependabot[bot]'
         run: rm -rf docs/guardrails

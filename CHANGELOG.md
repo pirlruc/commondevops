@@ -14,6 +14,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 - `common-codeql` runs on a Dependabot pull request; it needs no secret (CI-024, CMN-BOTCHECKS-001).
 - `common-client-contract` runs on a Dependabot pull request and leaves out only what needs `contract_token` or `container_token`; the job summary says what (CI-024, CMN-BOTCHECKS-001).
+- The job summary of `common-scaffold-verify` and `common-ansible-verify` says what a Dependabot run leaves out without `packs_token` (CI-024, CMN-BOTCHECKS-001).
 
 ### Fixed
 
