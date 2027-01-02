@@ -1,4 +1,4 @@
-# ci-lint library scan, 2026-12-21.
+# ci-lint library scan, 2027-01-02.
 # The lock overrides the two semgrep pins that held advisories
 # (scripts/ci-overrides.txt). A local library scan at HIGH,CRITICAL reported
 # no findings on Debian and Alpine.

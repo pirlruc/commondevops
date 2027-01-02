@@ -5,16 +5,16 @@
 # Binary path discoveries (2026-08-10):
 #   dhi.io/shellcheck:0-debian13 → /usr/local/bin/shellcheck
 #   gitleaks v8.30.1 is rebuilt in-image on Go 1.27.5 (commit 83d9cd68)
-#   hadolint/hadolint:v2.15.1-alpine → /bin/hadolint
+#   hadolint/hadolint:v2.17.0-alpine → /bin/hadolint
 #   actionlint v1.7.12 is rebuilt in-image on Go 1.27.5 (commit 914e7df2)
-#   ghcr.io/astral-sh/uv:0.12.0  → /uv (build stage only)
+#   ghcr.io/astral-sh/uv:0.14.0  → /uv (build stage only)
 #
 # No HEALTHCHECK: short-lived CI toolchain (CLI job container), not a supervised
 # service (DOCKER-RUN-002 / DOCKER-RUN-006).
 
 # actionlint v1.7.12 rebuilt with Go 1.27.5. Stdlib fixes only; modules stay
 # at the upstream go.sum (CMN-CVE-001).
-FROM dhi.io/golang:1.27-debian13-dev@sha256:96d806c2db501bfef331362e2e63e046978fe86702beae0024cf0b243eb03bbd AS actionlint-build
+FROM dhi.io/golang:1.27-debian13-dev@sha256:fd55930bc912d95b622025d9b92fd194423fd4dcd41fe19c76cf23d1b8510313 AS actionlint-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/rhysd/actionlint.git \
@@ -23,8 +23,8 @@ RUN git init \
  && test "$(git rev-parse HEAD)" = "914e7df21a07ef503a81201c76d2b11c789d3fca" \
  && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/actionlint ./cmd/actionlint
 
-# gitleaks v8.30.1 rebuilt with Go 1.27.5 and brotli 1.2.8 (GO-2026-6888).
-FROM dhi.io/golang:1.27-debian13-dev@sha256:96d806c2db501bfef331362e2e63e046978fe86702beae0024cf0b243eb03bbd AS gitleaks-build
+# gitleaks v8.30.1 rebuilt with Go 1.27.5 and brotli 1.3.0 (GO-2026-6888).
+FROM dhi.io/golang:1.27-debian13-dev@sha256:fd55930bc912d95b622025d9b92fd194423fd4dcd41fe19c76cf23d1b8510313 AS gitleaks-build
 WORKDIR /src
 RUN git init \
  && git remote add origin https://github.com/gitleaks/gitleaks.git \
@@ -32,15 +32,15 @@ RUN git init \
  && git checkout --detach FETCH_HEAD \
  && test "$(git rev-parse HEAD)" = "83d9cd684c87d95d656c1458ef04895a7f1cbd8e" \
  && cp go.mod /tmp/go.mod && cp go.sum /tmp/go.sum \
- && go get -modfile=/tmp/go.mod golang.org/x/crypto@v0.60.0 golang.org/x/text@v0.44.0 github.com/klauspost/compress@v1.20.5 github.com/andybalholm/brotli@v1.2.8 \
+ && go get -modfile=/tmp/go.mod golang.org/x/crypto@v0.62.0 golang.org/x/text@v0.45.0 github.com/klauspost/compress@v1.21.0 github.com/andybalholm/brotli@v1.3.0 \
  && CGO_ENABLED=0 go build -modfile=/tmp/go.mod -trimpath -ldflags="-s -w -X github.com/zricethezav/gitleaks/v8/version.Version=v8.30.1" -o /out/gitleaks . \
  && test -z "$(git status --porcelain)"
 
 # ---------------------------------------------------------------------------
 # pybuild — install Python CLIs; uv stays out of the final image (~53 MB).
 # ---------------------------------------------------------------------------
-FROM dhi.io/python:3.13-debian13-dev@sha256:18f6171c15cd8c20ee977114a210b65d699485d62f5b63961a96b8f8f44bd647 AS pybuild
-COPY --from=ghcr.io/astral-sh/uv:0.12.0@sha256:606e70c71c852d03f611b1e56a195d08648507018a7057fab82c4974c4eae105 \
+FROM dhi.io/python:3.13-debian13-dev@sha256:a2837817159712909e14bdbdaa6410dfca6e595a70a8b761751d95b491854b22 AS pybuild
+COPY --from=ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f \
   /uv /usr/local/bin/uv
 ENV UV_SYSTEM_PYTHON=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -55,17 +55,17 @@ RUN uv export --quiet --frozen --project /lock --only-group debian --no-emit-pro
 
 # gzip donor. The install stays out of the final image so dive does not count
 # the apt indexes. actions/checkout runs tar, and tar execs this binary.
-FROM dhi.io/python:3.13-debian13-dev@sha256:18f6171c15cd8c20ee977114a210b65d699485d62f5b63961a96b8f8f44bd647 AS gzip-donor
+FROM dhi.io/python:3.13-debian13-dev@sha256:a2837817159712909e14bdbdaa6410dfca6e595a70a8b761751d95b491854b22 AS gzip-donor
 USER root
 RUN apt-get update \
- && apt-get install -y --no-install-recommends gzip=1.13-1+deb13u1+dhi1 \
+ && apt-get install -y --no-install-recommends gzip=1.13-1+deb13u1+dhi2 \
  && rm -rf /var/lib/apt/lists/*
 USER 1000
 
 # ---------------------------------------------------------------------------
 # Final image
 # ---------------------------------------------------------------------------
-FROM dhi.io/python:3.13-debian13-dev@sha256:18f6171c15cd8c20ee977114a210b65d699485d62f5b63961a96b8f8f44bd647
+FROM dhi.io/python:3.13-debian13-dev@sha256:a2837817159712909e14bdbdaa6410dfca6e595a70a8b761751d95b491854b22
 
 LABEL org.opencontainers.image.title="ci-lint" \
       org.opencontainers.image.description="Short-lived CI toolchain image for lint and secrets/SAST: actionlint, hadolint, shellcheck, zizmor, yamllint, gitleaks, semgrep. Non-root 1000:1000, linux/amd64." \
@@ -78,7 +78,7 @@ LABEL org.opencontainers.image.title="ci-lint" \
 COPY --from=dhi.io/shellcheck:0-debian13@sha256:034bc670936e6ac4a55940614c0f7161d96fce3e9d1f449d2c7e4d75cd620d25 \
   /usr/local/bin/shellcheck /usr/local/bin/shellcheck
 COPY --from=gitleaks-build /out/gitleaks /usr/local/bin/gitleaks
-COPY --from=hadolint/hadolint:v2.15.1-alpine@sha256:a1d49ae1a4e83c1dbad26b8c1ad7588c8bd1e04f4866b34ad3cac50335198552 \
+COPY --from=hadolint/hadolint:v2.17.0-alpine@sha256:4bddb3dfc0f5183dfd32ddd0d63b4371a472b1845dd967aef63bc2cd7a89a480 \
   /bin/hadolint /usr/local/bin/hadolint
 COPY --from=actionlint-build /out/actionlint /usr/local/bin/actionlint
 COPY --from=gzip-donor /usr/bin/gzip /usr/bin/gzip
