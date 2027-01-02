@@ -8,6 +8,7 @@ import newest_release_digest as n
 import pytest
 from test_newest_release_digest import IMAGE, A, registry, release, row
 
+
 def test_the_release_list_is_read_to_its_end(monkeypatch: pytest.MonkeyPatch) -> None:
     """Workflow-only releases can push the last image off the first page."""
     items = [release(f"v2.{number}.0") for number in range(60)]
