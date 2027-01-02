@@ -67,7 +67,8 @@ def test_a_complete_release_passes(tmp_path: Path, tools: Tools) -> None:
     blob = next(call for call in tools.calls if "verify-blob" in call)
     assert "--certificate-github-workflow-repository o/r a.tgz" in blob
     assert r"^https://github\.com/pirlruc/commondevops/\.github/workflows/common\-release\-sign\.yml@" in blob
-    assert any(f"verify --certificate-identity-regexp ^me$ --certificate-oidc-issuer {rv.ISSUER} ghcr.io/o/i@{INDEX}" in c for c in tools.calls)
+    assert any(f"verify --certificate-identity-regexp ^me$ --certificate-oidc-issuer {rv.ISSUER} "
+               f"--certificate-github-workflow-repository o/r ghcr.io/o/i@{INDEX}" in c for c in tools.calls)
 
 
 @pytest.mark.parametrize(
