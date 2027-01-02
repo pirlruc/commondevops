@@ -7088,7 +7088,9 @@ milestones:
       title: Read only the containers of the job in the leak check
       decision: In the context of a machine that runs several jobs, facing logs of other jobs, we decided to compare
         with the containers that existed before the start command, to achieve a result that depends only on the job,
-        accepting one more step.
+        accepting one more step, and that a container another job starts while the test command runs counts as one of
+        this job (Docker does not record who started a container), so its removal fails the check, never hides a
+        leak.
       overview:
         problem: '`common-secret-leak.yml` reads the logs of every container that `docker ps -a` lists. With
           `run-ops-local` or on a self-hosted runner it also reads containers of other jobs. A container that another
@@ -7096,7 +7098,7 @@ milestones:
         goal: The check reads the logs of the stack that the job started, and nothing else.
       acceptance_criteria:
       - Containers that existed before the start command are not read
-      - A container that is gone by the time of the read does not fail the check, unless the job started it
+      - A container that existed before the start command and is gone by the time of the read does not fail the check
       - A hosted runner gives the same result as before
       guardrail_refs:
       - CI-034
