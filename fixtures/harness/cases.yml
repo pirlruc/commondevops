@@ -19,6 +19,8 @@ files:
             title: The deviation of the harness
   # The pack that names the id of the deviation below. Dependabot checks no pin out.
   docs/guardrails/harness/guardrails.md: |
+    # Harness pack
+
     - [DOCKER-SEC-001] The harness names this id.
   README.md: |
     # Caller harness
@@ -250,7 +252,7 @@ files:
     http { server { listen 80; location / { proxy_pass http://app:80; } } }
   docs/guardrail-deviations.yml: |
     deviations:
-      - {id: DOCKER-SEC-001, key: harness, epic: HARNESS-001, why: The harness lists it and writes no issue, review: 2026-01-01}
+      - {id: DOCKER-SEC-001, key: harness, epic: HARNESS-001, why: The harness lists it and writes no issue, review: 2099-01-01}
   config/drift/python.profile.thresholds.yml: |
     max_cyclomatic_complexity: 999
 
@@ -391,7 +393,8 @@ cases:
     github_only: [pass]  # The image is private, and a local job has no registry login.
     fail: {tag: 6.19.0, assets: missing.txt}
   common-deviation-reminder:
-    pass: {dry_run: true}
+    # The review date is far away, so that validating the manifest stays green. The days reach it.
+    pass: {dry_run: true, days: 40000}
     why: The harness must not write issues, so it only lists them.
   common-scan-upload:
     # A harness run is on a feature-harness-* branch, so the passing call checks its inputs and uploads
