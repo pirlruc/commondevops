@@ -125,7 +125,10 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Known pitfalls
 
+- **Dependabot policy:** the checker is the caller's, from `scripts/` or the private `.github/scaffold`. **Open until the first GitHub run:** it must show that `GUARDRAILS_READ_TOKEN` reads `pirlruc/github-scaffold`. If it cannot, the scaffold checkouts of `docs / verify` and `script-tests` and the vendored-copies check of `workflow-policy` fail. A Dependabot run needs the token as a Dependabot secret, or it leaves the policy check out with a notice. The checker reads `exclude-newer` only from the root `pyproject.toml`.
 - **Dependabot and a job image:** `secrets-sast` and infra lint log in with the job token on a Dependabot run. An image that only `container_token` can pull would fail there, so the job's own `if:` still skips a Dependabot run whose `container_image` starts with `ghcr.io/pirlruc/` (the default included); a public image gets the scans. A fallback to the runner (`image: ''`) was not taken: it edits the `image:` line, and the suppression check then asks for a cited deviation for its `zizmor` comment. The harness runs on a push, so `scripts/test_dependabot_scans.py` covers the author. No real Dependabot run of 6.35.0 is observed yet.
+- **Dependabot and a job-level skip:** `common-release`, `common-release-sign` and `common-scorecard` keep it. `common-codeql` and `common-client-contract` run; `scripts/test_dependabot_jobs.py` covers the author. No real Dependabot run of either is observed yet.
+- **Leak check and other jobs:** containers that exist before the test command are never read. One that another job creates during the command counts as this job's, because Docker does not record who started it.
 - **Missing event field:** a GitHub expression turns null and false into 0, so `github.event.repository.private == false` is true when the field is missing. Read the visibility from the API (`gh api repos/<repo> --jq .visibility`) and treat an error as not public.
 - **Hash-lock resolution:** pip ignores `--python-version` for environment markers. `check_hash_locks.py` makes an empty uv venv of the target Python and runs `uv pip install --dry-run --require-hashes` against it. A lock compiled with `--override` and installed with `--no-deps` does not resolve this way, so `scripts/requirements.txt` is not listed.
 - **Commit of a called workflow:** `github.workflow_sha` is the caller. `job.workflow_sha` is the called file. actionlint 1.7.12 does not know that key, so the workflows read it from `toJSON(job)` into the step output `pin`. With `sha`, `head`, `commit`, or `ref` in the name, also in a `fromJSON` path, CodeQL reports an untrusted checkout. To see its findings before a push, unpack the `codeql-bundle-linux64` release of github/codeql-action into a cache folder, then run `codeql database create` with `--language=actions` and analyze with `actions-security-extended.qls` (about 15 seconds).
@@ -145,7 +148,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 - **A new job permission breaks callers:** GitHub checks every job at startup, also a skipped one. That is why the dismissed-alert check is in the orchestrator and not in `common-suppression-diff`.
 - **Scaffold sync** overwrites `scripts/check-submodule-pins.sh` with a version that does not check the scaffold pin. Restore this repository's version and edit the pins.
 - **Suppression checker:** callers vendor exactly seven modules. Do not add an eighth.
-- **Vendored copies:** `check_vendored_copies` compares copies of repositories that the workflows pin. The scaffold is private, so `check-ci-local.sh` compares `scripts/contract_lock.py` with it, and CI does not.
+- **Vendored copies:** `check_vendored_copies` compares copies of repositories that the workflows pin. The scaffold is private, so CI compares its copies with the `scaffold_token` secret.
 - **`scripts_ref` guard:** the step "Require an immutable scripts_ref (CI-034)" is POSIX sh, because some job images have no bash. `scripts/test_scripts_ref_guard.py` keeps every copy equal. The caller harness sets `scripts_ref` itself, so it has no case with a branch name.
 
 - **Reusable `github.sha`:** inside a called workflow, `github.sha` is the caller commit. A cross-repo caller passes `scripts_ref` equal to the `uses` pin (CI-034). The cosign verify container does not see the host docker login. Pass `REGISTRY_TOKEN`. Verify the signature after sign, and the attestation only after the provenance push.
@@ -251,6 +254,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Recent history
 
+- 2027-01-02: `feature-wave22-deppolicy` adds `run_dependabot_policy` to `common-doc-verify` and `ops-repo-ci`, turns it on here with a `scaffold_token`, and gives the vendored-copies check that token (CMN-AUDIT22-001-T13). Not released, and not yet run on GitHub.
 - 2027-01-01: **6.35.0** prepared on `feature-depbotskip` (docs_repos_wave_10): Dependabot pull requests run `secrets-sast` and infra lint (CMN-DEPBOTSKIP-001), and three new Epics and three amendments are in `docs/issues.yml`. Not tagged yet, and the issues are not synced.
 - 2026-12-30: **v6.34.0** (docs_repos_wave_8) adds `common-scan-upload`, which sends the report artifacts of a default-branch run to DefectDojo with the job's identity token (CMN-SCANUPLOAD-001). It adopts 19 orphan Epics that other waves had filed into this repository without the manifest. No image was republished.
 - 2026-12-23: **v6.33.0** (ops wave 21) refuses a branch name as `scripts_ref` in every reusable, adds `common-eol-watch` and `common-restore-check`, an SBOM input, tenant identities, `check_vendored_copies`, an artifact retention rule, and local runs of calls with `needs`. Pins containerdevops 6.27.0. No image was republished.
@@ -379,4 +383,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2027-01-01 — 6.35.0 prepared (Dependabot runs are scanned); after the merge, sync the issues and tag. One deviation is open (CI-034, review 2027-03-31).*
+*Last updated: 2027-01-02 — the first GitHub run of this branch must show that GUARDRAILS_READ_TOKEN reads github-scaffold. 6.35.0 is prepared; after the merge, sync the issues and tag. One deviation is open (CI-034, review 2027-03-31).*

@@ -58,6 +58,25 @@ def test_a_wrong_pin_or_input_is_an_error(repos: tuple[Path, Path, str], text: s
         list(Planner(root, tools, github(sha)).jobs(root / ".github/workflows/ci.yml", root, {}))
 
 
+@pytest.mark.parametrize(("token", "stands_in"), [("gh-token", "gh-token"), ("", "local-run-has-no-token")])
+def test_a_passed_secret_counts_as_set(repos: tuple[Path, Path, str], token: str, stands_in: str) -> None:
+    """The repository has the secret in CI; a secret that no call passes stays empty."""
+    root, tools, sha = repos
+    (root / ".github/workflows/ci.yml").write_text(
+        "jobs: {a: {uses: ./.github/workflows/mid.yml, secrets: {token: '${{ secrets.REPO_SECRET }}'}}}"
+    )
+    (root / ".github/workflows/mid.yml").write_text(
+        "on: {workflow_call: }\njobs:\n  b:\n    uses: ./.github/workflows/leaf.yml\n"
+        "    secrets: {inner: '${{ secrets.token }}', other: '${{ secrets.absent }}'}\n"
+    )
+    (root / ".github/workflows/leaf.yml").write_text(
+        "on: {workflow_call: }\njobs: {c: {runs-on: ubuntu-24.04, steps: []}}\n"
+    )
+    planner = Planner(root, tools, {**github(sha), "token": token})
+    [job] = planner.jobs(root / ".github/workflows/ci.yml", root, {})
+    assert job.contexts["secrets"] == {"inner": stands_in, "other": ""}
+
+
 def test_the_job_context_names_the_repository_of_the_workflow(repos: tuple[Path, Path, str]) -> None:
     """A reusable workflow checks its own scripts out at this commit (CI-034)."""
     root, tools, sha = repos

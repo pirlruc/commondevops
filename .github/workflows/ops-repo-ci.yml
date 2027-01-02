@@ -6,6 +6,9 @@ name: Ops Repo CI (reusable)
 #
 # Secrets:
 #   repo_token — optional Scorecard token. Empty falls back to github.token.
+#   scaffold_token — optional, contents read on github-scaffold. The doc lint
+#     checks .github/scaffold out with it, and the vendored-copies check reads
+#     the sources with it.
 
 on:
   workflow_call:
@@ -109,6 +112,14 @@ on:
         required: false
         type: boolean
         default: false
+      run_dependabot_policy:
+        description: >-
+          Check .github/dependabot.yml with check-dependabot-from.py and
+          dependabot_registries.py (SC-DEP-001, SC-DEP-003, SC-DEP-005,
+          SC-DEP-006). The next major release defaults to true
+        required: false
+        type: boolean
+        default: false
       ruff_paths:
         description: Paths for the doc-verify ruff check. Empty uses the doc-verify default.
         required: false
@@ -148,6 +159,12 @@ on:
         required: false
       guardrails_token:
         description: Reads the private guardrails pin for the horizon check
+        required: false
+      scaffold_token:
+        description: >-
+          Contents read on github-scaffold. The doc lint checks out
+          .github/scaffold with it, and check_vendored_copies reads the sources
+          with it
         required: false
 
 permissions: {}
@@ -194,8 +211,11 @@ jobs:
       run_link_lint: true
       pinned_link_lint: ${{ inputs.pinned_link_lint }}
       run_hygiene: true
+      run_dependabot_policy: ${{ inputs.run_dependabot_policy }}
       scripts_ref: ${{ inputs.scripts_ref }}
       runs_on: ${{ inputs.runs_on || '"ubuntu-24.04"' }}
+    secrets:
+      scaffold_token: ${{ secrets.scaffold_token }}
 
   secrets-sast:
     if: inputs.run_secrets
@@ -533,6 +553,8 @@ jobs:
       - name: Check workflow policy, jobs, rescan parity, and vendored copies
         env:
           GH_TOKEN: ${{ github.token }}
+          # Only the vendored-copies check reads another repository.
+          VENDORED_TOKEN: ${{ secrets.scaffold_token || github.token }}
           POLICY: ${{ inputs.check_workflow_policy }}
           JOBS: ${{ inputs.check_workflow_jobs }}
           PARITY: ${{ inputs.check_rescan_parity }}
@@ -554,7 +576,7 @@ jobs:
             .ci-venv/bin/python tool/scripts/check_rescan_parity.py caller/.github/workflows || status=$?
           fi
           if [ "${VENDORED}" = "true" ]; then
-            .ci-venv/bin/python tool/scripts/check_vendored_copies.py caller || status=$?
+            GH_TOKEN="${VENDORED_TOKEN}" .ci-venv/bin/python tool/scripts/check_vendored_copies.py caller || status=$?
           fi
           exit "${status}"
 

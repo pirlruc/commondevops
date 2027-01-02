@@ -7088,7 +7088,9 @@ milestones:
       title: Read only the containers of the job in the leak check
       decision: In the context of a machine that runs several jobs, facing logs of other jobs, we decided to compare
         with the containers that existed before the start command, to achieve a result that depends only on the job,
-        accepting one more step.
+        accepting one more step, and that a container another job starts while the test command runs counts as one of
+        this job (Docker does not record who started a container), so its removal fails the check, never hides a
+        leak.
       overview:
         problem: '`common-secret-leak.yml` reads the logs of every container that `docker ps -a` lists. With
           `run-ops-local` or on a self-hosted runner it also reads containers of other jobs. A container that another
@@ -7096,7 +7098,7 @@ milestones:
         goal: The check reads the logs of the stack that the job started, and nothing else.
       acceptance_criteria:
       - Containers that existed before the start command are not read
-      - A container that is gone by the time of the read does not fail the check, unless the job started it
+      - A container that existed before the start command and is gone by the time of the read does not fail the check
       - A hosted runner gives the same result as before
       guardrail_refs:
       - CI-034
@@ -7109,8 +7111,8 @@ milestones:
         verification:
         - A run with a foreign container whose log has a marked value passes
         - A run with a marked value in a container of the job fails
-        status: open
-      status: open
+        status: done
+      status: done
     - id: CMN-PKGTOKEN-001
       title: Audit the token that reads packages
       decision: In the context of callers with private packages, facing a token without an input, we decided to add
@@ -7395,7 +7397,7 @@ milestones:
         guardrail_refs:
         - CI-080
       - id: CMN-AUDIT22-001-T13
-        status: open
+        status: done
         title: Check the Dependabot policy of the caller in the doc lint
         description: >-
           github-scaffold 1.25.4 ships check-dependabot-from.py, and no
@@ -7406,6 +7408,7 @@ milestones:
         instructions:
           files:
           - .github/workflows/common-doc-verify.yml
+          - .github/workflows/ops-repo-ci.yml
           - .github/workflows/devops-ci.yml
         verification:
         - With run_dependabot_policy true, an ignore without a Guardrail ID and a review date fails the job (SC-DEP-003)
