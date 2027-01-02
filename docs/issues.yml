@@ -7230,7 +7230,7 @@ milestones:
         guardrail_refs:
         - SC-DEP-004
     - id: CMN-AUDIT22-001
-      status: open
+      status: done
       title: Fix the verified findings of the 2026-12-27 audit
       decision: >-
         In the context of an external audit with 21 findings, facing claims that
@@ -7502,6 +7502,43 @@ milestones:
         - The new test cases fail before the fix and pass after it
         guardrail_refs:
         - CI-035
+    - id: CMN-LICGATE-001
+      status: open
+      title: Give the license gate an allow-list check and a deviation-record check
+      decision: >-
+        In the context of the license gate that the ops repositories share,
+        facing pydevops keeping a gate of its own for the two checks that this
+        one lacks, we decided to add an allow-list check and a deviation-record
+        check to scripts/license_gate.py, to achieve one gate for every caller,
+        accepting more inputs on common-supply-chain.
+      overview:
+        problem: >-
+          scripts/license_gate.py only has a deny list. pydevops rejected
+          PDO-AUDIT22-001-T14 because its callers set license_allow_list, and
+          because a deny list that drops an org entry needs a deviation record
+          that this gate does not check.
+        goal: pydevops runs this gate and has no license gate of its own.
+      acceptance_criteria:
+      - A license that is not on a non-empty allow list fails, and one on it passes
+      - A deny list that drops an entry of the org default fails without a deviation record, and passes with one
+      - An empty allow list and the org deny list give the same result as before
+      guardrail_refs:
+      - SC-LIC-001
+      - CI-022
+      tasks:
+      - id: CMN-LICGATE-001-T1
+        status: open
+        title: Add the allow-list check and the deviation-record check to the gate
+        instructions:
+          files:
+          - scripts/license_gate.py
+          - scripts/test_license_gate.py
+          - .github/workflows/common-supply-chain.yml
+        verification:
+        - Each new test fails before the change and passes after it
+        - The local CI passes
+        guardrail_refs:
+        - SC-LIC-001
     - id: CMN-NJORD-001
       status: open
       title: Prepare the move to NjordLabs
@@ -7572,3 +7609,21 @@ milestones:
         - With the variable unset and the secrets set, the images are pushed as before
         guardrail_refs:
         - REL-PUB-002
+      - id: CMN-NJORD-001-T4
+        status: open
+        title: Rewrite the owner on the move branch and merge it after the transfer
+        description: >-
+          The local branch feature-njordlabs-move changes pirlruc/<ops repo> and
+          ghcr.io/pirlruc to the NjordLabs names and keeps pirlruc/guardrails,
+          github-scaffold and methodologies. It is pushed only after the owner
+          transfers the repositories, and its pins take the SHAs that
+          containerdevops has then.
+        instructions:
+          files:
+          - .github/workflows/
+          - README.md
+        verification:
+        - A case-insensitive search for pirlruc finds only the three documentation repositories
+        - The local CI passes on the branch
+        guardrail_refs:
+        - CI-018
