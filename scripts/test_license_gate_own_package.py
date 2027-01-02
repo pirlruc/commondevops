@@ -8,6 +8,7 @@ from pathlib import Path
 import license_gate
 import pytest
 import yaml
+from script_testing import set_env
 
 OWN = "@me/app"
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "common-supply-chain.yml"
@@ -17,11 +18,14 @@ def gate(root: Path, monkeypatch: pytest.MonkeyPatch, own: str, *names: str) -> 
     """Run the gate on packages that all have a denied licence."""
     packages = [{"name": name, "licenseDeclared": "AGPL-3.0-only"} for name in names]
     (root / "sbom.json").write_text(json.dumps({"packages": packages}))
-    monkeypatch.setenv("SPDX_SBOM_PATH", str(root / "sbom.json"))
-    monkeypatch.setenv("LICENSE_DENY_LIST", '["AGPL-3.0"]')
-    monkeypatch.setenv("LICENSE_GATE_EXCLUDE", "")
-    monkeypatch.setenv("LICENSE_OWN_PACKAGE", own)
-    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(root / "summary.md"))
+    set_env(
+        monkeypatch,
+        SPDX_SBOM_PATH=str(root / "sbom.json"),
+        LICENSE_DENY_LIST='["AGPL-3.0"]',
+        LICENSE_GATE_EXCLUDE="",
+        LICENSE_OWN_PACKAGE=own,
+        GITHUB_STEP_SUMMARY=str(root / "summary.md"),
+    )
     return license_gate.main()
 
 

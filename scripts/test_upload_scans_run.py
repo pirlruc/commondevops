@@ -7,22 +7,12 @@ from pathlib import Path
 
 import pytest
 import upload_scans
+from upload_reports import oidc_env, reports_folder
+
+__all__ = ["oidc_env"]
 
 TOKEN = "oidc-token-value"
 AUDIENCE = "&audience=https%3A%2F%2Fdojo.example%2Fapi%2Fv2%2Freimport-scan%2F"
-
-
-def reports_folder(tmp_path: Path) -> Path:
-    """Return a downloaded-artifacts folder with two reports and one other file."""
-    folder = tmp_path / "reports" / "common-secrets-sast-results"
-    folder.mkdir(parents=True)
-    for name, text in (
-        ("gitleaks.json", "[]"),
-        ("semgrep.json", "{}"),
-        ("notes.txt", "x"),
-    ):
-        (folder / name).write_text(text, encoding="utf-8")
-    return folder.parent
 
 
 def options(folder: Path, url: str = "https://dojo.example") -> upload_scans.Options:
@@ -30,15 +20,6 @@ def options(folder: Path, url: str = "https://dojo.example") -> upload_scans.Opt
     return upload_scans.Options(
         folder, url, "pirlruc/repo", "Research and Development", "ci"
     )
-
-
-@pytest.fixture
-def oidc_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Give the job an identity token request and no Cloudflare token."""
-    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://token.example/?x=1")
-    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "request-bearer")
-    monkeypatch.delenv("CF_ACCESS_CLIENT_ID", raising=False)
-    monkeypatch.delenv("CF_ACCESS_CLIENT_SECRET", raising=False)
 
 
 class FakeCurl:

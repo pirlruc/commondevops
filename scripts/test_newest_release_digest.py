@@ -9,6 +9,7 @@ from pathlib import Path
 
 import newest_release_digest as n
 import pytest
+from script_testing import set_env
 
 A, B, C = (f"sha256:{letter * 64}" for letter in "abc")
 IMAGE = "ghcr.io/me/x"
@@ -89,10 +90,9 @@ def test_the_output_has_no_image_name(
     items = [release("v2.0.0", draft=True), release("v2.0.0-rc", prerelease=True), release("v1.0.0", row("1.0.0", A))]
     monkeypatch.setattr(n.subprocess, "check_output", lambda *_, **__: json.dumps([items]))
     monkeypatch.setattr(n, "is_published", registry("1.0.0"))
-    monkeypatch.setenv("REPOSITORY", "me/x")
-    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
-    monkeypatch.setenv("RESCANS", json.dumps([{"results_artifact": "a", "release_image": IMAGE}, {"image": "y"}]))
-    monkeypatch.setenv("POSTURE", json.dumps([{"results_artifact": "b", "release_image": IMAGE}]))
+    rescans = [{"results_artifact": "a", "release_image": IMAGE}, {"image": "y"}]
+    posture = [{"results_artifact": "b", "release_image": IMAGE}]
+    set_env(monkeypatch, REPOSITORY="me/x", GITHUB_OUTPUT=str(tmp_path / "out"), RESCANS=json.dumps(rescans), POSTURE=json.dumps(posture))
     assert n.main() == 0
     assert (tmp_path / "out").read_text() == f'refs={{"a": "1.0.0@{A}", "b": "1.0.0@{A}"}}\n'
     assert f"{IMAGE}:1.0.0@{A}" in capsys.readouterr().out

@@ -6,13 +6,7 @@ from pathlib import Path
 
 import check_doc_hygiene as hygiene
 import pytest
-
-
-def _write(root: Path, rel: str, text: str) -> None:
-    """Create parent directories and write UTF-8 text to ``root / rel``."""
-    path = root / rel
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+from script_testing import write_files
 
 
 def test_parse_csv_drops_empty() -> None:
@@ -70,27 +64,24 @@ def test_machine_and_link_hits() -> None:
 
 def test_scan_skips_excluded_and_vendored(tmp_path: Path) -> None:
     """Historical files, vendored trees, and non-text files are not scanned."""
-    _write(tmp_path, "README.md", "ok\n")
-    _write(tmp_path, "CHANGELOG.md", "see /home/ada/src\n")
-    _write(tmp_path, "docs/guardrails/ci/guardrails.md", "/home/ada/src\n")
-    _write(tmp_path, "node_modules/pkg/README.md", "/home/ada/src\n")
-    _write(tmp_path, "blob.bin", "/home/ada/src\n")
+    history = ("CHANGELOG.md", "docs/guardrails/ci/guardrails.md", "node_modules/pkg/README.md", "blob.bin")
+    write_files(tmp_path, {"README.md": "ok\n", **{name: "see /home/ada/src\n" for name in history}})
     excludes = hygiene.parse_csv(hygiene.DEFAULT_EXCLUDES)
     assert hygiene.scan(tmp_path, {"pirlruc"}, [], excludes) == []
 
 
 def test_scan_reports_a_living_link(tmp_path: Path) -> None:
     """A living markdown link to a policed repository fails."""
-    _write(tmp_path, "docs/guide.md", "https://github.com/pirlruc/example-app\n")
+    write_files(tmp_path, {"docs/guide.md": "https://github.com/pirlruc/example-app\n"})
     findings = hygiene.scan(tmp_path, {"pirlruc"}, ["pirlruc/guardrails"], [])
     assert findings == ["docs/guide.md: link outside allowlist pirlruc/example-app"]
 
 
 def test_main_ok_and_fail(tmp_path: Path, capsys: object) -> None:
     """The CLI exits 0 on a clean tree and 1 when a path is machine-local."""
-    _write(tmp_path, "README.md", "generic\n")
+    write_files(tmp_path, {"README.md": "generic\n"})
     assert hygiene.main(["--root", str(tmp_path), "--owners", "pirlruc"]) == 0
-    _write(tmp_path, "docs/note.md", "checkout ~/Developer\n")
+    write_files(tmp_path, {"docs/note.md": "checkout ~/Developer\n"})
     assert hygiene.main(["--root", str(tmp_path), "--exclude", ""]) == 1
     captured = capsys.readouterr()
     assert "doc hygiene check ok" in captured.out
