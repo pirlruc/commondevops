@@ -379,4 +379,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2027-01-02*
+*Last updated: 2027-01-02 — the doc lint can check the Dependabot policy of a caller; the self CI does not turn it on yet (CMN-AUDIT22-001-T13 is open). 6.35.0 is prepared; after the merge, sync the issues and tag. One deviation is open (CI-034, review 2027-03-31).*
