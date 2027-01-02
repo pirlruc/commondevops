@@ -7,7 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
-- `common-doc-verify`: `run_dependabot_policy` runs the `check-dependabot-from.py` of the caller on `.github/dependabot.yml`, so an ignore without a review date or an entry without its own cooldown fails the job (SC-DEP-001, SC-DEP-003, SC-DEP-006, CMN-AUDIT22-001-T13). It is off by default; the next major release defaults it to true.
+- `common-doc-verify` and `ops-repo-ci`: `run_dependabot_policy` runs `check-dependabot-from.py` and `dependabot_registries.py` of the caller (`scripts/`, or the `.github/scaffold` checkout) on `.github/dependabot.yml`, so an ignore without a review date, an entry without its own cooldown, or an entry without a git registry next to a submodule fails the job (SC-DEP-001, SC-DEP-003, SC-DEP-005, SC-DEP-006, CMN-AUDIT22-001-T13). It is off by default; the next major release defaults it to true.
+- `ops-repo-ci`: the optional secret `scaffold_token` (contents read on github-scaffold) reaches the doc lint and `check_vendored_copies`. Without it the vendored-copies check uses the job token, which cannot read a private source.
+
+### Fixed
+
+- The local runner gives a called workflow each secret that the top caller passes, as CI does, with the host's token as a stand-in (CI-008).
+- commondevops's pip and npm Dependabot entries attach the git registry, and the pip entry allows external code, so the updater can clone the submodules (SC-DEP-005).
 
 ## [6.35.0] - 2027-01-01
 

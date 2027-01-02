@@ -7393,7 +7393,7 @@ milestones:
         guardrail_refs:
         - CI-080
       - id: CMN-AUDIT22-001-T13
-        status: open
+        status: done
         title: Check the Dependabot policy of the caller in the doc lint
         description: >-
           github-scaffold 1.25.4 ships check-dependabot-from.py, and no
@@ -7404,6 +7404,7 @@ milestones:
         instructions:
           files:
           - .github/workflows/common-doc-verify.yml
+          - .github/workflows/ops-repo-ci.yml
           - .github/workflows/devops-ci.yml
         verification:
         - With run_dependabot_policy true, an ignore without a Guardrail ID and a review date fails the job (SC-DEP-003)

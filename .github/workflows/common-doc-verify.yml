@@ -87,9 +87,9 @@ on:
         default: "CHANGELOG.md,docs/issues.yml,docs/ai-agent-handoff.md,docs/guardrails/**"
       run_dependabot_policy:
         description: >-
-          Check .github/dependabot.yml with check-dependabot-from.py
-          (SC-DEP-001, SC-DEP-003, SC-DEP-006). The next major release defaults
-          to true
+          Check .github/dependabot.yml with check-dependabot-from.py and
+          dependabot_registries.py (SC-DEP-001, SC-DEP-003, SC-DEP-005,
+          SC-DEP-006). The next major release defaults to true
         required: false
         type: boolean
         default: false
@@ -468,7 +468,23 @@ jobs:
           test -f "${req}"
           .ci-venv/bin/pip install -q ${nodeps:+"${nodeps}"} --require-hashes -r "${req}"
           # The checker takes the caller root and reads the guardrails profile below it.
-          .ci-venv/bin/python "${policy_py}" .
+          # This job does not check the pin out, and the workspace is thrown away.
+          profile=docs/guardrails/supply-chain/profile.thresholds.yml
+          if [ ! -f "${profile}" ]; then
+            echo "::notice::the cooldown floor comes from commondevops's copy of the supply-chain profile"
+            mkdir -p "${profile%/*}"
+            cp _commondevops/scripts/supply-chain.profile.thresholds.yml "${profile}"
+          fi
+          status=0
+          .ci-venv/bin/python "${policy_py}" . || status=$?
+          # A git registry next to a submodule, and external code (GS-DEP-REGPIP-001, SC-DEP-005).
+          registries_py="${policy_py%/*}/dependabot_registries.py"
+          if [ -f "${registries_py}" ]; then
+            .ci-venv/bin/python "${registries_py}" . || status=$?
+          else
+            echo "::notice::no dependabot_registries.py next to the checker, so registries are not checked (GS-DEP-REGPIP-001)"
+          fi
+          exit "${status}"
 
       - name: Lint relative markdown links
         id: links

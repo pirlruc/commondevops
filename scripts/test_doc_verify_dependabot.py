@@ -1,7 +1,7 @@
 """common-doc-verify checks the Dependabot file of the caller (CMN-AUDIT22-001-T13).
 
-The checker is in the private scaffold, which CI cannot read, so a stub stands
-for it. The tests cover what the step does around the script.
+The checker is in the private scaffold, so a stub stands for it. The tests cover
+what the step does around it.
 """
 
 from __future__ import annotations
@@ -15,6 +15,10 @@ from release_steps import WORKFLOWS, step
 
 STEP = "Dependabot policy"
 SCRIPT = "check-dependabot-from.py"
+REGISTRIES = "dependabot_registries.py"
+SCRIPTS = Path(__file__).resolve().parent
+PROFILE = "docs/guardrails/supply-chain/profile.thresholds.yml"
+COPY = "_commondevops/scripts/supply-chain.profile.thresholds.yml"
 
 
 def workflow() -> dict:
@@ -55,6 +59,7 @@ def caller(tmp_path: Path) -> Path:
         (tmp_path / folder).mkdir(parents=True)
     (tmp_path / ".github" / "dependabot.yml").write_text("version: 2\nupdates: []\n")
     (tmp_path / "_commondevops" / "scripts" / "requirements.txt").write_text("")
+    (tmp_path / COPY).write_text("dependency_update_cooldown_days: 7\n")
     for tool, body in (("python", 'exec sh "$@"'), ("pip", ":")):
         stub = tmp_path / ".ci-venv" / "bin" / tool
         stub.write_text(f"#!/bin/sh\n{body}\n")
@@ -62,10 +67,15 @@ def caller(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def checker(caller: Path, folder: str, status: int = 0) -> None:
-    """Write a stub of the checker that prints its path and argument."""
+def checker(caller: Path, folder: str, status: int = 0, registries: int | None = 0) -> None:
+    """Write stubs of the checker and, unless None, of the registry check.
+
+    Each prints its path and argument and exits with the given status.
+    """
     (caller / folder).mkdir(parents=True, exist_ok=True)
     (caller / folder / SCRIPT).write_text(f'echo "ran $0 $1"\nexit {status}\n')
+    if registries is not None:
+        (caller / folder / REGISTRIES).write_text(f'echo "ran $0 $1"\nexit {registries}\n')
 
 
 def run(caller: Path, **env: str) -> tuple[int, str]:
@@ -94,14 +104,31 @@ def test_the_search_order(caller: Path, present: list[str], chosen: str) -> None
     """scripts_dir wins over scripts/, which wins over the scaffold. The root is the argument."""
     for folder in present:
         checker(caller, folder)
-    assert run(caller, SCRIPTS_DIR="tools") == (0, f"ran {chosen}/{SCRIPT} .\n")
+    status, log = run(caller, SCRIPTS_DIR="tools")
+    assert (status, log.splitlines()[-2:]) == (0, [f"ran {chosen}/{SCRIPT} .", f"ran {chosen}/{REGISTRIES} ."])
 
 
-@pytest.mark.parametrize("status", [0, 1])
-def test_the_result_of_the_checker_is_the_result_of_the_step(caller: Path, status: int) -> None:
-    """A finding fails the step."""
-    checker(caller, "scripts", status)
-    assert run(caller)[0] == status
+@pytest.mark.parametrize(("status", "registries", "code"), [(0, 0, 0), (1, 0, 1), (0, 1, 1)])
+def test_either_check_fails_the_step(caller: Path, status: int, registries: int, code: int) -> None:
+    """Both checks run, also after a finding of the first."""
+    checker(caller, "scripts", status, registries)
+    result, log = run(caller)
+    assert result == code
+    assert f"scripts/{REGISTRIES} ." in log
+
+
+def test_a_checker_without_a_registry_check(caller: Path) -> None:
+    """The log says that the registries were not checked."""
+    checker(caller, "scripts", registries=None)
+    status, log = run(caller)
+    assert status == 0
+    assert f"::notice::no {REGISTRIES} next to the checker" in log
+
+
+def test_commondevops_is_not_searched(caller: Path) -> None:
+    """The checker is the caller's, from its scaffold pin."""
+    checker(caller, "_commondevops/scripts")
+    assert run(caller)[0] == 1
 
 
 def test_without_the_script(caller: Path) -> None:
@@ -122,3 +149,29 @@ def test_a_caller_without_a_dependabot_file(caller: Path) -> None:
     status, log = run(caller)
     assert status == 0
     assert "::notice::" in log
+
+
+def test_the_profile_of_commondevops_stands_in(caller: Path) -> None:
+    """A caller without the guardrails pin gets the copy, and the log says so."""
+    checker(caller, "scripts")
+    status, log = run(caller)
+    assert status == 0
+    assert "::notice::the cooldown floor comes from commondevops's copy" in log
+    assert (caller / PROFILE).read_text() == (caller / COPY).read_text()
+
+
+def test_the_profile_of_the_caller_is_kept(caller: Path) -> None:
+    """A checked-out pin wins."""
+    checker(caller, "scripts")
+    (caller / PROFILE).parent.mkdir(parents=True)
+    (caller / PROFILE).write_text("dependency_update_cooldown_days: 3\n")
+    status, log = run(caller)
+    assert status == 0
+    assert "cooldown floor" not in log
+    assert (caller / PROFILE).read_text() == "dependency_update_cooldown_days: 3\n"
+
+
+def test_the_copy_matches_the_pinned_cooldown() -> None:
+    """The copy that stands in holds the value of the pinned guardrails (SC-DEP-006)."""
+    copy = yaml.safe_load((SCRIPTS / "supply-chain.profile.thresholds.yml").read_text())
+    assert copy["dependency_update_cooldown_days"] == 7
