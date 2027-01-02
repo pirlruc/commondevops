@@ -78,6 +78,7 @@ or the reusable job fails at startup with no useful callee message.
 | `common-deviation-reminder.yml` | `contents: read`, `issues: write` |
 | `common-eol-watch.yml` | `contents: read`, `issues: write` |
 | `common-scan-upload.yml` | `contents: read`, `actions: read`, `id-token: write` |
+| `common-guardrails-report.yml` | `contents: read`, `id-token: write` |
 | `common-fleet-liveness.yml` | `contents: read` |
 | `common-image-guard.yml` | `pull-requests: read` |
 | `common-version-preflight.yml` | `contents: read` |
@@ -914,6 +915,47 @@ Secrets `cf_access_client_id` and `cf_access_client_secret` are optional, and go
 together. A manual run (`workflow_dispatch`) reads them from the repository
 secrets `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. The script reads every header from its environment and hands it to curl
 on standard input, so no token is in an argument or in the log.
+
+## `common-guardrails-report.yml`
+
+Reports `docs/guardrail-deviations.yml` of the caller to Forseti with
+`NjordLabs/forseti-report-action`, pinned by commit (REL-PUB-007). The job proves
+itself with its GitHub identity token, so the caller stores no API key. It replaces
+a copied `guardrails-report.yml`, and a new release of the action changes this file only.
+
+Only a run on a tag sends a report, so a branch push sends nothing. The caller holds
+the tag glob: use the glob of its release tags, so every release tag is reported.
+An address that does not answer (no connection, or HTTP 502, 503, 504 or 52x) warns
+and passes. A refused report fails the job, as does a job without `id-token: write`.
+
+```yaml
+on:
+  push:
+    tags:
+      - "v[0-9]*.[0-9]*.[0-9]*"
+
+permissions: {}
+
+jobs:
+  report:
+    permissions:
+      contents: read
+      id-token: write
+    uses: pirlruc/commondevops/.github/workflows/common-guardrails-report.yml@<sha> # <tag>
+    with:
+      forseti_url: ${{ vars.FORSETI_URL }}
+    secrets:
+      cf_access_client_id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+      cf_access_client_secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+```
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `forseti_url` | `""` | https address of Forseti. Empty sends nothing, with a notice |
+
+Secrets `cf_access_client_id` and `cf_access_client_secret` are optional, and go
+together. A manual run reads them from the repository secrets `CF_ACCESS_CLIENT_ID`
+and `CF_ACCESS_CLIENT_SECRET`.
 
 ## `common-eol-watch.yml`
 

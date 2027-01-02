@@ -371,6 +371,11 @@ cases:
     # nothing. scripts/test_upload_scans.py covers an accepting, a refusing and an unreachable server.
     pass: {url: "https://findings.invalid"}
     fail: {url: "http://findings.invalid"}
+  common-guardrails-report:
+    # A harness run is on a branch, so the passing call checks its input and sends nothing.
+    # scripts/test_guardrails_report.py covers a server that answers and one that does not.
+    pass: {forseti_url: "https://findings.invalid"}
+    fail: {forseti_url: "http://findings.invalid"}
   common-eol-watch:
     # The harness must not write issues, so the passing call only lists them.
     pass: {product: python, versions_file: eol/good.txt, dry_run: true, concurrency_suffix: pass}
