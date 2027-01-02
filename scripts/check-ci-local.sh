@@ -26,6 +26,6 @@ echo "==> agent instructions"
 
 # The scaffold is private, so CI cannot compare this copy (CMN-LEAKLOGIN-001).
 echo "==> contract_lock.py is the copy of the scaffold"
-sed '2,3d' scripts/contract_lock.py | cmp - .github/scaffold/scripts/contract_lock.py
+sed '2d' scripts/contract_lock.py | cmp - .github/scaffold/scripts/contract_lock.py
 
 exec .venv/bin/python scripts/run_ops_local.py .github/workflows/devops-ci.yml "$@"

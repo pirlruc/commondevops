@@ -1,15 +1,18 @@
-# Vendored from pirlruc/github-scaffold@1.23.0 (6147210a9d803e4d94833f325843cd50dc27fa9b).
+# Vendored from pirlruc/github-scaffold@1.25.4 (dc4d338a0062671ee3e21fb945ca6c7edddd2408).
 """Create or update one GitHub issue from a manifest entry."""
 
 from __future__ import annotations
 
+import sys
 import time
 
 from issues_sync.checkboxes import preserve_checks
+from issues_sync.dropped import dropped_lines
 from issues_sync.edit import edit_issue_cmd
-from issues_sync.github import create_issue, issue_body
-from issues_sync.index import find_issue_by_code
+from issues_sync.github import create_issue, issue_body, set_milestone
+from issues_sync.index import find_issue_by_code, issue_item
 from issues_sync.process import WRITE_DELAY_SECONDS, run
+from issues_sync.stale import differences
 
 
 def update_issue(
@@ -20,9 +23,24 @@ def update_issue(
     labels: list[str],
     milestone: str | None,
 ) -> None:
-    """Refresh title, body, managed labels, and milestone."""
-    run(edit_issue_cmd(repo, number, title, body, labels, milestone), retry=False)
+    """Refresh title, body and managed labels, and the milestone when one is given."""
+    run(edit_issue_cmd(repo, number, title, body, labels), retry=False)
     time.sleep(WRITE_DELAY_SECONDS)
+    if milestone:
+        set_milestone(repo, number, milestone)
+
+
+def _refuse(kind: str, number: int, title: str, lost: list[str], stats: dict[str, int]) -> None:
+    """Report an update that would drop text, and count it (GS-TASKTEXT-001)."""
+    shown = "".join(f"\n  {line}" for line in lost[:5])
+    more = f"\n  and {len(lost) - 5} more" if len(lost) > 5 else ""
+    print(
+        f"error: not updating {kind.lower()} #{number}: {title}; the update would drop "
+        f"{len(lost)} line(s) that only GitHub holds. Move the text into the manifest "
+        f"(a task takes description), then run again:{shown}{more}",
+        file=sys.stderr,
+    )
+    stats["refused"] = stats.get("refused", 0) + 1
 
 
 def upsert_issue(
@@ -44,10 +62,17 @@ def upsert_issue(
         return _create_missing(
             repo, kind, title, body, labels, milestone, dry_run, stats, created_key
         )
-    if update:
-        _refresh_existing(repo, number, kind, title, body, labels, milestone, dry_run, stats)
-        return number
-    print(f"exists {kind.lower()} #{number}: {title}")
+    changed = differences(issue_item(repo, number), title, body, labels, milestone)
+    if not changed:
+        print(f"unchanged {kind.lower()} #{number}: {title}")
+    elif update:
+        # An unchanged milestone is not written again.
+        target = milestone if "milestone" in changed else None
+        _refresh_existing(repo, number, kind, title, body, labels, target, dry_run, stats)
+    else:
+        # GS-SYNCSTALE-001: a change that only --update writes is named, not hidden.
+        print(f"stale {kind.lower()} #{number}: {title} ({', '.join(changed)}); run with --update")
+        stats["stale"] += 1
     return number
 
 
@@ -84,10 +109,17 @@ def _refresh_existing(
     dry_run: bool,
     stats: dict[str, int],
 ) -> None:
-    """Update an existing issue when ``--update`` is set."""
-    written = body
+    """Update an existing issue when ``--update`` is set, unless that would lose text."""
+    if dry_run:
+        current = str((issue_item(repo, number) or {}).get("body") or "")
+    else:
+        current = issue_body(repo, number)
+    lost = dropped_lines(current, body)
+    if lost:
+        _refuse(kind, number, title, lost, stats)
+        return
     if not dry_run:
-        written = preserve_checks(body, issue_body(repo, number))
+        written = preserve_checks(body, current)
         update_issue(repo, number, title, written, labels, milestone)
         print(f"updated {kind.lower()} #{number}: {title}")
     else:

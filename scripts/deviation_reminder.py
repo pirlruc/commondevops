@@ -30,7 +30,7 @@ def _date(entry: dict[str, Any]) -> dt.date:
     value = entry.get("review")
     # A datetime is also a date, and it does not compare with one.
     if isinstance(value, dt.datetime):
-        raise ValueError(f"{entry.get('id')}: review is a date and a time, write YYYY-MM-DD")
+        raise TypeError(f"{entry.get('id')}: review is a date and a time, write YYYY-MM-DD")
     if isinstance(value, dt.date):
         return value
     try:

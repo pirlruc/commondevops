@@ -1,4 +1,4 @@
-# Vendored from pirlruc/github-scaffold@1.23.0 (6147210a9d803e4d94833f325843cd50dc27fa9b).
+# Vendored from pirlruc/github-scaffold@1.25.4 (dc4d338a0062671ee3e21fb945ca6c7edddd2408).
 """Create, update, and link GitHub issues from a manifest."""
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from typing import Any
 
 from issues_sync.format import format_epic_body, format_task_body
 from issues_sync.graphql import add_sub_issue, current_parent
-from issues_sync.index import find_issue_by_code
+from issues_sync.index import find_issue_by_code, forget_issue_index
 from issues_sync.labels import EPIC_LABELS, TASK_LABELS
 from issues_sync.manifest import (
     default_deviations_path,
@@ -28,6 +28,7 @@ def empty_stats() -> dict[str, int]:
         "epics_created": 0,
         "tasks_created": 0,
         "updated": 0,
+        "stale": 0,
         "linked": 0,
         "closed": 0,
         "rejected": 0,
@@ -116,6 +117,7 @@ def sync_task(
     """Upsert one task, optionally link it to an epic, and apply status."""
     tid = str(task["id"])
     task_title = f"Task: [{tid}] {task['title']}"
+    refused = stats.get("refused", 0)
     task_num = upsert_issue(
         repo,
         "Task",
@@ -128,6 +130,8 @@ def sync_task(
         update,
         stats,
     )
+    if stats.get("refused", 0) > refused:
+        return
     if epic_id is not None:
         _link_task(repo, epic_num, task_num, epic_id, tid, dry_run, stats)
     _apply_item_status(repo, task_num, task, dry_run, stats)
@@ -145,6 +149,7 @@ def sync_epic(
     """Upsert one epic, its tasks, links, and status."""
     eid = str(epic["id"])
     epic_title = f"Epic: [{eid}] {epic['title']}"
+    refused = stats.get("refused", 0)
     epic_num = upsert_issue(
         repo,
         "Epic",
@@ -157,9 +162,11 @@ def sync_epic(
         update,
         stats,
     )
+    epic_refused = stats.get("refused", 0) > refused
     for task in epic.get("tasks") or []:
         sync_task(repo, task, epic_num, ms_name, dry_run, update, stats, epic_id=eid)
-    _apply_item_status(repo, epic_num, epic, dry_run, stats)
+    if not epic_refused:
+        _apply_item_status(repo, epic_num, epic, dry_run, stats)
 
 
 def _sync_milestone(
@@ -187,6 +194,8 @@ def sync_repo(
     guardrails_root: Path | None = None,
 ) -> dict[str, int]:
     """Sync one manifest to GitHub and return counters."""
+    # A second run in one process must not read the index of the first (GS-BUG-08).
+    forget_issue_index(repo)
     data = load_manifest(
         yaml_path, deviations_path=deviations_path, guardrails_root=guardrails_root
     )

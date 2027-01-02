@@ -1,4 +1,4 @@
-# Vendored from pirlruc/github-scaffold@1.23.0 (6147210a9d803e4d94833f325843cd50dc27fa9b).
+# Vendored from pirlruc/github-scaffold@1.25.4 (dc4d338a0062671ee3e21fb945ca6c7edddd2408).
 """GitHub CLI process helpers: retry, JSON, and repo slug inference."""
 
 from __future__ import annotations
@@ -16,7 +16,8 @@ from issues_sync.retry import (
     retry_sleep_seconds,
 )
 
-GITHUB_SLUG = re.compile(r"(?:github\.com[:/])(?P<owner>[^/]+)/(?P<name>[^/.]+?)(?:\.git)?$")
+# A repository name may hold dots, such as .github (GS-BUG-05).
+GITHUB_SLUG = re.compile(r"(?:github\.com[:/])(?P<owner>[^/]+)/(?P<name>[^/\s]+?)(?:\.git)?/?$")
 
 __all__ = [
     "WRITE_DELAY_SECONDS",

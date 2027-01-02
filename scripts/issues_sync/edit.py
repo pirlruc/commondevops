@@ -1,5 +1,8 @@
-# Vendored from pirlruc/github-scaffold@1.23.0 (6147210a9d803e4d94833f325843cd50dc27fa9b).
-"""Build ``gh issue edit`` argv for title, body, labels, and milestone."""
+# Vendored from pirlruc/github-scaffold@1.25.4 (dc4d338a0062671ee3e21fb945ca6c7edddd2408).
+"""Build ``gh issue edit`` argv for title, body, and labels.
+
+The milestone is set by ``github.set_milestone``: ``--milestone`` finds open milestones only.
+"""
 
 from __future__ import annotations
 
@@ -13,7 +16,6 @@ def edit_issue_cmd(
     title: str,
     body: str,
     labels: list[str],
-    milestone: str | None,
 ) -> list[str]:
     """Return the ``gh issue edit`` command for one update."""
     cmd = [
@@ -34,6 +36,4 @@ def edit_issue_cmd(
         cmd.extend(["--add-label", label])
     for label in sorted((current & MANAGED_LABELS) - desired):
         cmd.extend(["--remove-label", label])
-    if milestone:
-        cmd.extend(["--milestone", milestone])
     return cmd

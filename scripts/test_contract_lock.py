@@ -1,4 +1,4 @@
-# Vendored from github-scaffold 1.23.0 tests/test_contract_lock.py.
+# Vendored from github-scaffold 1.25.4 tests/test_contract_lock.py, with the imports in the order of this repository.
 """The contract lock fails on a changed file, a changed release, and an unsafe path."""
 
 from __future__ import annotations

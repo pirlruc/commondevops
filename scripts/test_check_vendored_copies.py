@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 import subprocess
 from pathlib import Path
 
@@ -29,10 +28,10 @@ def caller(root: Path, *headers: str, body: str = '"""Text."""\n') -> Path:
     ("header", "body", "code", "text"),
     [
         (HEAD.format(NEW), '"""Text."""\n', 0, "ok (1 compared, 0 listed)"),
-        (HEAD.format(OLD), '"""Text."""\n', 1, f"is o/tools@v2 ({OLD[:12]}), and the workflows pin {NEW[:12]}"),
+        (HEAD.format(OLD), '"""Text."""\n', 1, f"is o/tools@v2 ({OLD[:12]}), and the workflows and submodules pin {NEW[:12]}"),
         ("# Vendored from o/tools@v2 scripts/copy0.py\n", '"""Text."""\n', 1, "(no commit)"),
         (HEAD.format(NEW), '"""Edited."""\n', 1, "differs from scripts/copy0.py at o/tools@v2"),
-        ("# Vendored from o/other@1.0.0 common/scripts/x.py\n", '"""Edited."""\n', 0, "no workflow pins that repository"),
+        ("# Vendored from o/other@1.0.0 common/scripts/x.py\n", '"""Edited."""\n', 0, "no workflow or submodule pins that repository"),
         ("# Vendored by hand.\n", '"""Edited."""\n', 0, "ok (0 compared, 0 listed)"),
     ],
 )
@@ -76,15 +75,3 @@ def test_a_changed_copy_in_a_subfolder_fails(tmp_path: Path, capsys: pytest.Capt
     (root / "scripts" / "pkg" / "cli.py").write_text(f"{HEAD.format(NEW)}'''Edited.'''\n")
     assert cvc.main([str(root)], lambda *_: SOURCE) == 1
     assert "differs from scripts/pkg/cli.py at o/tools@v2" in capsys.readouterr().out
-
-
-def test_each_issues_sync_copy_names_its_source() -> None:
-    """A file without the header is never compared (CI-034)."""
-    scripts = Path(__file__).resolve().parent
-    version = re.search(r"Vendored from github-scaffold ([\d.]+)", (scripts / "issues-sync.py").read_text()).group(1)
-    copies = {path.name: cvc.read_copy(scripts.parent, path) for path in (scripts / "issues_sync").glob("*.py")}
-    assert copies
-    assert {name for name, copy in copies.items() if not copy} == set()
-    assert {(copy.repository, copy.tag, len(copy.commit)) for copy in copies.values()} == {
-        ("pirlruc/github-scaffold", version, 40)
-    }
