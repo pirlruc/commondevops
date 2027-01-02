@@ -59,8 +59,7 @@ permissions: {}
 
 # Never cancelled: a cancelled run leaves a comment without the close (CI-002).
 concurrency:
-  group: >-
-    call-main-health-${{ github.workflow }}-${{ github.ref }}-${{ inputs.concurrency_suffix }}
+  group: call-main-health-${{ github.workflow }}-${{ github.ref }}-${{ inputs.concurrency_suffix }}
   cancel-in-progress: false
 
 jobs:

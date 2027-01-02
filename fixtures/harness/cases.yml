@@ -380,6 +380,9 @@ cases:
     # The harness must not write issues, and its branch is not the default one.
     pass: {results: '{"a": {"result": "failure"}}', dry_run: true, concurrency_suffix: pass}
     fail: {results: '{}', dry_run: true, concurrency_suffix: fail}
+  common-green-main:
+    fail: {workflows: "not a workflow"}
+    why: A pass needs green runs on the default branch of the caller. scripts/test_green_main.py covers it.
   common-eol-watch:
     # The harness must not write issues, so the passing call only lists them.
     pass: {product: python, versions_file: eol/good.txt, dry_run: true, concurrency_suffix: pass}

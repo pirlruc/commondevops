@@ -77,6 +77,7 @@ or the reusable job fails at startup with no useful callee message.
 | `common-policy.yml` | `contents: read`, `actions: read` |
 | `common-deviation-reminder.yml` | `contents: read`, `issues: write` |
 | `common-main-health.yml` | `contents: read`, `issues: write` |
+| `common-green-main.yml` | `contents: read`, `actions: read` |
 | `common-eol-watch.yml` | `contents: read`, `issues: write` |
 | `common-scan-upload.yml` | `contents: read`, `actions: read`, `id-token: write` |
 | `common-guardrails-report.yml` | `contents: read`, `id-token: write` |
@@ -934,6 +935,40 @@ nothing. Call it as the last job:
 |-------|---------|-------|
 | `results` | required | `toJSON(needs)`. A value without a job fails |
 | `dry_run` | `false` | Print the changes and write no issue |
+
+## `common-green-main.yml`
+
+Holds a release until the default branch is green at the released commit (CI-084,
+REL-PUB-001). For each workflow it takes the newest completed run on the default
+branch whose commit is the released one or an ancestor of it, and that run has to
+be a success. A later run, a run of a pull request and a skipped run are passed
+over, and any other conclusion, also `cancelled`, fails. A workflow that is named
+and has no such run fails, as does an answer that cannot be read (CI-035). A run
+of the released commit that is still going is not waited for.
+
+Put it in front of the job that tags or publishes:
+
+```yaml
+jobs:
+  green-main:
+    permissions:
+      contents: read
+      actions: read
+    uses: pirlruc/commondevops/.github/workflows/common-green-main.yml@<sha> # <tag>
+    with:
+      workflows: ci.yml
+
+  publish:
+    needs: [green-main]
+    # the job that creates the release
+```
+
+| Input | Default | Notes |
+|-------|---------|-------|
+| `workflows` | `""` | File names below `.github/workflows`, separated by spaces or lines. Empty means every active workflow that has a run on the default branch |
+
+`common-version-preflight.yml` does not do this check, because the extra
+`actions: read` would stop every caller that does not grant it.
 
 ## `common-scan-upload.yml`
 
