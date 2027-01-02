@@ -125,6 +125,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Known pitfalls
 
+- **Dependabot policy in this repository:** `common-doc-verify` has `run_dependabot_policy`, but `devops-ci.yml` does not turn it on, so CMN-AUDIT22-001-T13 is open. The checker is in the private scaffold, this repository has no copy under `scripts/`, and `ops-repo-ci` forwards neither the input nor a `scaffold_token`. Turning it on needs a vendored copy of the checker and its `dependabot_*.py` modules, or a token that reads github-scaffold. The job does not check out `docs/guardrails`, so the cooldown floor there is 1 day, not the SC-DEP-006 value.
 - **Dependabot and a job image:** `secrets-sast` and infra lint log in with the job token on a Dependabot run. An image that only `container_token` can pull would fail there, so the job's own `if:` still skips a Dependabot run whose `container_image` starts with `ghcr.io/pirlruc/` (the default included); a public image gets the scans. A fallback to the runner (`image: ''`) was not taken: it edits the `image:` line, and the suppression check then asks for a cited deviation for its `zizmor` comment. The harness runs on a push, so `scripts/test_dependabot_scans.py` covers the author. No real Dependabot run of 6.35.0 is observed yet.
 - **Missing event field:** a GitHub expression turns null and false into 0, so `github.event.repository.private == false` is true when the field is missing. Read the visibility from the API (`gh api repos/<repo> --jq .visibility`) and treat an error as not public.
 - **Hash-lock resolution:** pip ignores `--python-version` for environment markers. `check_hash_locks.py` makes an empty uv venv of the target Python and runs `uv pip install --dry-run --require-hashes` against it. A lock compiled with `--override` and installed with `--no-deps` does not resolve this way, so `scripts/requirements.txt` is not listed.
@@ -249,6 +250,7 @@ python3 .github/scaffold/scripts/issues-sync.py \
 
 ## Recent history
 
+- 2027-01-02: `feature-wave22-deppolicy` adds the `run_dependabot_policy` input of `common-doc-verify` (CMN-AUDIT22-001-T13). Not released.
 - 2027-01-01: **6.35.0** prepared on `feature-depbotskip` (docs_repos_wave_10): Dependabot pull requests run `secrets-sast` and infra lint (CMN-DEPBOTSKIP-001), and three new Epics and three amendments are in `docs/issues.yml`. Not tagged yet, and the issues are not synced.
 - 2026-12-30: **v6.34.0** (docs_repos_wave_8) adds `common-scan-upload`, which sends the report artifacts of a default-branch run to DefectDojo with the job's identity token (CMN-SCANUPLOAD-001). It adopts 19 orphan Epics that other waves had filed into this repository without the manifest. No image was republished.
 - 2026-12-23: **v6.33.0** (ops wave 21) refuses a branch name as `scripts_ref` in every reusable, adds `common-eol-watch` and `common-restore-check`, an SBOM input, tenant identities, `check_vendored_copies`, an artifact retention rule, and local runs of calls with `needs`. Pins containerdevops 6.27.0. No image was republished.
@@ -377,4 +379,4 @@ python3 .github/scaffold/scripts/issues-sync.py \
   releases `2.0.2` (prefer over `2.0.1`).
 - 2026-08-11: split ci-base → ci-lint + ci-supply-chain; release `2.0.0`.
 
-*Last updated: 2027-01-01 — 6.35.0 prepared (Dependabot runs are scanned); after the merge, sync the issues and tag. One deviation is open (CI-034, review 2027-03-31).*
+*Last updated: 2027-01-02*
