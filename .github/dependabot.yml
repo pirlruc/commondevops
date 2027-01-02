@@ -145,4 +145,17 @@ updates:
     cooldown:
       default-days: 7
 
+  # markdownlint-cli2 of the doc lint (common-doc-verify.yml). Callers run this
+  # lock, so it takes the same cadence as the images (SC-DEP-001).
+  - package-ecosystem: npm
+    directory: /scripts/markdownlint
+    patterns: ["*"]
+    multi-ecosystem-group: all-dependencies
+    cooldown:
+      default-days: 7
+    groups:
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
 # last-manual-retrigger: 2026-11-14T15:10Z
