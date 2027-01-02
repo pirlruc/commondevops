@@ -23,7 +23,7 @@ def _is_valid_diff_path(path: str) -> bool:
     return bool(path) and path != "/dev/null"
 
 
-def _header_path(raw: str) -> str:
+def _header_path(raw: str, sign: str) -> str:
     """Return the path of a ``---`` or ``+++`` header without its prefix.
 
     Git ends a name that holds a space with a TAB, and writes a name with a
@@ -31,6 +31,7 @@ def _header_path(raw: str) -> str:
 
     Args:
         raw: Header text after the marker.
+        sign: ``-`` on a ``---`` header, ``+`` on a ``+++`` header.
 
     Returns:
         Repo-relative path, or ``/dev/null``.
@@ -39,7 +40,7 @@ def _header_path(raw: str) -> str:
     if len(path) > 1 and path.startswith('"') and path.endswith('"'):
         octets = path[1:-1].encode("utf-8").decode("unicode_escape").encode("latin-1")
         path = octets.decode("utf-8", errors="replace")
-    return path.removeprefix("a/").removeprefix("b/")
+    return path.removeprefix("a/" if sign == "-" else "b/")
 
 
 def _diff_lines(diff: str) -> Iterator[tuple[str, str, str]]:
@@ -65,7 +66,7 @@ def _diff_lines(diff: str) -> Iterator[tuple[str, str, str]]:
         elif line.startswith("@@"):
             in_hunk = True
         elif not in_hunk and line.startswith(("+++ ", "--- ")):
-            paths[line[0]] = _header_path(line[4:])
+            paths[line[0]] = _header_path(line[4:], line[0])
             yield line[:3], paths[line[0]], ""
         elif line[:1] in paths and _is_valid_diff_path(paths[line[0]]):
             yield line[0], paths[line[0]], line[1:]
