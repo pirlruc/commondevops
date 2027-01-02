@@ -601,6 +601,11 @@ JSON value for `runs-on`. The default is the hosted `ubuntu-24.04` label.
 workflows of this repository that they call, not to the containerdevops rescans
 of the orchestrator. macOS jobs keep their own label.
 
+`common-token-audit` takes `scorecard_token`, `guardrails_token`,
+`containerdevops_token`, `checkout_token`, `packages_token` (a token that only
+reads packages) and `release_token`, all optional, and names each with its end
+date.
+
 ## `common-tofu-verify.yml`
 
 Runs `scripts/check-tofu.sh` inside the caller-supplied `ci-iac` image:
