@@ -543,6 +543,12 @@ calls are named `<workflow>-<mode>-pass` and `<workflow>-<mode>-fail`, and a mod
 without both calls and without `why` stops the harness (CMN-HARNESSMODE-001).
 `needs` in a pair names a call that ends before its passing call starts.
 
+`actor` in a pair runs its calls as that actor, such as `dependabot[bot]`, who
+is also the author of the pull request. `open_issues` gives each call, `pass`
+and `fail`, the titles that a stand-in `gh` lists as open issues. `local` runs
+these calls in one runner per actor and list. `push` leaves them out, because
+GitHub cannot fake either.
+
 ## Local parity via `scripts_ref` (CMN-WF-004)
 
 Consumers should not copy `check-ci-docker.sh`. Pin this repo, sparse-checkout

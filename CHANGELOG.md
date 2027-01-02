@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- Caller harness: a pair can name an `actor` and `open_issues`, which a local run applies with `run_ops_local.py --actor` and a stand-in `gh`; a push leaves such calls out.
+- Caller harness: calls of `common-doc-verify` and `common-policy` as `dependabot[bot]` without secrets (CMN-BOTCHECKS-001).
+- Caller harness: calls of `common-scaffold-verify` for `orphans: fail` and `orphans: warn` (CMN-ORPHAN-001).
+
 ### Fixed
 
 - `common-dependency-review`: a denied `*-only` licence no longer fails a package under the `*-or-later` form, and `X-only AND MIT` no longer passes a denied `X-only`. The action gets no deny list; `scripts/dependency_licenses.py` compares the same changes, and each form is denied by its own name, so an entry `X-or-later` no longer reaches another version (CMN-DEPLICENSE-001, SC-LIC-001).
