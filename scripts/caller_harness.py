@@ -64,10 +64,15 @@ class Source:
         path = self.root / ".github" / "workflows" / f"{name}.yml"
         return dict(yaml.safe_load(path.read_text(encoding="utf-8")))
 
+    def triggers(self, name: str) -> dict[str, Any]:
+        """Return the ``on`` of a workflow. YAML reads a bare ``on`` key as True."""
+        workflow = self.workflow(name)
+        return dict(workflow.get("on", workflow.get(True)))
+
     def interface(self, name: str) -> tuple[set[str], dict[str, str]]:
         """Return the inputs of a reusable workflow and the permissions of its jobs."""
         workflow = self.workflow(name)
-        inputs = set((workflow[True].get("workflow_call") or {}).get("inputs") or {})
+        inputs = set((self.triggers(name).get("workflow_call") or {}).get("inputs") or {})
         permissions: dict[str, str] = {}
         for job in workflow["jobs"].values():
             for scope, level in (job.get("permissions") or {}).items():
@@ -77,7 +82,7 @@ class Source:
     def reusable(self) -> set[str]:
         """Return the names of the workflows that another repository can call."""
         names = (path.stem for path in (self.root / ".github" / "workflows").glob("*.yml"))
-        return {name for name in names if "workflow_call" in self.workflow(name)[True]}
+        return {name for name in names if "workflow_call" in self.triggers(name)}
 
     def gaps(self) -> list[str]:
         """Return one line for each reusable workflow without its cases, and each case without a workflow."""
@@ -186,14 +191,17 @@ def render(source: Source, folder: Path, sha: str, repository: str) -> None:
     git(folder, "remote", "add", "origin", f"https://github.com/{repository}.git")
     for target, origin in (data.get("copy") or {}).items():
         copy_files(source.root / origin, folder / target, [])
-    for files in ({**data["files"], ".github/workflows/caller-harness.yml": workflow}, data.get("changes") or {}):
+    commits = ({**data["files"], ".github/workflows/caller-harness.yml": workflow}, data.get("changes") or {})
+    for number, files in enumerate(commits):
         for name, text in files.items():
             path = folder / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
         git(folder, "add", "-A")
         git(folder, *IDENTITY, "commit", "-q", "--allow-empty", "-m", "test: caller harness")
-        git(folder, "update-ref", "refs/remotes/origin/main", "HEAD")
+        # Only the first commit is the base, so the changes show in a comparison with it.
+        if number == 0:
+            git(folder, "update-ref", "refs/remotes/origin/main", "HEAD")
 
 
 def run_local(source: Source, folder: Path) -> int:

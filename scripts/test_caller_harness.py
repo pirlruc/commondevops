@@ -73,6 +73,18 @@ def test_the_rendered_repository_has_two_commits(tmp_path: Path) -> None:
     assert ch.git(tmp_path, "rev-list", "--count", "HEAD") == "2"
     assert ch.git(tmp_path, "branch", "--show-current") == f"feature-harness-{SHA[:12]}"
     assert "paths: {}" not in ch.git(tmp_path, "show", "HEAD~1:api/bad.yaml")
+    # The local runner compares with this base, so it has to stay before the changes.
+    assert ch.git(tmp_path, "rev-parse", "origin/main") == ch.git(tmp_path, "rev-parse", "HEAD~1")
+
+
+def test_a_quoted_on_key_is_read(tmp_path: Path) -> None:
+    """YAML reads a bare ``on`` as True and a quoted one as a string."""
+    folder = tmp_path / ".github" / "workflows"
+    folder.mkdir(parents=True)
+    (folder / "w.yml").write_text('"on":\n  workflow_call:\n    inputs:\n      a: {type: string}\njobs: {}\n')
+    source = ch.Source(root=tmp_path)
+    assert source.reusable() == {"w"}
+    assert source.interface("w") == ({"a"}, {})
 
 
 def finished(stdout: str) -> Any:
