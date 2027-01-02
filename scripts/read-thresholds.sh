@@ -13,8 +13,25 @@ if [[ -z "${LINE}" ]]; then
 	echo "missing threshold key '${KEY}' in ${FILE}" >&2
 	exit 1
 fi
-# Strip inline comments after the value
-VALUE="$(awk '{print $2}' <<<"${LINE}" | tr -d '\r')"
+# The value is what follows the key, without an unquoted trailing comment and
+# without the quotes around a quoted value.
+VALUE="${LINE#*:}"
+VALUE="${VALUE%$'\r'}"
+VALUE="${VALUE#"${VALUE%%[![:space:]]*}"}"
+double='^"([^"]*)"[[:space:]]*(#.*)?$'
+single="^'([^']*)'[[:space:]]*(#.*)?\$"
+comment='(^|[[:space:]])#.*$'
+if [[ "${VALUE}" =~ ${double} || "${VALUE}" =~ ${single} ]]; then
+	VALUE="${BASH_REMATCH[1]}"
+elif [[ "${VALUE}" == [\"\']* ]]; then
+	echo "unreadable quoted value of '${KEY}' in ${FILE}" >&2
+	exit 1
+else
+	if [[ "${VALUE}" =~ ${comment} ]]; then
+		VALUE="${VALUE%"${BASH_REMATCH[0]}"}"
+	fi
+	VALUE="${VALUE%"${VALUE##*[![:space:]]}"}"
+fi
 if [[ -z "${VALUE}" ]]; then
 	echo "empty threshold key '${KEY}' in ${FILE}" >&2
 	exit 1
