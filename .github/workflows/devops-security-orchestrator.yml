@@ -51,6 +51,11 @@ on:
         required: false
         type: string
         default: ""
+      runs_on:
+        description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
     secrets:
       scripts_token:
         required: false
@@ -80,6 +85,7 @@ jobs:
       blocking: ${{ inputs.blocking }}
       working_directory: .
       scripts_ref: ${{ inputs.scripts_ref != '' && inputs.scripts_ref || github.sha }}
+      runs_on: ${{ inputs.runs_on || '"ubuntu-24.04"' }}
     secrets:
       checkout_token: ${{ secrets.checkout_token }}
 
@@ -99,13 +105,14 @@ jobs:
       working_directory: .
       license_deny_list: "[]"
       scripts_ref: ${{ inputs.scripts_ref != '' && inputs.scripts_ref || github.sha }}
+      runs_on: ${{ inputs.runs_on || '"ubuntu-24.04"' }}
     secrets:
       checkout_token: ${{ secrets.checkout_token }}
 
   # A schedule event may carry no repository, and GitHub compares a missing
   # value with false as equal, so the event cannot decide (CMN-VISIBILITY-001).
   visibility:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -140,6 +147,7 @@ jobs:
     with:
       blocking: ${{ inputs.blocking && needs.visibility.outputs.public == 'true' }}
       publish_results: false
+      runs_on: ${{ inputs.runs_on || '"ubuntu-24.04"' }}
     secrets:
       repo_token: ${{ secrets.repo_token }}
 
@@ -149,6 +157,7 @@ jobs:
     uses: ./.github/workflows/common-token-audit.yml
     with:
       scripts_ref: ${{ inputs.scripts_ref != '' && inputs.scripts_ref || github.sha }}
+      runs_on: ${{ inputs.runs_on || '"ubuntu-24.04"' }}
     secrets:
       scorecard_token: ${{ secrets.repo_token }}
       guardrails_token: ${{ secrets.guardrails_token }}
@@ -161,7 +170,7 @@ jobs:
     if: >-
       github.event.pull_request.user.login != 'dependabot[bot]' &&
       (contains(inputs.rescans, 'release_image') || contains(inputs.posture_rescans, 'release_image'))
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -173,10 +182,13 @@ jobs:
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
           REPO: ${{ github.repository }}
+          JOB: ${{ toJSON(job) }}
         run: |
           ref="${SCRIPTS_REF}"
           if [ -z "${ref}" ]; then
-            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+            # REPO is the caller. The job context names the repository of this file.
+            self="$(printf '%s\n' "${JOB}" | sed -n 's/.*"workflow_repository": *"\([^"]*\)".*/\1/p')"
+            if [ "${REPO}" != "${self}" ]; then
               echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
               exit 1
             fi
@@ -290,7 +302,7 @@ jobs:
       (needs.supply-chain.result == 'success' || needs.supply-chain.result == 'failure') &&
       (needs.scorecard.result == 'success' || needs.scorecard.result == 'failure' || needs.scorecard.result == 'skipped') &&
       (needs.rescan.result == 'success' || needs.rescan.result == 'failure' || needs.rescan.result == 'skipped') }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -304,10 +316,13 @@ jobs:
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
           REPO: ${{ github.repository }}
+          JOB: ${{ toJSON(job) }}
         run: |
           ref="${SCRIPTS_REF}"
           if [ -z "${ref}" ]; then
-            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+            # REPO is the caller. The job context names the repository of this file.
+            self="$(printf '%s\n' "${JOB}" | sed -n 's/.*"workflow_repository": *"\([^"]*\)".*/\1/p')"
+            if [ "${REPO}" != "${self}" ]; then
               echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
               exit 1
             fi
@@ -364,3 +379,4 @@ jobs:
       results: ${{ toJSON(needs) }}
       advisory_jobs: '["posture"]'
       scripts_ref: ${{ inputs.scripts_ref != '' && inputs.scripts_ref || github.sha }}
+      runs_on: ${{ inputs.runs_on || '"ubuntu-24.04"' }}

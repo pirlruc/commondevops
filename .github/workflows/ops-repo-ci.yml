@@ -138,6 +138,11 @@ on:
         required: false
         type: string
         default: "3.13"
+      runs_on:
+        description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
+        required: false
+        type: string
+        default: '"ubuntu-24.04"'
     secrets:
       repo_token:
         required: false
@@ -166,6 +171,7 @@ jobs:
       scripts_ref: ${{ inputs.scripts_ref }}
       container_image: ${{ inputs.container_image }}
       mount_runner_git: ${{ inputs.mount_runner_git }}
+      runs_on: ${{ inputs.runs_on || '"ubuntu-24.04"' }}
 
   pins:
     permissions:
@@ -173,6 +179,7 @@ jobs:
     uses: ./.github/workflows/common-pins-verify.yml
     with:
       scripts_ref: ${{ inputs.scripts_ref }}
+      runs_on: ${{ inputs.runs_on || '"ubuntu-24.04"' }}
 
   docs:
     permissions:
@@ -188,6 +195,7 @@ jobs:
       pinned_link_lint: ${{ inputs.pinned_link_lint }}
       run_hygiene: true
       scripts_ref: ${{ inputs.scripts_ref }}
+      runs_on: ${{ inputs.runs_on || '"ubuntu-24.04"' }}
 
   secrets-sast:
     if: inputs.run_secrets
@@ -202,6 +210,7 @@ jobs:
       container_image: ${{ inputs.container_image }}
       install_runner_packages: ${{ inputs.install_runner_packages }}
       mount_runner_git: ${{ inputs.mount_runner_git }}
+      runs_on: ${{ inputs.runs_on || '"ubuntu-24.04"' }}
 
   scorecard:
     if: >-
@@ -217,12 +226,13 @@ jobs:
     with:
       blocking: ${{ inputs.scorecard_blocking }}
       publish_results: false
+      runs_on: ${{ inputs.runs_on || '"ubuntu-24.04"' }}
     secrets:
       repo_token: ${{ secrets.repo_token }}
 
   published-digests:
     if: inputs.check_published_digests
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -235,10 +245,13 @@ jobs:
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
           REPO: ${{ github.repository }}
+          JOB: ${{ toJSON(job) }}
         run: |
           ref="${SCRIPTS_REF}"
           if [ -z "${ref}" ]; then
-            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+            # REPO is the caller. The job context names the repository of this file.
+            self="$(printf '%s\n' "${JOB}" | sed -n 's/.*"workflow_repository": *"\([^"]*\)".*/\1/p')"
+            if [ "${REPO}" != "${self}" ]; then
               echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
               exit 1
             fi
@@ -274,7 +287,7 @@ jobs:
 
   nested-pins:
     if: inputs.nested_pin_repos != ''
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -287,10 +300,13 @@ jobs:
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
           REPO: ${{ github.repository }}
+          JOB: ${{ toJSON(job) }}
         run: |
           ref="${SCRIPTS_REF}"
           if [ -z "${ref}" ]; then
-            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+            # REPO is the caller. The job context names the repository of this file.
+            self="$(printf '%s\n' "${JOB}" | sed -n 's/.*"workflow_repository": *"\([^"]*\)".*/\1/p')"
+            if [ "${REPO}" != "${self}" ]; then
               echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
               exit 1
             fi
@@ -333,7 +349,7 @@ jobs:
 
   ignore-horizon:
     if: inputs.check_ignore_horizon
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -346,10 +362,13 @@ jobs:
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
           REPO: ${{ github.repository }}
+          JOB: ${{ toJSON(job) }}
         run: |
           ref="${SCRIPTS_REF}"
           if [ -z "${ref}" ]; then
-            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+            # REPO is the caller. The job context names the repository of this file.
+            self="$(printf '%s\n' "${JOB}" | sed -n 's/.*"workflow_repository": *"\([^"]*\)".*/\1/p')"
+            if [ "${REPO}" != "${self}" ]; then
               echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
               exit 1
             fi
@@ -390,7 +409,7 @@ jobs:
 
   schedule-liveness:
     if: inputs.check_schedule_liveness
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -404,10 +423,13 @@ jobs:
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
           REPO: ${{ github.repository }}
+          JOB: ${{ toJSON(job) }}
         run: |
           ref="${SCRIPTS_REF}"
           if [ -z "${ref}" ]; then
-            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+            # REPO is the caller. The job context names the repository of this file.
+            self="$(printf '%s\n' "${JOB}" | sed -n 's/.*"workflow_repository": *"\([^"]*\)".*/\1/p')"
+            if [ "${REPO}" != "${self}" ]; then
               echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
               exit 1
             fi
@@ -449,7 +471,7 @@ jobs:
 
   workflow-policy:
     if: inputs.check_workflow_policy || inputs.check_workflow_jobs || inputs.check_rescan_parity || inputs.check_vendored_copies
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -462,10 +484,13 @@ jobs:
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
           REPO: ${{ github.repository }}
+          JOB: ${{ toJSON(job) }}
         run: |
           ref="${SCRIPTS_REF}"
           if [ -z "${ref}" ]; then
-            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+            # REPO is the caller. The job context names the repository of this file.
+            self="$(printf '%s\n' "${JOB}" | sed -n 's/.*"workflow_repository": *"\([^"]*\)".*/\1/p')"
+            if [ "${REPO}" != "${self}" ]; then
               echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
               exit 1
             fi
@@ -535,7 +560,7 @@ jobs:
 
   hash-locks:
     if: inputs.hash_locked_files != ''
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -548,10 +573,13 @@ jobs:
         env:
           SCRIPTS_REF: ${{ inputs.scripts_ref }}
           REPO: ${{ github.repository }}
+          JOB: ${{ toJSON(job) }}
         run: |
           ref="${SCRIPTS_REF}"
           if [ -z "${ref}" ]; then
-            if [ "${REPO}" != "pirlruc/commondevops" ]; then
+            # REPO is the caller. The job context names the repository of this file.
+            self="$(printf '%s\n' "${JOB}" | sed -n 's/.*"workflow_repository": *"\([^"]*\)".*/\1/p')"
+            if [ "${REPO}" != "${self}" ]; then
               echo "CI-034: cross-repo callers must pass scripts_ref matching the uses: pin" >&2
               exit 1
             fi

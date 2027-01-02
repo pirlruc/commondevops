@@ -64,6 +64,9 @@ on:
         required: false
         type: string
         default: '"ubuntu-24.04"'
+    secrets:
+      checkout_token:
+        required: false
   workflow_dispatch:
     inputs:
       tests:
@@ -153,6 +156,7 @@ jobs:
         with:
           repository: pirlruc/commondevops
           ref: ${{ steps.self.outputs.pin }}
+          token: ${{ secrets.checkout_token || github.token }}
           persist-credentials: false
           path: _commondevops
           sparse-checkout: |

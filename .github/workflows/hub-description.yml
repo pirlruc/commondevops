@@ -1,6 +1,8 @@
 # Push Docker Hub Overviews without rebuilding images.
 # Push to main when a Hub page changes. workflow_dispatch remains.
 # A release event republishes images, so this workflow does not listen for it.
+# The push is skipped with a notice when the repository or organisation variable
+# DOCKERHUB_PUBLISH is false, or when a Docker Hub secret is not set (CI-024).
 
 name: Hub description
 
@@ -20,7 +22,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A job condition cannot read a secret, so a step decides for the jobs below.
+  settings:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      dockerhub: ${{ steps.hub.outputs.dockerhub }}
+    steps:
+      - name: Decide whether Docker Hub is updated
+        id: hub
+        env:
+          TURNED_OFF: ${{ vars.DOCKERHUB_PUBLISH == 'false' }}
+          HAS_USERNAME: ${{ secrets.DOCKERHUB_USERNAME != '' }}
+          HAS_TOKEN: ${{ secrets.DOCKERHUB_DESCRIPTION_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          dockerhub=false
+          if [[ "${TURNED_OFF}" == "true" ]]; then
+            echo "::notice::Docker Hub was skipped: DOCKERHUB_PUBLISH is false."
+          elif [[ "${HAS_USERNAME}" != "true" || "${HAS_TOKEN}" != "true" ]]; then
+            echo "::notice::Docker Hub was skipped: DOCKERHUB_USERNAME or DOCKERHUB_DESCRIPTION_TOKEN is not set."
+          else
+            dockerhub=true
+          fi
+          echo "dockerhub=${dockerhub}" >> "${GITHUB_OUTPUT}"
+
   ci-lint:
+    needs: settings
+    if: needs.settings.outputs.dockerhub == 'true'
     permissions:
       contents: read
     uses: pirlruc/containerdevops/.github/workflows/container-hub-description.yml@ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0
@@ -34,6 +64,8 @@ jobs:
       DOCKERHUB_DESCRIPTION_TOKEN: ${{ secrets.DOCKERHUB_DESCRIPTION_TOKEN }}
 
   ci-supply-chain:
+    needs: settings
+    if: needs.settings.outputs.dockerhub == 'true'
     permissions:
       contents: read
     uses: pirlruc/containerdevops/.github/workflows/container-hub-description.yml@ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0
@@ -47,6 +79,8 @@ jobs:
       DOCKERHUB_DESCRIPTION_TOKEN: ${{ secrets.DOCKERHUB_DESCRIPTION_TOKEN }}
 
   ci-iac:
+    needs: settings
+    if: needs.settings.outputs.dockerhub == 'true'
     permissions:
       contents: read
     uses: pirlruc/containerdevops/.github/workflows/container-hub-description.yml@ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0

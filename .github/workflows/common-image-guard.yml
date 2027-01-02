@@ -5,7 +5,8 @@ name: Common Image Guard (reusable)
 # fails such a pull request when it changes a listed image path, so a base
 # digest bump is built and scanned on a feature branch before it merges
 # (CMN-IMGGUARD-001). Put this job in the needs of the required job.
-# Other events and authors skip the job.
+# Other events and authors skip the job. A caller whose image builds need no
+# secret, so that they run on a Dependabot pull request, should not call it.
 
 on:
   workflow_call:
