@@ -178,6 +178,11 @@ Needs `contents: read`. Fetches tags so `git describe` works on PRs.
 | `python3 scripts/issues-sync.py --yaml docs/issues.yml --validate-only` | `scripts/issues-sync.py` and `docs/issues.yml` exist |
 | `SCAFFOLD_REF` default equals `git describe --tags --abbrev=0` | `scripts/setup-library-submodules.sh` exists |
 
+`orphans` (`warn` by default, `fail` in the next major release) sets what an
+open Epic or Task issue that `docs/issues.yml` does not own does. `fail` needs
+an `issues-sync.py` with `--fail-on-orphans`, else it gives a notice and the
+warning; like every gate it follows `blocking`. Reminder issues carry no Epic
+or Task id and are not orphans.
 `sync_wait_minutes` (default 10, at most 20) is the time that a push to the
 default branch waits for `issues-sync.py`. An item that `docs/issues.yml` marks
 as done and that is still open on GitHub after that time fails the job.
